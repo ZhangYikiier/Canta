@@ -1,4 +1,4 @@
-name: 🌙 Nightly Build
+name: Build Android APK
 
 on:
   workflow_dispatch:
@@ -13,34 +13,58 @@ on:
       - "gradle/**"
       - "*.gradle.kts"
       - "gradle.properties"
+      - ".github/workflows/build.yml"
 
 jobs:
   buildAndroid:
-    permissions: write-all
-    name: 🤖📦 Build Android APK
+    permissions:
+      contents: read
+    name: Test & Build Android APK
     runs-on: ubuntu-latest
     steps:
-      - name: ⬇️ Checkout repository
-        uses: actions/checkout@v3
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: ⚙️ Setup Java
-        uses: actions/setup-java@v3
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
-          java-version: "21.x"
+          java-version: "21"
           cache: "gradle"
           distribution: "adopt"
-        id: java
 
-      - name: 🔐 Retrieve base64 keystore and decode it to a file
-        id: write_file
+      - name: Run unit tests
+        run: ./gradlew :packages:desktopTest :composeApp:desktopTest
+
+      - name: Build Android debug APK
+        run: ./gradlew :androidApp:assembleDebug
+
+      - name: Generate debug SHA-256
+        run: |
+          cd androidApp/build/outputs/apk/debug/
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: androidApp/build/outputs/apk/debug/
+          retention-days: 14
+
+      - name: Retrieve base64 keystore and decode it to a file
+        if: env.KEYSTORE_FILE_BASE64 != ''
+        env:
+          KEYSTORE_FILE_BASE64: ${{ secrets.KEYSTORE_FILE_BASE64 }}
         uses: timheuer/base64-to-file@v1.2
         with:
           fileName: "android-keystore.jks"
           fileDir: "${{ github.workspace }}/"
           encodedString: ${{ secrets.KEYSTORE_FILE_BASE64 }}
 
-      - name: 📝🔐 Create keystore.properties file
+      - name: Create keystore.properties file
+        if: env.KEYSTORE_FILE_BASE64 != ''
         env:
+          KEYSTORE_FILE_BASE64: ${{ secrets.KEYSTORE_FILE_BASE64 }}
           KEYSTORE_PROPERTIES_PATH: ${{ github.workspace }}/key.properties
         run: |
           echo "storeFile=${{ github.workspace }}/android-keystore.jks" > $KEYSTORE_PROPERTIES_PATH
@@ -48,23 +72,18 @@ jobs:
           echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}" >> $KEYSTORE_PROPERTIES_PATH
           echo "keyPassword=${{ secrets.KEYSTORE_KEY_PASSWORD }}" >> $KEYSTORE_PROPERTIES_PATH
 
-      - name: 🤖📦 Create Android release
-        run: |
-          ./gradlew :androidApp:assembleRelease
+      - name: Build Android release APK
+        run: ./gradlew :androidApp:assembleRelease
 
-      - name: 📝 Generate build date
-        id: date
-        run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-      - name: 📝 Generate SHA-256
+      - name: Generate release SHA-256
         run: |
           cd androidApp/build/outputs/apk/release/
           sha256sum *.apk > SHA256SUMS.txt
-      - name: "Echo SHA-256 sums"
-        run: cat androidApp/build/outputs/apk/release/SHA256SUMS.txt
-      - name: 📦 Upload Build Artifact
+          cat SHA256SUMS.txt
+
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
           name: app-release
-          # Include both the APK and the SHA-256 sums
           path: androidApp/build/outputs/apk/release/
-          retention-days: 7
+          retention-days: 14
