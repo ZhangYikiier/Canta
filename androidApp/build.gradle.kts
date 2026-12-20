@@ -82,7 +82,7 @@ abstract class GenerateLocaleConfig : DefaultTask() {
         val tags = translationDirs.files
             .map { it.name.removePrefix("values-").replace("-r", "-") }
             .sorted()
-        val locales = (listOf("en") + tags).joinToString("\n") { "    <locale android:name=\"$it\" />" }
+        val locales = tags.ifEmpty { listOf("zh-CN") }.joinToString("\n") { "    <locale android:name=\"$it\" />" }
         outputDirectory.get().asFile.resolve("xml").apply {
             mkdirs()
             resolve("locales_config.xml").writeText(
