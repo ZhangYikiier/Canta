@@ -59,7 +59,7 @@ class AndroidCantaPlatform(
         val activity = biometricActivity
         if (activity == null) {
             // Fail closed: skipping authentication would bypass the setting.
-            LogUtils.e(TAG, "No FragmentActivity attached; cannot authenticate")
+            LogUtils.e(TAG, "未绑定 Activity，无法发起身份认证")
             return
         }
         val executor = ContextCompat.getMainExecutor(context)
@@ -84,12 +84,12 @@ class AndroidCantaPlatform(
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     LogUtils.e(
                         TAG,
-                        "Biometric error. Code: $errorCode, message: $errString"
+                        "身份认证出错（错误码：$errorCode）：$errString"
                     )
                 }
 
                 override fun onAuthenticationFailed() {
-                    LogUtils.w(TAG, "Biometric authentication failed!")
+                    LogUtils.w(TAG, "身份认证失败")
                 }
             })
 

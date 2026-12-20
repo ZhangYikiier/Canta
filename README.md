@@ -27,8 +27,9 @@
   - 支持**纯 Dhizuku 独立运行**：内置 `CantaDhizukuService`，直接在 Dhizuku 进程内调用 `DevicePolicyManager` 执行卸载、重装、隐藏与暂停操作。
   - 设置 (Settings) 页面点击「Dhizuku 权限加强」时，若本机已安装 Dhizuku 则优先跳转打开该应用，未安装时再前往 GitHub 发布页。
 - **非 Root 多模式控制（按干净程度排序）**：
-  - 内置「已受控」标签页，并按干净程度（**已隐藏 → 已停用 → 已暂停**）排序集中管理。
-  - 支持单应用操作与多选批量一键冻结 / 解冻。
+  - 顶部标签页显示简短中文标题（**已安装 / 已受控 / 已卸载**），「已受控」页按干净程度（**已隐藏 → 已停用 → 已暂停**）排序集中管理。
+  - 支持单应用操作与多选批量一键冻结 / 解冻，执行期间显示进度条并防止重复点击；操作未完成时展示各应用失败原因并提供「查看日志」快捷入口。
+  - **安全防误触保护**：卸载与重装已卸载应用均支持二次确认（共用设置中的「操作前二次确认」开关）；拦截对 Canta、Shizuku、Dhizuku 自身的破坏性操作。
 
 | 顺序 | 模式 | 干净程度 | 所需通道 | 说明 |
 | :---: | :---: | :---: | :---: | :--- |
@@ -85,7 +86,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\canta-v4.1.0-rc1-release.apk -Algorithm SHA256
+Get-FileHash .\canta-v4.1.0-rcX-release.apk -Algorithm SHA256
 ```
 
 ## 构建说明

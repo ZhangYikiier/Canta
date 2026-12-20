@@ -45,7 +45,7 @@ actual fun ShizukuRequirementDialog(
                             }
                         )
                     } catch (e: Exception) {
-                        LogUtils.e(TAG, "Failed to open development settings", e)
+                        LogUtils.e(TAG, "打开开发者选项失败", e)
                     }
                 },
             )

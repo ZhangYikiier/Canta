@@ -10,8 +10,9 @@ import androidx.compose.runtime.setValue
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.are_you_sure_to_uninstall_apps
 import io.github.samolego.canta.generated.resources.cancel
-import io.github.samolego.canta.generated.resources.ok
+import io.github.samolego.canta.generated.resources.confirm
 import io.github.samolego.canta.generated.resources.reset_to_factory_version
+import io.github.samolego.canta.generated.resources.uninstall
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CheckboxRow
 import org.jetbrains.compose.resources.stringResource
@@ -27,9 +28,10 @@ fun UninstallAppsDialog(
 
     CantaDialog(
         onDismissRequest = onDismiss,
+        title = stringResource(Res.string.uninstall),
         buttons = {
             TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
-            TextButton(onClick = { onAgree(resetToFactory) }) { Text(stringResource(Res.string.ok)) }
+            TextButton(onClick = { onAgree(resetToFactory) }) { Text(stringResource(Res.string.confirm)) }
         },
     ) {
         Text(stringResource(Res.string.are_you_sure_to_uninstall_apps, appCount))

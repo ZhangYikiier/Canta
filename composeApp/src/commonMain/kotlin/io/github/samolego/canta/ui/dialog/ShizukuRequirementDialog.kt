@@ -51,7 +51,9 @@ import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.Orange
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -86,13 +88,18 @@ internal fun ShizukuRequirementDialogContent(
 ) {
     val coroutineScope = rememberCoroutineScope()
     // Re-read on resume: the user fixes these steps in Shizuku / Dhizuku and comes back.
-    var status by remember { mutableStateOf(handler.privilegeStatus) }
-    var dhizukuStatus by remember { mutableStateOf(handler.dhizukuStatus) }
-    var isAuthorized by remember { mutableStateOf(handler.isAuthorized) }
+    var status by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
+    var dhizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
+    var isAuthorized by remember { mutableStateOf(false) }
     LifecycleResumeEffect(handler) {
-        status = handler.privilegeStatus
-        dhizukuStatus = handler.dhizukuStatus
-        isAuthorized = handler.isAuthorized
+        coroutineScope.launch {
+            val (shizuku, dhizuku, auth) = withContext(Dispatchers.IO) {
+                Triple(handler.privilegeStatus, handler.dhizukuStatus, handler.isAuthorized)
+            }
+            status = shizuku
+            dhizukuStatus = dhizuku
+            isAuthorized = auth
+        }
         onPauseOrDispose {}
     }
 
@@ -169,8 +176,11 @@ internal fun ShizukuRequirementDialogContent(
                         onActionClick = {
                             coroutineScope.launch {
                                 val granted = handler.requestDhizukuAuthorization()
-                                dhizukuStatus = handler.dhizukuStatus
-                                isAuthorized = handler.isAuthorized
+                                val (refreshedDhizuku, refreshedAuth) = withContext(Dispatchers.IO) {
+                                    handler.dhizukuStatus to handler.isAuthorized
+                                }
+                                dhizukuStatus = refreshedDhizuku
+                                isAuthorized = refreshedAuth
                                 if (granted) {
                                     onClose(true)
                                 } else {
