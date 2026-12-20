@@ -17,6 +17,7 @@ import io.github.samolego.canta.data.bloat.BloatData
 import io.github.samolego.canta.data.bloat.BloatRepository
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.canta_description
+import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
@@ -164,21 +165,26 @@ class AppListViewModel(
     }
 
     /**
-     * Uninstalls ([AppsType.INSTALLED]) or reinstalls ([AppsType.UNINSTALLED])
-     * every selected app, updating the list as each one succeeds.
+     * Applies [action] to every selected app, refreshing each succeeded app's
+     * details (with optimistic fallback when live reads are unavailable).
      */
-    suspend fun applyToSelected(type: AppsType, resetToFactory: Boolean = false): AppOperationSummary {
+    suspend fun applyAction(action: AppAction, resetToFactory: Boolean = false): AppOperationSummary {
         val packageNames = selectedApps.toList()
         val unconfirmedPackages = packageNames.toMutableSet()
-        val results = when (type) {
-            AppsType.INSTALLED -> cantaHandler.uninstallApps(packageNames, resetToFactory)
-            AppsType.UNINSTALLED -> cantaHandler.reinstallApps(packageNames)
+        val results = when (action) {
+            AppAction.UNINSTALL -> cantaHandler.uninstallApps(packageNames, resetToFactory)
+            AppAction.HIDE -> cantaHandler.hideApps(packageNames, hidden = true)
+            AppAction.DISABLE -> cantaHandler.disableApps(packageNames, disabled = true)
+            AppAction.SUSPEND -> cantaHandler.suspendApps(packageNames, suspended = true)
+            AppAction.FREEZE -> cantaHandler.freezeApps(packageNames)
+            AppAction.UNFREEZE -> cantaHandler.unfreezeApps(packageNames)
+            AppAction.REINSTALL -> cantaHandler.reinstallApps(packageNames)
         }
         results.collect { result ->
             if (!result.success) {
-                LogUtils.w(TAG, "${type.name.lowercase()} '${result.packageName}' failed: ${result.message} (${result.status})")
+                LogUtils.w(TAG, "${action.name.lowercase()} '${result.packageName}' failed: ${result.message} (${result.status})")
             } else if (unconfirmedPackages.remove(result.packageName)) {
-                setUninstalled(result.packageName, uninstalled = type == AppsType.INSTALLED)
+                updateAppAfterAction(result.packageName, action)
                 selectedApps.remove(result.packageName)
             }
         }
@@ -188,10 +194,34 @@ class AppListViewModel(
         )
     }
 
-    private fun setUninstalled(packageName: String, uninstalled: Boolean) {
+    /** Convenience wrapper for tab-default actions. */
+    suspend fun applyToSelected(type: AppsType, resetToFactory: Boolean = false): AppOperationSummary =
+        applyAction(
+            action = when (type) {
+                AppsType.INSTALLED -> AppAction.UNINSTALL
+                AppsType.RESTRICTED -> AppAction.UNFREEZE
+                AppsType.UNINSTALLED -> AppAction.REINSTALL
+            },
+            resetToFactory = resetToFactory,
+        )
+
+    private suspend fun updateAppAfterAction(packageName: String, action: AppAction) {
         val index = _apps.indexOfFirst { it.packageName == packageName }
-        if (index >= 0) {
-            _apps[index] = _apps[index].withUninstalled(uninstalled)
+        if (index < 0) return
+        val refreshed = cantaHandler.readPackageDetails(packageName)
+        _apps[index] = if (refreshed != null) {
+            _apps[index].withDetails(refreshed)
+        } else {
+            val current = _apps[index]
+            when (action) {
+                AppAction.UNINSTALL -> current.withUninstalled(true)
+                AppAction.REINSTALL -> current.withUninstalled(false)
+                AppAction.HIDE -> current.withHidden(true)
+                AppAction.DISABLE -> current.withDisabled(true)
+                AppAction.SUSPEND -> current.withSuspended(true)
+                AppAction.FREEZE -> current.withDisabled(true)
+                AppAction.UNFREEZE -> current.withUnfrozen()
+            }
         }
     }
 }

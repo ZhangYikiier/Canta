@@ -16,6 +16,7 @@ import io.github.samolego.canta.generated.resources.auth_required
 import io.github.samolego.canta.generated.resources.auth_required_description
 import io.github.samolego.canta.generated.resources.cannot_uninstall_canta
 import io.github.samolego.canta.generated.resources.device_unreachable
+import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.dialog.message
 import kotlinx.coroutines.flow.first
@@ -24,9 +25,14 @@ import org.jetbrains.compose.resources.getString
 
 /** The dialog the main screen is showing; at most one at a time. */
 sealed interface MainDialog {
+    data class ChooseAction(val appsType: AppsType, val appCount: Int) : MainDialog
     data class ConfirmUninstall(val appCount: Int, val canResetToFactory: Boolean) : MainDialog
-    data class Success(val count: Int, val isReinstall: Boolean) : MainDialog
-    data class OperationIncomplete(val succeeded: Int, val unconfirmedPackages: List<String>, val isReinstall: Boolean) : MainDialog
+    data class Success(val count: Int, val action: AppAction = AppAction.UNINSTALL) : MainDialog
+    data class OperationIncomplete(
+        val succeeded: Int,
+        val unconfirmedPackages: List<String>,
+        val action: AppAction = AppAction.UNINSTALL,
+    ) : MainDialog
     data object ShizukuSetup : MainDialog
     data object ExplainBadges : MainDialog
     data class DeviceChooser(val devices: List<CantaDevice> = emptyList(), val isLoading: Boolean = false) : MainDialog
@@ -34,8 +40,8 @@ sealed interface MainDialog {
 
 /**
  * Drives the main screen's flows: connecting to a device and the
- * authorize → confirm → authenticate → uninstall/reinstall sequence, exposing
- * the current step as [dialog].
+ * authorize -> choose action -> confirm -> authenticate -> apply sequence,
+ * exposing the current step as [dialog].
  */
 class MainViewModel(
     private val handler: CantaHandler,
@@ -67,14 +73,50 @@ class MainViewModel(
         dialog = MainDialog.ExplainBadges
     }
 
-    /** The FAB: uninstall ([AppsType.INSTALLED]) or reinstall the selected apps. */
+    /** Called when the floating action button is tapped on [type]. */
+    fun onFabClicked(type: AppsType) {
+        viewModelScope.launch {
+            if (CANTA_PACKAGE_NAME in appList.selectedApps) {
+                platform.showMessage(getString(Res.string.cannot_uninstall_canta))
+                return@launch
+            }
+            whenAuthorized {
+                if (handler.supportsAppControlModes && (type == AppsType.INSTALLED || type == AppsType.RESTRICTED)) {
+                    val count = appList.selectedApps.size
+                    if (count > 0) {
+                        dialog = MainDialog.ChooseAction(appsType = type, appCount = count)
+                    }
+                } else {
+                    val defaultAction = when (type) {
+                        AppsType.INSTALLED -> AppAction.UNINSTALL
+                        AppsType.RESTRICTED -> AppAction.UNFREEZE
+                        AppsType.UNINSTALLED -> AppAction.REINSTALL
+                    }
+                    confirmAndApply(defaultAction)
+                }
+            }
+        }
+    }
+
+    /** Called after picking an action inside [MainDialog.ChooseAction]. */
+    fun onActionSelected(action: AppAction) {
+        dialog = null
+        viewModelScope.launch { confirmAndApply(action) }
+    }
+
+    /** Applies the tab's default action directly (kept for existing callers/tests). */
     fun applyToSelected(type: AppsType) {
         viewModelScope.launch {
             if (CANTA_PACKAGE_NAME in appList.selectedApps) {
                 platform.showMessage(getString(Res.string.cannot_uninstall_canta))
                 return@launch
             }
-            whenAuthorized { confirm(type) }
+            val defaultAction = when (type) {
+                AppsType.INSTALLED -> AppAction.UNINSTALL
+                AppsType.RESTRICTED -> AppAction.UNFREEZE
+                AppsType.UNINSTALLED -> AppAction.REINSTALL
+            }
+            whenAuthorized { confirmAndApply(defaultAction) }
         }
     }
 
@@ -89,7 +131,7 @@ class MainViewModel(
         }
     }
 
-    /** [MainDialog.ShizukuSetup] closed; [proceed] requests the Shizuku permission. */
+    /** [MainDialog.ShizukuSetup] closed; [proceed] requests authorization if still needed. */
     fun onShizukuSetupClosed(proceed: Boolean) {
         val action = afterConnect
         dismissDialog()
@@ -102,8 +144,8 @@ class MainViewModel(
         }
     }
 
-    private suspend fun confirm(type: AppsType) {
-        if (type == AppsType.INSTALLED && settings.confirmBeforeUninstallFlow.first()) {
+    private suspend fun confirmAndApply(action: AppAction) {
+        if (action == AppAction.UNINSTALL && settings.confirmBeforeUninstallFlow.first()) {
             val selected = appList.selectedApps.toList()
             if (selected.isEmpty()) return
             dialog = MainDialog.ConfirmUninstall(
@@ -111,39 +153,38 @@ class MainViewModel(
                 canResetToFactory = selected.any { handler.canResetToFactory(it) },
             )
         } else {
-            authenticateAndApply(type, resetToFactory = false)
+            authenticateAndApply(action, resetToFactory = false)
         }
     }
 
     fun onUninstallConfirmed(resetToFactory: Boolean) {
         dialog = null
-        viewModelScope.launch { authenticateAndApply(AppsType.INSTALLED, resetToFactory) }
+        viewModelScope.launch { authenticateAndApply(AppAction.UNINSTALL, resetToFactory) }
     }
 
-    private suspend fun authenticateAndApply(type: AppsType, resetToFactory: Boolean) {
+    private suspend fun authenticateAndApply(action: AppAction, resetToFactory: Boolean) {
         if (settings.authEnabledFlow.first()) {
             platform.requireBiometric(
                 title = getString(Res.string.auth_required),
                 subtitle = getString(Res.string.auth_required_description),
-            ) { viewModelScope.launch { apply(type, resetToFactory) } }
+            ) { viewModelScope.launch { apply(action, resetToFactory) } }
         } else {
-            apply(type, resetToFactory)
+            apply(action, resetToFactory)
         }
     }
 
-    private suspend fun apply(type: AppsType, resetToFactory: Boolean) {
-        val summary = appList.applyToSelected(type, resetToFactory)
-        val isReinstall = type == AppsType.UNINSTALLED
+    private suspend fun apply(action: AppAction, resetToFactory: Boolean) {
+        val summary = appList.applyAction(action, resetToFactory)
         when {
             summary.unconfirmedPackages.isNotEmpty() -> {
                 dialog = MainDialog.OperationIncomplete(
                     succeeded = summary.succeeded,
                     unconfirmedPackages = summary.unconfirmedPackages,
-                    isReinstall = isReinstall,
+                    action = action,
                 )
             }
             summary.succeeded > 0 && !settings.hideSuccessDialogFlow.first() -> {
-                dialog = MainDialog.Success(count = summary.succeeded, isReinstall = isReinstall)
+                dialog = MainDialog.Success(count = summary.succeeded, action = action)
             }
         }
     }

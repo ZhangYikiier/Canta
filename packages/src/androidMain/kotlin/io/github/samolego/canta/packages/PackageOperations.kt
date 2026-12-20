@@ -2,14 +2,24 @@ package io.github.samolego.canta.packages
 
 import android.content.Context
 import android.content.IntentSender
+import android.content.pm.ApplicationInfo
 import android.content.pm.IPackageInstaller
 import android.content.pm.IPackageManager
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
+import android.os.Parcel
+import android.os.ParcelFileDescriptor
+import android.os.ResultReceiver
 import android.util.Log
 import io.github.samolego.canta.packages.OperationResult.Companion.STATUS_NO_RESULT
+import java.io.File
 import java.lang.reflect.InvocationTargetException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Uninstalls and reinstalls apps through the framework's package installer,
@@ -28,6 +38,11 @@ class PackageOperations(
         // Hidden PackageManager constants.
         const val DELETE_SYSTEM_APP = 0x00000004
         const val INSTALL_ALL_WHITELIST_RESTRICTED_PERMISSIONS = 0x00400000
+
+        /** IBinder.SHELL_COMMAND_TRANSACTION wire code ('_CMD'). */
+        const val SHELL_COMMAND_TRANSACTION = 0x5f434d44
+        const val SHELL_TIMEOUT_SECONDS = 10L
+        const val MAX_SHELL_OUTPUT_CHARS = 64 * 1024
 
         /** How long to wait for the installer's status. */
         const val RESULT_TIMEOUT_MS = 30_000L
@@ -108,6 +123,156 @@ class PackageOperations(
                 )
         }
         if (result.status == STATUS_NO_RESULT && isInstalled(packageName)) result.copy(success = true) else result
+    }
+
+    /**
+     * Disables ([disabled] = true) or re-enables ([disabled] = false) [packageName] for the user.
+     * Re-enabling tries `COMPONENT_ENABLED_STATE_DEFAULT` first so factory-disabled apps return
+     * to their ROM default, falling back to `COMPONENT_ENABLED_STATE_ENABLED` if still disabled.
+     */
+    fun setDisabled(packageName: String, disabled: Boolean): OperationResult = reportingFailure(packageName) {
+        val targetState = if (disabled) {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        }
+        Log.i(TAG, "${if (disabled) "Disabling" else "Enabling"} '$packageName'")
+        allowHiddenApis()
+        val method = IPackageManager::class.java.getMethod(
+            "setApplicationEnabledSetting",
+            String::class.java,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            String::class.java,
+        )
+        method.invoke(privilegedPackageManager, packageName, targetState, 0, services.userId, "android")
+        if (!disabled && packageManager.getInfoForPackage(packageName)?.applicationInfo?.enabled == false) {
+            method.invoke(
+                privilegedPackageManager,
+                packageName,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                0,
+                services.userId,
+                "android",
+            )
+        }
+        val currentEnabled = packageManager.getInfoForPackage(packageName)?.applicationInfo?.enabled
+        if (currentEnabled == !disabled) {
+            OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
+        } else {
+            OperationResult(
+                packageName,
+                success = false,
+                status = PackageInstaller.STATUS_FAILURE,
+                message = "Package enabled state did not become ${!disabled} (actual=$currentEnabled)",
+            )
+        }
+    }
+
+    /**
+     * Suspends or unsuspends [packageName] through the package service shell command
+     * (`cmd package suspend|unsuspend --user <id> <pkg>`).
+     */
+    fun setSuspendedViaShell(packageName: String, suspended: Boolean): OperationResult = reportingFailure(packageName) {
+        val subCommand = if (suspended) "suspend" else "unsuspend"
+        val args = arrayOf(subCommand, "--user", services.userId.toString(), packageName)
+        Log.i(TAG, "Shell '$subCommand' on '$packageName' for user ${services.userId}")
+        val (exitCode, output) = executePackageShellCommand(args)
+        val denied = output.lineSequence().any { line ->
+            val text = line.trimStart()
+            text.startsWith("Permission Denial", ignoreCase = true) ||
+                text.startsWith("Permission denied", ignoreCase = true) ||
+                text.startsWith("Security exception", ignoreCase = true) ||
+                text.startsWith("SecurityException", ignoreCase = true) ||
+                text.startsWith("java.lang.SecurityException", ignoreCase = true)
+        }
+        val appInfo = packageManager.getInfoForPackage(packageName)?.applicationInfo
+        val actualSuspended = appInfo?.let { (it.flags and ApplicationInfo.FLAG_SUSPENDED) != 0 }
+        val ok = actualSuspended == suspended || (exitCode == 0 && !denied && actualSuspended == null)
+        if (ok) {
+            OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
+        } else {
+            val detail = output.trim().take(500).ifBlank { "exitCode=$exitCode, suspended=$actualSuspended" }
+            OperationResult(
+                packageName,
+                success = false,
+                status = if (exitCode != 0) exitCode else PackageInstaller.STATUS_FAILURE,
+                message = detail,
+            )
+        }
+    }
+
+    private fun executePackageShellCommand(args: Array<String>): Pair<Int, String> {
+        val binder = services.service("package")
+        val completed = CountDownLatch(1)
+        var exitCode = -1
+        val receiver = object : ResultReceiver(null) {
+            override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+                exitCode = resultCode
+                completed.countDown()
+            }
+        }
+        val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
+        val readerTask = FutureTask {
+            ParcelFileDescriptor.AutoCloseInputStream(readEnd).bufferedReader().use { reader ->
+                val buffer = CharArray(4096)
+                val sb = StringBuilder()
+                while (sb.length < MAX_SHELL_OUTPUT_CHARS) {
+                    val read = reader.read(buffer, 0, minOf(buffer.size, MAX_SHELL_OUTPUT_CHARS - sb.length))
+                    if (read < 0) break
+                    sb.append(buffer, 0, read)
+                }
+                sb.toString()
+            }
+        }
+        val readerThread = Thread(readerTask, "canta-pm-output").apply { isDaemon = true; start() }
+        val transactDone = CountDownLatch(1)
+        var transactError: Throwable? = null
+        val transactThread = Thread({
+            try {
+                writeEnd.use { outFd ->
+                    ParcelFileDescriptor.open(File("/dev/null"), ParcelFileDescriptor.MODE_READ_ONLY).use { inFd ->
+                        val data = Parcel.obtain()
+                        val reply = Parcel.obtain()
+                        try {
+                            data.writeFileDescriptor(inFd.fileDescriptor)
+                            data.writeFileDescriptor(outFd.fileDescriptor)
+                            data.writeFileDescriptor(outFd.fileDescriptor)
+                            data.writeStringArray(args)
+                            data.writeStrongBinder(null)
+                            receiver.writeToParcel(data, 0)
+                            binder.transact(SHELL_COMMAND_TRANSACTION, data, reply, 0)
+                            reply.readException()
+                        } finally {
+                            reply.recycle()
+                            data.recycle()
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                transactError = t
+            } finally {
+                transactDone.countDown()
+            }
+        }, "canta-pm-transact").apply { isDaemon = true; start() }
+
+        return try {
+            val output = try {
+                readerTask.get(SHELL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            } catch (_: TimeoutException) {
+                runCatching { readEnd.close() }
+                ""
+            }
+            transactDone.await(2, TimeUnit.SECONDS)
+            transactError?.let { throw it }
+            val code = if (completed.await(3, TimeUnit.SECONDS)) exitCode else -1
+            code to output
+        } finally {
+            readerThread.interrupt()
+            transactThread.interrupt()
+            runCatching { readEnd.close() }
+        }
     }
 
     private fun invokeUninstall(installer: PackageInstaller, packageName: String, flags: Int, sender: IntentSender) {

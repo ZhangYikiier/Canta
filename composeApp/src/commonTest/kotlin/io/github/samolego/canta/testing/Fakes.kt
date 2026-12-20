@@ -34,11 +34,17 @@ class FakeHandler(
     val resettable = mutableSetOf<String>()
     val uninstallCalls = mutableListOf<Pair<List<String>, Boolean>>()
     val reinstallCalls = mutableListOf<List<String>>()
+    val hideCalls = mutableListOf<Pair<List<String>, Boolean>>()
+    val disableCalls = mutableListOf<Pair<List<String>, Boolean>>()
+    val suspendCalls = mutableListOf<Pair<List<String>, Boolean>>()
+    val freezeCalls = mutableListOf<List<String>>()
+    val unfreezeCalls = mutableListOf<List<String>>()
     var devices = emptyList<CantaDevice>()
     var connectFailure: DeviceConnectionFailure? = null
     var requestAuthCalls = 0
         private set
 
+    override var supportsAppControlModes: Boolean = false
     override val isAuthorized get() = authorized
     override var lastConnectionFailure: DeviceConnectionFailure? = null
 
@@ -54,6 +60,31 @@ class FakeHandler(
 
     override fun reinstallApps(packageNames: List<String>): Flow<OperationResult> {
         reinstallCalls += packageNames
+        return results(packageNames)
+    }
+
+    override fun hideApps(packageNames: List<String>, hidden: Boolean): Flow<OperationResult> {
+        hideCalls += packageNames to hidden
+        return results(packageNames)
+    }
+
+    override fun disableApps(packageNames: List<String>, disabled: Boolean): Flow<OperationResult> {
+        disableCalls += packageNames to disabled
+        return results(packageNames)
+    }
+
+    override fun suspendApps(packageNames: List<String>, suspended: Boolean): Flow<OperationResult> {
+        suspendCalls += packageNames to suspended
+        return results(packageNames)
+    }
+
+    override fun freezeApps(packageNames: List<String>): Flow<OperationResult> {
+        freezeCalls += packageNames
+        return results(packageNames)
+    }
+
+    override fun unfreezeApps(packageNames: List<String>): Flow<OperationResult> {
+        unfreezeCalls += packageNames
         return results(packageNames)
     }
 

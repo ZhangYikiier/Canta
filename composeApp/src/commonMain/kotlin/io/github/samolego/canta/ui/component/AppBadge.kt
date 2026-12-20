@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DisabledByDefault
+import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.RestoreFromTrash
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,13 +22,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.APP_NAME
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.badge_disabled
+import io.github.samolego.canta.generated.resources.badge_hidden
+import io.github.samolego.canta.generated.resources.badge_suspended
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun AppBadge(type: AppBadgeInfo) {
@@ -43,11 +47,29 @@ fun SystemBadge() {
 }
 
 @Composable
+fun HiddenBadge() {
+    AppBadgeContent(
+        label = stringResource(Res.string.badge_hidden),
+        icon = Icons.Default.VisibilityOff,
+        color = MaterialTheme.colorScheme.error,
+    )
+}
+
+@Composable
 fun DisabledBadge() {
     AppBadgeContent(
         label = stringResource(Res.string.badge_disabled),
         icon = Icons.Default.DisabledByDefault,
         color = MaterialTheme.colorScheme.tertiary,
+    )
+}
+
+@Composable
+fun SuspendedBadge() {
+    AppBadgeContent(
+        label = stringResource(Res.string.badge_suspended),
+        icon = Icons.Default.PauseCircle,
+        color = MaterialTheme.colorScheme.secondary,
     )
 }
 

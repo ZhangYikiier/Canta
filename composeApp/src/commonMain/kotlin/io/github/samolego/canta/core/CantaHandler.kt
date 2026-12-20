@@ -3,7 +3,9 @@ package io.github.samolego.canta.core
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.packages.OperationResult
+import io.github.samolego.canta.packages.PackageDetails
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asFlow
 
 /**
  * Status of the privileged runtime (Shizuku / Sui on Android).
@@ -126,6 +128,33 @@ interface CantaHandler {
 
     /** Requests Dhizuku permission if available, returning whether authorization succeeded. */
     suspend fun requestDhizukuAuthorization(): Boolean = false
+
+    /** Whether this platform supports non-root hide/disable/suspend/freeze modes. */
+    val supportsAppControlModes: Boolean
+        get() = false
+
+    /** Hides or unhides [packageNames] via Device Owner (Dhizuku). */
+    fun hideApps(packageNames: List<String>, hidden: Boolean): Flow<OperationResult> =
+        packageNames.map { OperationResult(it, success = false, status = OperationResult.STATUS_NO_RESULT, message = "Unsupported") }.asFlow()
+
+    /** Disables or re-enables [packageNames] via Shizuku. */
+    fun disableApps(packageNames: List<String>, disabled: Boolean): Flow<OperationResult> =
+        packageNames.map { OperationResult(it, success = false, status = OperationResult.STATUS_NO_RESULT, message = "Unsupported") }.asFlow()
+
+    /** Suspends or unsuspends [packageNames] via Dhizuku (preferred) or Shizuku. */
+    fun suspendApps(packageNames: List<String>, suspended: Boolean): Flow<OperationResult> =
+        packageNames.map { OperationResult(it, success = false, status = OperationResult.STATUS_NO_RESULT, message = "Unsupported") }.asFlow()
+
+    /** Smart-freezes [packageNames] in cleanliness order: hide -> disable -> suspend. */
+    fun freezeApps(packageNames: List<String>): Flow<OperationResult> =
+        packageNames.map { OperationResult(it, success = false, status = OperationResult.STATUS_NO_RESULT, message = "Unsupported") }.asFlow()
+
+    /** Reverses all active control restrictions (hidden, disabled, suspended) on [packageNames]. */
+    fun unfreezeApps(packageNames: List<String>): Flow<OperationResult> =
+        packageNames.map { OperationResult(it, success = false, status = OperationResult.STATUS_NO_RESULT, message = "Unsupported") }.asFlow()
+
+    /** Re-reads live [PackageDetails] for a single package (including hidden/suspended state), or null if unavailable. */
+    suspend fun readPackageDetails(packageName: String): PackageDetails? = null
 
     /** Installed apps and apps uninstalled for the user (still on the device). */
     suspend fun loadApps(): List<AppInfo>

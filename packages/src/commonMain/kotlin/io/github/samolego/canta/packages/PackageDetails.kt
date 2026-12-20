@@ -39,6 +39,10 @@ data class PackageDetails(
     @ProtoNumber(8) val installed: Boolean = false,
     /** Whether this is a system app with an update installed over it. */
     @ProtoNumber(9) val hasSystemUpdate: Boolean = false,
+    /** Whether the package is hidden via DevicePolicyManager.setApplicationHidden. */
+    @ProtoNumber(10) val hidden: Boolean = false,
+    /** Whether the package is suspended (paused) via DevicePolicyManager or shell. */
+    @ProtoNumber(11) val suspended: Boolean = false,
 )
 
 /** Same rule as `ApplicationInfo.canResetToFactory`, for packages read through the helper. */

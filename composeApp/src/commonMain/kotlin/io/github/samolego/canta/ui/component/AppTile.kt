@@ -86,8 +86,14 @@ fun AppTile(
                         if (appInfo.isSystemApp) {
                             SystemBadge()
                         }
+                        if (appInfo.isHidden) {
+                            HiddenBadge()
+                        }
                         if (appInfo.isDisabled) {
                             DisabledBadge()
+                        }
+                        if (appInfo.isSuspended) {
+                            SuspendedBadge()
                         }
                         if (appInfo.packageName == CANTA_PACKAGE_NAME) {
                             CantaBadge()

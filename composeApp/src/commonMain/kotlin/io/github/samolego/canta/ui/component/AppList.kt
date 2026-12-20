@@ -72,8 +72,27 @@ fun AppList(
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
 
-    val appList by remember { derivedStateOf { appListModel.appList.filter(appType::matches) } }
-    val selectedAppList by remember { derivedStateOf { appListModel.selectedAppsSorted.filter(appType::matches) } }
+    val appList by remember {
+        derivedStateOf {
+            val filtered = appListModel.appList.filter(appType::matches)
+            if (appType == AppsType.RESTRICTED) {
+                // Strictly sort restricted apps by cleanliness: hidden -> disabled -> suspended.
+                filtered.sortedWith(compareBy({ it.restrictionRank }, { it.name.lowercase() }))
+            } else {
+                filtered
+            }
+        }
+    }
+    val selectedAppList by remember {
+        derivedStateOf {
+            val filtered = appListModel.selectedAppsSorted.filter(appType::matches)
+            if (appType == AppsType.RESTRICTED) {
+                filtered.sortedWith(compareBy({ it.restrictionRank }, { it.name.lowercase() }))
+            } else {
+                filtered
+            }
+        }
+    }
     val allowUnsafeUninstalls by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
 
     Column(
@@ -96,7 +115,8 @@ fun AppList(
             if (appListModel.isLoadingBadges) {
                 LoadingBadgesIndicator()
             }
-            if (appType == AppsType.UNINSTALLED ||
+            if (appType == AppsType.RESTRICTED ||
+                appType == AppsType.UNINSTALLED ||
                 enableSelectAll &&
                 appListModel.selectedFilter.badgeInfo ==
                 AppBadgeInfo.RECOMMENDED

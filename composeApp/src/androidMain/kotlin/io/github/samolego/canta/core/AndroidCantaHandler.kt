@@ -87,6 +87,9 @@ class AndroidCantaHandler(
     override val supportsDhizuku: Boolean
         get() = true
 
+    override val supportsAppControlModes: Boolean
+        get() = true
+
     override val dhizukuStatus: PrivilegeStatus
         get() = DhizukuPermission.privilegeStatus(packageManager)
 
@@ -96,10 +99,24 @@ class AndroidCantaHandler(
     override suspend fun loadApps(): List<AppInfo> = withContext(packageDispatcher) {
         // Reading labels loads each app's resources, which is slow on a cold
         // start; read packages in parallel, like the ADB helper does.
-        packages = packageManager.getAllPackages()
+        val raw = packageManager.getAllPackages()
             .map { info -> async { readSafely(info) { info.toPackageDetails(packageManager) to info.applicationInfo } } }
             .awaitAll()
             .filterNotNull()
+        val (dpmHidden, dpmSuspended) = runCatching {
+            DhizukuDevicePolicy.queryRestrictedStates(context, raw.map { it.first.packageName })
+        }.onFailure {
+            LogUtils.w(TAG, "Failed to query Dhizuku restricted states: $it")
+        }.getOrDefault(emptySet<String>() to emptySet<String>())
+
+        packages = raw.map { (details, appInfo) ->
+            val pkg = details.packageName
+            val enriched = details.copy(
+                hidden = pkg in dpmHidden,
+                suspended = details.suspended || pkg in dpmSuspended,
+            )
+            enriched to appInfo
+        }
         packages.map { (details, _) -> AppInfo(details) }
     }
 
@@ -168,6 +185,135 @@ class AndroidCantaHandler(
                 )
             }
         }.flowOn(Dispatchers.IO)
+
+    override fun hideApps(packageNames: List<String>, hidden: Boolean): Flow<OperationResult> =
+        flow {
+            packageNames.forEach { packageName ->
+                emit(DhizukuDevicePolicy.setHidden(context, packageName, hidden))
+            }
+        }.flowOn(Dispatchers.IO)
+
+    override fun disableApps(packageNames: List<String>, disabled: Boolean): Flow<OperationResult> =
+        flow {
+            packageNames.forEach { packageName ->
+                if (!ShizukuPermission.isCantaAuthorized()) {
+                    emit(
+                        OperationResult(
+                            packageName = packageName,
+                            success = false,
+                            status = OperationResult.STATUS_NO_RESULT,
+                            message = "Shizuku is not authorized for disable/enable",
+                        )
+                    )
+                } else {
+                    emit(shizukuOperations.setDisabled(packageName, disabled))
+                }
+            }
+        }.flowOn(Dispatchers.IO)
+
+    override fun suspendApps(packageNames: List<String>, suspended: Boolean): Flow<OperationResult> =
+        flow {
+            packageNames.forEach { packageName ->
+                emit(
+                    DualChannelPrivilege.executeSuspend(
+                        packageName = packageName,
+                        isShizukuAuthorized = { ShizukuPermission.isCantaAuthorized() },
+                        isDhizukuAuthorized = { DhizukuPermission.isAuthorized() },
+                        runDhizuku = { DhizukuDevicePolicy.setSuspended(context, packageName, suspended) },
+                        runShizuku = { shizukuOperations.setSuspendedViaShell(packageName, suspended) },
+                        onFallback = { failure ->
+                            LogUtils.i(TAG, "Dhizuku suspend=$suspended failed for '$packageName' (${failure.message}); retrying via Shizuku")
+                        },
+                    )
+                )
+            }
+        }.flowOn(Dispatchers.IO)
+
+    override fun freezeApps(packageNames: List<String>): Flow<OperationResult> =
+        flow {
+            packageNames.forEach { packageName ->
+                emit(
+                    DualChannelPrivilege.executeFreeze(
+                        packageName = packageName,
+                        isShizukuAuthorized = { ShizukuPermission.isCantaAuthorized() },
+                        isDhizukuAuthorized = { DhizukuPermission.isAuthorized() },
+                        runHide = { DhizukuDevicePolicy.setHidden(context, packageName, hidden = true) },
+                        runDisable = { shizukuOperations.setDisabled(packageName, disabled = true) },
+                        runSuspendDhizuku = { DhizukuDevicePolicy.setSuspended(context, packageName, suspended = true) },
+                        runSuspendShizuku = { shizukuOperations.setSuspendedViaShell(packageName, suspended = true) },
+                        onStepFailed = { step, failure ->
+                            LogUtils.i(TAG, "Smart freeze step '$step' failed for '$packageName': ${failure.message}")
+                        },
+                    )
+                )
+            }
+        }.flowOn(Dispatchers.IO)
+
+    override fun unfreezeApps(packageNames: List<String>): Flow<OperationResult> =
+        flow {
+            packageNames.forEach { packageName ->
+                emit(unfreezeSingle(packageName))
+            }
+        }.flowOn(Dispatchers.IO)
+
+    private fun unfreezeSingle(packageName: String): OperationResult {
+        val details = packageManager.getInfoForPackage(packageName)?.toPackageDetails(packageManager)
+        val dhizukuReady = DhizukuPermission.isAuthorized()
+        val shizukuReady = ShizukuPermission.isCantaAuthorized()
+        val isHidden = if (dhizukuReady) DhizukuDevicePolicy.isPackageHidden(context, packageName) else false
+        val isDisabled = details?.disabled == true
+        val isSuspended = (details?.suspended == true) ||
+            (dhizukuReady && DhizukuDevicePolicy.isPackageSuspended(context, packageName))
+
+        if (!isHidden && !isDisabled && !isSuspended) {
+            return if (!dhizukuReady && !shizukuReady) {
+                OperationResult(packageName, success = false, status = OperationResult.STATUS_NO_RESULT, message = DualChannelPrivilege.UNAUTHORIZED_MESSAGE)
+            } else {
+                OperationResult(packageName, success = true, status = 0)
+            }
+        }
+
+        val failures = mutableListOf<String>()
+        if (isHidden) {
+            val res = DhizukuDevicePolicy.setHidden(context, packageName, hidden = false)
+            if (!res.success) failures += "Unhide: ${res.message}"
+        }
+        if (isDisabled) {
+            if (!shizukuReady) {
+                failures += "Enable: Shizuku is not authorized"
+            } else {
+                val res = shizukuOperations.setDisabled(packageName, disabled = false)
+                if (!res.success) failures += "Enable: ${res.message}"
+            }
+        }
+        if (isSuspended) {
+            val res = DualChannelPrivilege.executeSuspend(
+                packageName = packageName,
+                isShizukuAuthorized = { shizukuReady },
+                isDhizukuAuthorized = { dhizukuReady },
+                runDhizuku = { DhizukuDevicePolicy.setSuspended(context, packageName, suspended = false) },
+                runShizuku = { shizukuOperations.setSuspendedViaShell(packageName, suspended = false) },
+            )
+            if (!res.success) failures += "Unsuspend: ${res.message}"
+        }
+
+        return if (failures.isEmpty()) {
+            OperationResult(packageName, success = true, status = 0)
+        } else {
+            OperationResult(packageName, success = false, status = OperationResult.STATUS_NO_RESULT, message = failures.joinToString(" | "))
+        }
+    }
+
+    override suspend fun readPackageDetails(packageName: String): PackageDetails? = withContext(Dispatchers.IO) {
+        val base = packageManager.getInfoForPackage(packageName)?.toPackageDetails(packageManager) ?: return@withContext null
+        val (dpmHidden, dpmSuspended) = runCatching {
+            DhizukuDevicePolicy.queryRestrictedStates(context, listOf(packageName))
+        }.getOrDefault(emptySet<String>() to emptySet<String>())
+        base.copy(
+            hidden = packageName in dpmHidden,
+            suspended = base.suspended || packageName in dpmSuspended,
+        )
+    }
 
     override suspend fun requestAuthorization() {
         val deferred = CompletableDeferred<Boolean>()

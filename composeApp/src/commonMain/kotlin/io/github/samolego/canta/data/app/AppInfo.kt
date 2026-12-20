@@ -8,11 +8,6 @@ import io.github.samolego.canta.packages.displayName
 /**
  * An app as shown in Canta: what the device reports about the package
  * ([details], identical on every platform) plus what Canta adds on top.
- *
- * @param details package data read from the device: in-process on Android,
- *   through the ADB helper (or minimal `pm list packages` data) elsewhere.
- * @param bloatData the app's entry in the bloat list, if any.
- * @param icon streamed in after the list is shown (see `CantaHandler.loadIcons`); null until then.
  */
 data class AppInfo(
     val details: PackageDetails,
@@ -22,29 +17,88 @@ data class AppInfo(
 
     val packageName: String
         get() = details.packageName
+
     /** Shared with the helper's icon order, so icons arrive top-down. */
     val name: String
         get() = details.displayName
+
     val versionName: String
         get() = details.versionName.ifEmpty { "unknown" }
+
     val versionCode: Long
         get() = details.versionCode
+
     val isSystemApp: Boolean
         get() = details.isSystem
+
+    /** Hidden apps stay restricted even if an OEM clears FLAG_INSTALLED for them. */
     val isUninstalled: Boolean
-        get() = !details.installed
+        get() = !details.installed && !details.hidden
+
     val isDisabled: Boolean
         get() = details.disabled
+
+    val isHidden: Boolean
+        get() = details.hidden
+
+    val isSuspended: Boolean
+        get() = details.suspended
+
+    /** True when the app is under any non-uninstall control mode (hidden, disabled, or suspended). */
+    val isRestricted: Boolean
+        get() = isHidden || isDisabled || isSuspended
+
+    /**
+     * Cleanliness/thoroughness sort rank for restricted apps (lowest = cleanest/strongest):
+     * hidden (0) -> disabled (1) -> suspended (2) -> normal (3).
+     */
+    val restrictionRank: Int
+        get() = when {
+            isHidden -> 0
+            isDisabled -> 1
+            isSuspended -> 2
+            else -> 3
+        }
+
     /** Size of the base and split APKs in bytes, or null when unknown. */
     val apkSize: Long?
         get() = details.apkSize.takeIf { it > 0 }
 
     val badgeInfo: AppBadgeInfo?
         get() = bloatData?.badgeInfo
+
     val description: String?
         get() = bloatData?.description
 
     fun withIcon(newIcon: ImageBitmap?): AppInfo = copy(icon = newIcon)
+
     fun withUninstalled(uninstalled: Boolean): AppInfo =
-        copy(details = details.copy(installed = !uninstalled))
+        copy(
+            details = details.copy(
+                installed = !uninstalled,
+                hidden = if (uninstalled) false else details.hidden,
+                suspended = if (uninstalled) false else details.suspended,
+            )
+        )
+
+    fun withDisabled(disabled: Boolean): AppInfo =
+        copy(details = details.copy(disabled = disabled))
+
+    fun withHidden(hidden: Boolean): AppInfo =
+        copy(details = details.copy(hidden = hidden))
+
+    fun withSuspended(suspended: Boolean): AppInfo =
+        copy(details = details.copy(suspended = suspended))
+
+    fun withUnfrozen(): AppInfo =
+        copy(
+            details = details.copy(
+                installed = true,
+                disabled = false,
+                hidden = false,
+                suspended = false,
+            )
+        )
+
+    fun withDetails(newDetails: PackageDetails): AppInfo = copy(details = newDetails)
 }

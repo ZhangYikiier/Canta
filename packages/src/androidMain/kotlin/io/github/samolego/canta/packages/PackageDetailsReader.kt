@@ -31,6 +31,7 @@ fun PackageInfo.toPackageDetails(packageManager: PackageManager): PackageDetails
         isSystem = appInfo?.isSystem == true,
         installed = installed,
         hasSystemUpdate = appInfo?.hasSystemUpdate == true,
+        suspended = installed && ((appInfo.flags and ApplicationInfo.FLAG_SUSPENDED) != 0),
     )
 }
 

@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.InstallMobile
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -35,14 +37,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.action_unfreeze
+import io.github.samolego.canta.generated.resources.choose_action_title
 import io.github.samolego.canta.generated.resources.reinstall
 import io.github.samolego.canta.generated.resources.uninstall
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CantaTopBar
 import io.github.samolego.canta.ui.component.fab.PresetEditFAB
+import io.github.samolego.canta.ui.dialog.AppActionDialog
 import io.github.samolego.canta.ui.dialog.DeviceChooserDialog
 import io.github.samolego.canta.ui.dialog.ExplainBadgesDialog
 import io.github.samolego.canta.ui.dialog.NoWarrantyDialog
@@ -100,8 +106,9 @@ fun MainScreen(
                 visible = appListViewModel.selectedApps.isNotEmpty(),
                 presetEditMode = presetEditMode,
                 appsType = selectedAppsType,
+                supportsAppControlModes = handler.supportsAppControlModes,
                 onPresetEditFinish = onPresetEditFinish,
-                onClick = { mainViewModel.applyToSelected(selectedAppsType) },
+                onClick = { mainViewModel.onFabClicked(selectedAppsType) },
             )
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
@@ -137,6 +144,7 @@ private fun MainFab(
     visible: Boolean,
     presetEditMode: Boolean,
     appsType: AppsType,
+    supportsAppControlModes: Boolean,
     onPresetEditFinish: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -152,6 +160,7 @@ private fun MainFab(
         FloatingActionButton(
             containerColor = when (appsType) {
                 AppsType.INSTALLED -> MaterialTheme.colorScheme.errorContainer
+                AppsType.RESTRICTED -> MaterialTheme.colorScheme.secondaryContainer
                 AppsType.UNINSTALLED -> MaterialTheme.colorScheme.tertiaryContainer
             },
             shape = RoundedCornerShape(32.dp),
@@ -159,7 +168,14 @@ private fun MainFab(
             onClick = onClick,
         ) {
             when (appsType) {
-                AppsType.INSTALLED -> Icon(Icons.Default.Delete, stringResource(Res.string.uninstall))
+                AppsType.INSTALLED -> {
+                    if (supportsAppControlModes) {
+                        Icon(Icons.Default.Tune, stringResource(Res.string.choose_action_title, 0))
+                    } else {
+                        Icon(Icons.Default.Delete, stringResource(Res.string.uninstall))
+                    }
+                }
+                AppsType.RESTRICTED -> Icon(Icons.Default.Restore, stringResource(Res.string.action_unfreeze))
                 AppsType.UNINSTALLED -> Icon(Icons.Default.InstallMobile, stringResource(Res.string.reinstall))
             }
         }
@@ -202,6 +218,14 @@ private fun MainDialogs(
 
     when (val dialog = mainViewModel.dialog) {
         null -> {}
+        is MainDialog.ChooseAction -> AppActionDialog(
+            appsType = dialog.appsType,
+            appCount = dialog.appCount,
+            shizukuAuthorized = handler.privilegeStatus == PrivilegeStatus.ACTIVE,
+            dhizukuAuthorized = handler.dhizukuStatus == PrivilegeStatus.ACTIVE,
+            onSelect = mainViewModel::onActionSelected,
+            onDismiss = mainViewModel::dismissDialog,
+        )
         is MainDialog.ConfirmUninstall -> UninstallAppsDialog(
             appCount = dialog.appCount,
             canResetToFactory = dialog.canResetToFactory,
@@ -209,15 +233,14 @@ private fun MainDialogs(
             onAgree = mainViewModel::onUninstallConfirmed,
         )
         is MainDialog.Success -> SuccessDialog(
-            platform = platform,
             count = dialog.count,
-            isReinstall = dialog.isReinstall,
+            action = dialog.action,
             onDismissRequest = mainViewModel::dismissDialog,
         )
         is MainDialog.OperationIncomplete -> OperationIncompleteDialog(
             succeeded = dialog.succeeded,
             unconfirmedPackages = dialog.unconfirmedPackages,
-            isReinstall = dialog.isReinstall,
+            action = dialog.action,
             onDismissRequest = mainViewModel::dismissDialog,
         )
         MainDialog.ShizukuSetup -> ShizukuRequirementDialog(

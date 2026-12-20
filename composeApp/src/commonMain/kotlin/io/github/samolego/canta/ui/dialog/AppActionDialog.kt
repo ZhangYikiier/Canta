@@ -1,0 +1,211 @@
+package io.github.samolego.canta.ui.dialog
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DisabledByDefault
+import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.action_disable
+import io.github.samolego.canta.generated.resources.action_disable_desc
+import io.github.samolego.canta.generated.resources.action_freeze
+import io.github.samolego.canta.generated.resources.action_freeze_desc
+import io.github.samolego.canta.generated.resources.action_hide
+import io.github.samolego.canta.generated.resources.action_hide_desc
+import io.github.samolego.canta.generated.resources.action_need_any
+import io.github.samolego.canta.generated.resources.action_need_dhizuku
+import io.github.samolego.canta.generated.resources.action_need_shizuku
+import io.github.samolego.canta.generated.resources.action_suspend
+import io.github.samolego.canta.generated.resources.action_suspend_desc
+import io.github.samolego.canta.generated.resources.action_unfreeze
+import io.github.samolego.canta.generated.resources.action_unfreeze_desc
+import io.github.samolego.canta.generated.resources.action_uninstall
+import io.github.samolego.canta.generated.resources.action_uninstall_desc
+import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.choose_action_title
+import io.github.samolego.canta.ui.AppAction
+import io.github.samolego.canta.ui.AppsType
+import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Action picker ordered strictly by cleanliness/thoroughness:
+ * Installed tab: Uninstall -> Hide -> Disable -> Suspend | Smart Freeze.
+ * Restricted tab: Unfreeze | Uninstall -> Hide -> Disable -> Suspend.
+ */
+@Composable
+fun AppActionDialog(
+    appsType: AppsType,
+    appCount: Int,
+    shizukuAuthorized: Boolean,
+    dhizukuAuthorized: Boolean,
+    onSelect: (AppAction) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val actions = when (appsType) {
+        AppsType.RESTRICTED -> AppAction.RESTRICTED_TAB_ACTIONS
+        else -> AppAction.INSTALLED_TAB_ACTIONS
+    }
+    val anyAuthorized = shizukuAuthorized || dhizukuAuthorized
+
+    CantaDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.choose_action_title, appCount),
+        widthFraction = WIDE_DIALOG_WIDTH,
+        buttons = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+        },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            actions.forEachIndexed { index, action ->
+                if (appsType == AppsType.INSTALLED && action == AppAction.FREEZE) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                }
+                if (appsType == AppsType.RESTRICTED && index == 1) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                }
+
+                val requirementHint: String? = when (action) {
+                    AppAction.HIDE -> if (!dhizukuAuthorized) stringResource(Res.string.action_need_dhizuku) else null
+                    AppAction.DISABLE -> if (!shizukuAuthorized) stringResource(Res.string.action_need_shizuku) else null
+                    AppAction.UNINSTALL, AppAction.SUSPEND, AppAction.FREEZE, AppAction.UNFREEZE ->
+                        if (!anyAuthorized) stringResource(Res.string.action_need_any) else null
+                    AppAction.REINSTALL -> null
+                }
+
+                ActionOptionRow(
+                    action = action,
+                    requirementHint = requirementHint,
+                    onClick = { onSelect(action) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionOptionRow(
+    action: AppAction,
+    requirementHint: String?,
+    onClick: () -> Unit,
+) {
+    val icon: ImageVector
+    val title: String
+    val description: String
+    val tint: Color
+
+    when (action) {
+        AppAction.UNINSTALL -> {
+            icon = Icons.Default.Delete
+            title = stringResource(Res.string.action_uninstall)
+            description = stringResource(Res.string.action_uninstall_desc)
+            tint = MaterialTheme.colorScheme.error
+        }
+        AppAction.HIDE -> {
+            icon = Icons.Default.VisibilityOff
+            title = stringResource(Res.string.action_hide)
+            description = stringResource(Res.string.action_hide_desc)
+            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
+        }
+        AppAction.DISABLE -> {
+            icon = Icons.Default.DisabledByDefault
+            title = stringResource(Res.string.action_disable)
+            description = stringResource(Res.string.action_disable_desc)
+            tint = MaterialTheme.colorScheme.tertiary
+        }
+        AppAction.SUSPEND -> {
+            icon = Icons.Default.PauseCircle
+            title = stringResource(Res.string.action_suspend)
+            description = stringResource(Res.string.action_suspend_desc)
+            tint = MaterialTheme.colorScheme.secondary
+        }
+        AppAction.FREEZE -> {
+            icon = Icons.Default.AcUnit
+            title = stringResource(Res.string.action_freeze)
+            description = stringResource(Res.string.action_freeze_desc)
+            tint = MaterialTheme.colorScheme.primary
+        }
+        AppAction.UNFREEZE, AppAction.REINSTALL -> {
+            icon = Icons.Default.Restore
+            title = stringResource(Res.string.action_unfreeze)
+            description = stringResource(Res.string.action_unfreeze_desc)
+            tint = MaterialTheme.colorScheme.primary
+        }
+    }
+
+    val available = requirementHint == null
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (available) 0.6f else 0.35f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (available) 1f else 0.65f)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (requirementHint != null) {
+                        Text(
+                            text = requirementHint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}

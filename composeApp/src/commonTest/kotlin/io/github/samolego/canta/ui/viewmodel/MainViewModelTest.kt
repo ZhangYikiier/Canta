@@ -14,6 +14,7 @@ import io.github.samolego.canta.testing.FakeHandler
 import io.github.samolego.canta.testing.FakePlatform
 import io.github.samolego.canta.testing.MemoryStorage
 import io.github.samolego.canta.testing.offlineBloatRepository
+import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -92,7 +93,7 @@ class MainViewModelTest {
 
         main.onUninstallConfirmed(resetToFactory = true)
         assertEquals(listOf(listOf("com.a") to true), handler.uninstallCalls)
-        assertEquals(MainDialog.Success(count = 1, isReinstall = false), main.dialog)
+        assertEquals(MainDialog.Success(count = 1, action = AppAction.UNINSTALL), main.dialog)
     }
 
     @Test
@@ -108,7 +109,7 @@ class MainViewModelTest {
         val result = assertIs<MainDialog.OperationIncomplete>(main.dialog)
         assertEquals(0, result.succeeded)
         assertEquals(listOf("com.b"), result.unconfirmedPackages)
-        assertFalse(result.isReinstall)
+        assertEquals(AppAction.UNINSTALL, result.action)
     }
 
     @Test
@@ -123,7 +124,7 @@ class MainViewModelTest {
         val result = assertIs<MainDialog.OperationIncomplete>(main.dialog)
         assertEquals(1, result.succeeded)
         assertEquals(listOf("com.b"), result.unconfirmedPackages)
-        assertFalse(result.isReinstall)
+        assertEquals(AppAction.UNINSTALL, result.action)
     }
 
     @Test
@@ -192,5 +193,21 @@ class MainViewModelTest {
 
         assertEquals(0, handler.requestAuthCalls)
         assertEquals(MainDialog.ConfirmUninstall(appCount = 1, canResetToFactory = false), main.dialog)
+    }
+
+    @Test
+    fun fabOpensActionChooserAndRunsSelectedNonRootMode() = runVmTest {
+        handler.supportsAppControlModes = true
+        val (main, appList) = mainViewModel()
+        appList.loadApps().join()
+        appList.selectedApps.add("com.a")
+
+        main.onFabClicked(AppsType.INSTALLED)
+        assertEquals(MainDialog.ChooseAction(appsType = AppsType.INSTALLED, appCount = 1), main.dialog)
+
+        main.onActionSelected(AppAction.HIDE)
+        assertEquals(listOf(listOf("com.a") to true), handler.hideCalls)
+        assertEquals(MainDialog.Success(count = 1, action = AppAction.HIDE), main.dialog)
+        assertTrue(appList.apps.first { it.packageName == "com.a" }.isHidden)
     }
 }
