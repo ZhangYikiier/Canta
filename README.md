@@ -2,93 +2,116 @@
 
 # Canta
 
-[![](https://raw.githubusercontent.com/samolego/Canta/master/androidApp/src/main/res/mipmap-xxxhdpi/ic_launcher.png)](https://samolego.github.io/Canta/)
+[![Canta Icon](https://raw.githubusercontent.com/ZhangYikiier/Canta/master/androidApp/src/main/res/mipmap-xxxhdpi/ic_launcher.png)](https://github.com/ZhangYikiier/Canta/releases)
 
-Uninstall any\* app without root!
-Powered by [Shizuku](https://shizuku.rikka.app/) ([Android 16 fork](https://github.com/thedjchi/Shizuku)).
+**免 Root 卸载、隐藏、停用、暂停任意\* Android 应用**  
+基于 [samolego/Canta](https://github.com/samolego/Canta) 的 **Dhizuku 权限加强**与**全简体中文精简版**
 
-
-## Download
-
-[![](https://img.shields.io/f-droid/v/io.github.samolego.canta?include_prereleases&style=for-the-badge&logo=F-Droid&color=blue)](https://f-droid.org/en/packages/io.github.samolego.canta/)
-[![](https://img.shields.io/endpoint?&logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAADAFBMVEUA0////wAA0v8A0v8A0////wD//wAFz/QA0/8A0/8A0/8A0/8A0v///wAA0/8A0/8A0/8A0/8A0//8/gEA0/8A0/8B0/4A0/8A0/8A0/+j5QGAwwIA0//C9yEA0/8A0/8A0/8A0/8A0/8A0/+n4SAA0/8A0/8A0/+o6gCw3lKt7QCv5SC+422b3wC19AC36zAA0/+d1yMA0/8A0/+W2gEA0/+w8ACz8gCKzgG7+QC+9CFLfwkA0/8A0////wAA0/8A0/8A0/8A0/+f2xym3iuHxCGq5BoA1P+m2joI0vONyiCz3mLO7oYA0/8M1Piq3Ei78CbB8EPe8LLj9Ly751G77zWQ1AC96UYC0fi37CL//wAA0/8A0////wD//wCp3jcA0/+j3SGj2i/I72Sx4zHE8FLB8zak1kYeycDI6nRl3qEA0/7V7psA0v6WzTa95mGi2RvB5XkPy9zH5YJ3uwGV1yxVihRLiwdxtQ1ZkAf//wD//wD//wD//wD//wCn5gf//wD//wD//wD//wD//wAA0/+h4A3R6p8A0/+X1w565OD6/ARg237n9csz2vPz+gNt37V/vifO8HW68B/L6ZOCwxXY8KRQsWRzhExAtG/E612a1Rd/pTBpmR9qjysduKVhmxF9mTY51aUozK+CsDSA52T//wD//wAA0////wD//wBJ1JRRxFWjzlxDyXRc0pGT1wCG0CWB3VGUzSTh8h6c0TSr5CCJ5FFxvl6s4H3m8xML0/DA5CvK51EX1N+Y2gSt4Dag3ChE3fax2ki68yO57NF10FRZnUPl88eJxhuCxgCz5EOLwEGf1DFutmahzGW98x0W1PGk3R154MHE6bOn69qv3gy92oG90o+Hn07B7rhCmiyMwECv1nO+0pQfwrCo57xF2daXsVhKrEdenQAduaee1Bsjr42z5D9RoCXy+QNovXpy2Z5MtWDO/TiSukaF3UtE1K6j3B4YwLc5wXlzpyIK0u5zy3uJqg4pu5RTpkZmpVKyAP8A0wBHcExHcEyBUSeEAAABAHRSTlP///9F9wjAAxD7FCEGzBjd08QyEL39abMd6///8P/ZWAnipIv/cC6B//7////////L/1Dz/0D///////86/vYnquY3/v///5T//v///17///////////////84S3QNB/8L/////////////7r/////NP////9l/////wPD4yis/x7Ym2lWSP+em////0n////////v///////////////////7//7pdGN3Urr6/+v/6aT////+//H/o2P/1v+7r7jp4PM/3p4g////g///K///481LxO///v////9w////8v/////9/p3J///a+P9v/5KR/+n///+p/xf//8P//wAAe7FyaAAABCZJREFUSMdj+E8iYKBUgwIHnwQ3N7cEHxcH+///VayoAE0Dh41qR7aBnCIQ8MsJKHH9/99czYYMWlA0cIkJGjMgAKfq//9RNYzIgLcBWYOTiCgDMhDn+B9bh6LebiWyH6L5UZQzONoAHWSHoqEpDkkDsyKqelv1//9rG1HUN9YihZK9AKp6BkG+/6xNqA5ajhSsCkrIipmYGGRa//9vQXVQXSySBnkWJOUMfn5Myuz/G3hR1NdEIUUchwiy+bkTsg4dbW/fu6W/e1c3XMMy5JiOZkFxUFZo74mgKTqaKXu0+2HqVwkja3BH9kFu361JwcHTfPJD4mdfe8ULAdVRyGlJAcVFfg+CQOozZ4XrJ85+JgwBsVXIGriQw5Tp4ZScezd8JiWnBupru30qwJZa+ZAjmWlC8fUZM4qB6kPnLNSPLMWqQQ5ZQ5aOzs1HmamBaQHzFs6y+qAmJCTE8f9/QgKSBg4DJPWc6zVDQkIC09JkZSPD38kukpExFpT4z67uYI/QwCOOCCK/izvu5CWl6AcEWMnKWml7LWbKZfH9/99UkknQHhGsynDz+65eWXv3/JmJrq5eXienVlRUfH/z8VvCf45soKQIH1yDEQsszrp6gwq9C73T87xcXadKl5TkFev4A/2tygmSBqYXqAYJmK+ZuoJydDR1vP09DA0NOy2kpdML81+U/heCpH1JU3jig7lJ5nKOT4i/t6ZHkqGzs4lJmIVHfrj+JR4HqLQSD0yDkCNEpGNn5ix9D03/eJdElTZdKV2TpNOhkwt8YUlNUgimgV0dLMBvf1gz1MolPd5FRcVNSkpDQ8owJeBCDyIhrIDnOD5QcuIU+3/2QKSs9laQ+noNLS0zLWdtqyP7mBAFAw88TwsJgMuJYweBGjYngtWbmeuZOW+bvNQToUFOAlFqOBk4Ov3/L7Z60/aN0p1tUhpa5nqWlub7C3p2I9QzyAghlUvczOz/1fhzPT3XSIfpSmmYAdVbmm1gV0dSz8DSilpUQsqCddIWIA3meuZaJqdMJZEzl6gRqgZIWZAxUdoizERXN8yi5MltcZTChzMaRQM3JNUWHS8rL/+yaPGvMmvr5ywoGoxtkDWwQ+Pb89ycBeWfGSJeL/la+RS1eOPnRtbQKgMRjZg+t8x6PkP273nWQAoFOPAgaeAThKXAmXMrK39Kmr5fsuBlBqoXfJGLe3VbmHjG9Mczi9T//3h7vygXtcDlQtJg44iQiIjIBRbGPO7gghPJy0ZIxT2HOLIUgwxQzsgYrUR350HSIMaJLidhgKY+mw+pflBDrX8E7OGBjPCAPc76gQFSTqAIiYrb/8dRP4CyosJ/rmwU5XIxHMilt4QBJwsSkBMClxOQULBlkRRwEONmR2kJcDGjADX2/+xO8r5iqjExqmLyrWpcPFRta1BfAwCtyN3XpuJ4RgAAAABJRU5ErkJggg==&url=https://apt.izzysoft.de/fdroid/api/v1/shield/io.github.samolego.canta&style=for-the-badge&label=IzzyOnDroid&color=blue)](https://apt.izzysoft.de/fdroid/index/apk/io.github.samolego.canta)
-[![](https://img.shields.io/github/v/release/samolego/canta?include_prereleases&style=for-the-badge&logo=GitHub&label=GitHub&color=blue)](https://github.com/samolego/Canta/releases/latest/)
-<a href="https://play.google.com/store/apps/details?id=io.github.samolego.canta">
-  <img src="https://github.com/user-attachments/assets/b9628c34-797c-4760-94bb-57712fdef178" height="32" />
-</a>
-
-[![GitHub all releases](https://img.shields.io/github/downloads/samolego/Canta/total?label=Downloads&logo=github)](https://github.com/samolego/Canta/releases/)
-[<img src="https://shields.rbtlog.dev/simple/io.github.samolego.canta" alt="badge">](https://shields.rbtlog.dev/io.github.samolego.canta)
-[![donate badge](https://img.shields.io/badge/Donate_via-Paypal-blue)](https://www.paypal.com/donate/?hosted_button_id=FD4R46ZZ5EWME)
----
-
-Don't want to download and have a data USB cable and a Chromium-based browser? Try Canta directly on the [web](https://samolego.github.io/Canta/app/), without installing anything!
+[![Latest Release](https://img.shields.io/github/v/release/ZhangYikiier/Canta?include_prereleases&style=for-the-badge&logo=github&label=Release&color=blue)](https://github.com/ZhangYikiier/Canta/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ZhangYikiier/Canta/total?style=for-the-badge&logo=github&label=Downloads&color=informational)](https://github.com/ZhangYikiier/Canta/releases)
+![Android 9.0+](https://img.shields.io/badge/Android-9.0%2B%20(SDK%2028%2B)-3DDC84?style=for-the-badge&logo=android&logoColor=white)
+[![License: LGPL-3.0](https://img.shields.io/badge/License-LGPL--3.0-green?style=for-the-badge)](LICENSE)
 
 </div>
 
-> [!Warning]
-> **DISCLAIMER:** ⛔ Use at your own risk. I am not responsible for any data loss or damage caused by this app ⛔.
-
 ---
 
-## 📖 About
+> [!WARNING]
+> **免责声明**：请自行承担使用风险。误卸载或隐藏关键系统组件可能导致系统异常、无法开机（通常需恢复出厂设置解决）。操作前请仔细阅读应用内的风险徽章说明，建议优先对标记为「推荐移除」的应用进行操作。
 
-Canta allows you to **uninstall pre-installed or user apps without root**, by leveraging [Shizuku](https://shizuku.rikka.app/).  
-It integrates with the [Universal Debloat List](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/) to provide safe recommendations.
+## 核心特性（相比原版增强）
 
-- ✅ No root required  
-- ✅ Detects previously uninstalled apps (even across reinstalls)  
-- ✅ Works on Android **9.0+ (SDK 28+)**
-- ⚠️ No *permanent* bricking (If you uninstall **critical apps**, you can experience bootloop and have to **factory reset**!)
+- **独立包名共存**：包名改为 `io.github.yikiier.canta`，可与原版 `io.github.samolego.canta` 同时安装使用。
+- **Dhizuku + Shizuku 双通道权限加强**：
+  - 默认以 **Shizuku** 为主通道，受限时自动回退至 **Dhizuku (Device Owner)** 兜底加强，突破部分厂商对普通 ADB/Shizuku 卸载系统应用的限制。
+  - 支持**纯 Dhizuku 独立运行**：内置 `CantaDhizukuService`，直接在 Dhizuku 进程内调用 `DevicePolicyManager` 执行卸载、重装、隐藏与暂停操作。
+  - 设置 (Settings) 页面点击「Dhizuku 权限加强」时，若本机已安装 Dhizuku 则优先跳转打开该应用，未安装时再前往 GitHub 发布页。
+- **非 Root 多模式控制（按干净程度排序）**：
+  - 内置「已受控」标签页，并按干净程度（**已隐藏 → 已停用 → 已暂停**）排序集中管理。
+  - 支持单应用操作与多选批量一键冻结 / 解冻。
 
-\* **Some oplus apps** are known to be stubborn and don't allow uninstallations. See [tracking issue](https://github.com/samolego/Canta/issues/338).
+| 顺序 | 模式 | 干净程度 | 所需通道 | 说明 |
+| :---: | :---: | :---: | :---: | :--- |
+| 1 | **卸载** | 最彻底 | Shizuku / Dhizuku（自动兜底） | 从当前用户移除应用，可在「已卸载」列表恢复安装 |
+| 2 | **隐藏** | 较彻底 | Dhizuku | 对系统及桌面完全不可见，可在「已受控」列表恢复 |
+| 3 | **停用** | 中等 | Shizuku | 将应用设为停用状态，阻止自启与后台运行 |
+| 4 | **暂停** | 轻量 | Dhizuku 优先 / Shizuku 备用 | 挂起应用与通知，图标置灰，不移除数据 |
+| — | **一键冻结 / 解冻** | 快捷批量 | 自动择优通道 | 自动按可用通道批量冻结（优先隐藏/停用，兜底暂停）或恢复 |
 
----
+- **全简体中文与隐私精简**：
+  - 仅保留简体中文资源，完整汉化风险徽章、筛选菜单、权限引导及应用内日志。
+  - 操作成功弹窗精简为单个「确认」按钮，移除捐赠提示弹窗。
+  - **零遥测**：不包含任何第三方统计、广告或上报 SDK。
+  - **会话级日志**：保留应用内日志查看功能便于排障，划掉后台或退出应用后自动清空本次日志。
 
-## Screenshots
+## 使用指南
 
-| <img width="256" src="metadata/en-US/images/phoneScreenshots/screenshot-main.png"> | <img width="256" src="metadata/en-US/images/phoneScreenshots/screenshot-search.png"> | <img width="256" src="metadata/en-US/images/phoneScreenshots/screenshot-uninstall-dialog.png"> |
-|:---:|:---:|:---:|
-| Home | Search | Uninstall |
-| <img width="256" src="metadata/en-US/images/phoneScreenshots/screenshot-app-description.png"> | <img width="256" src="metadata/en-US/images/phoneScreenshots/screenshot-uninstalled-list.png"> |  |
-| [App descriptions](https://github.com/Universal-Debloater-Alliance/universal-android-preinstalled-lists/) | See uninstalled |  |
+### 系统要求
 
+- **Android 9.0 及以上（SDK 28+）**
+- 无需 Root 权限
 
-### Verification
-You can verify the authenticity of downloaded APKs using this SHA-256 certificate fingerprint:
+### 激活权限通道（二选一或同时启用）
+
+1. **Shizuku**（推荐基础通道）
+   - 安装并激活 [Shizuku](https://shizuku.rikka.app/)（参考 [官方激活指南](https://shizuku.rikka.app/guide/setup/)）。
+   - **Android 16+** 设备可使用适配分支：[thedjchi/Shizuku](https://github.com/thedjchi/Shizuku)。
+2. **Dhizuku**（权限加强 / 独立运行通道）
+   - 安装并按说明激活 [Dhizuku](https://github.com/iamr0s/Dhizuku) 的 Device Owner 权限。
+   - 在本应用设置 (Settings) 中确认「Dhizuku 权限加强」状态为已激活。
+3. **开始使用**：打开 Canta，授予所需权限，选择目标应用并执行卸载 / 隐藏 / 停用 / 暂停操作即可。
+
+> \* **兼容性提示**：部分厂商定制系统（如 ColorOS 等）对个别核心系统包施加了额外策略保护，可能会拒绝隐藏或卸载请求。遇到此类应用时，可尝试切换权限通道或改用「暂停」模式。
+
+## 版本命名规范
+
+- **应用内版本号**（系统「应用详情」与应用内「设置 (Settings)」页）：始终仅保留与上游同步的基础版本（如 `4.1.0`）。
+- **发行版与安装包文件名**：仅在 GitHub [发行版 (Releases)](https://github.com/ZhangYikiier/Canta/releases) 标签及 APK 文件名中使用 `rc1`、`rc2` 等后缀区分测试或迭代版本（例如 `v4.1.0-rc1` / `canta-v4.1.0-rc1-release.apk`）。
+- 每次迭代都会持续递增 `versionCode`，确保旧版本可直接覆盖升级，无需卸载重装。
+
+## 安装包校验
+
+为确保下载的 APK 未被篡改，可核对签名证书指纹或文件哈希：
+
+**正式版签名证书 SHA-256 指纹：**
+```text
+B9:01:3D:EA:F1:95:A3:C0:B3:0F:AF:E3:CF:D1:60:36:B2:DD:D2:81:F8:84:76:AD:A5:AA:5F:67:B8:7C:3A:ED
 ```
-0A:26:40:31:7C:43:27:21:88:C3:E1:31:94:C1:54:60:69:1F:12:C3:9E:A1:9B:BA:72:7D:D6:7F:B5:62:89:D4
+
+**文件完整性校验（使用发行版附带的 `SHA256SUMS.txt`）：**
+```bash
+# Linux / macOS
+sha256sum -c SHA256SUMS.txt
+```
+```powershell
+# Windows (PowerShell)
+Get-FileHash .\canta-v4.1.0-rc1-release.apk -Algorithm SHA256
 ```
 
-## How-to
+## 构建说明
 
-* install [Shizuku](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api)
-  & [activate it](https://shizuku.rikka.app/guide/setup/)
-    * you can
-      follow [this Android Police guide for more in-depth explanation](https://www.androidpolice.com/how-to-use-shizuku-for-adb-rootless-mods-on-any-android-device/)
-      * note: **Android 16** might need [forked version](https://github.com/thedjchi/Shizuku)
-* install Canta
-* select an app and click the trash button
+- 环境要求：JDK 21、Android SDK（编译环境已在 GitHub Actions 配置）。
+- 常用命令：
+  ```bash
+  # 运行单元测试
+  ./gradlew :packages:desktopTest :composeApp:desktopTest
 
+  # 构建 Debug / Release APK
+  ./gradlew :androidApp:assembleDebug
+  ./gradlew :androidApp:assembleRelease
+  ```
+- **CI 正式版签名 Secrets**：在仓库 `Settings → Secrets and variables → Actions` 中配置以下密钥后，GitHub Actions 会自动签名并输出经 R8 混淆压缩的 Release APK（否则生成未签名包）：
+  - `KEYSTORE_FILE_BASE64`
+  - `KEYSTORE_KEY_ALIAS`
+  - `KEYSTORE_PASSWORD`
+  - `KEYSTORE_KEY_PASSWORD`
+- **发布工作流**：手动触发 `Build & prepare draft Android release`（`.github/workflows/release.yml`）时，可填入 `release_suffix`（如 `rc1`、`rc2`；留空则为正式版 `v4.1.0`）以及是否标记为 `prerelease`。
 
-## Translations
+## 致谢与参考
 
-Do you want to help translate Canta? You can help us at [Crowdin](https://crowdin.com/project/canta)! Thank you 🙂!
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://badges.crowdin.net/badge/light/crowdin-on-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="https://badges.crowdin.net/badge/dark/crowdin-on-light.png">
-  <img alt="Crowdin logo" src="https://badges.crowdin.net/badge/light/crowdin-on-dark.png">
-</picture>
-
-https://crowdin.com/project/canta
-
-## Thanks
-
-* [Universal-Debloater-Alliance](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/)
-  for the debloat list
-* @RikkaApps for Shizuku
-* Icon created on [icon kitchen](https://icon.kitchen)
-
-## Star History
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=samolego/Canta&type=Date)](https://star-history.dera.page/#samolego/Canta&Date)
+- [samolego/Canta](https://github.com/samolego/Canta) — 上游原版项目
+- [iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku) & Dhizuku-API — Device Owner 权限共享框架
+- [Eynnzerr/TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner) — Dhizuku 权限调用参考
+- [303562915/unicanta](https://github.com/303562915/unicanta) — Canta 结合 Dhizuku 增强思路参考
+- [Universal-Debloater-Alliance/universal-android-debloater-next-generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) — 应用精简与风险说明列表
+- [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) — 免 Root 系统 API 调用框架
