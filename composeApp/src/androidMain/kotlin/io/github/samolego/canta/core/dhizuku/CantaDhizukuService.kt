@@ -113,9 +113,9 @@ class CantaDhizukuService(private val context: Context) : Binder() {
     }
 
     private fun queryRestricted(packages: List<String>): Pair<List<String>, List<String>> = runCatching {
-        if (packages.isEmpty()) return@runCatching emptyList<String>() to emptyList()
-        val manager = manager() ?: return@runCatching emptyList<String>() to emptyList()
-        val admin = ownerAdmin(manager) ?: return@runCatching emptyList<String>() to emptyList()
+        if (packages.isEmpty()) return@runCatching emptyList<String>() to emptyList<String>()
+        val manager = manager() ?: return@runCatching emptyList<String>() to emptyList<String>()
+        val admin = ownerAdmin(manager) ?: return@runCatching emptyList<String>() to emptyList<String>()
         val hidden = mutableListOf<String>()
         val suspended = mutableListOf<String>()
         for (pkg in packages) {
