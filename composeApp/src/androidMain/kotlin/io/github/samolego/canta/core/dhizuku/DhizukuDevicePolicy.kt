@@ -150,7 +150,7 @@ internal object DhizukuDevicePolicy {
                     packageName,
                     success = false,
                     status = PackageInstaller.STATUS_FAILURE,
-                    message = "DevicePolicyManager.installExistingPackage returned false",
+                    message = "系统拒绝通过 Dhizuku 恢复安装",
                 )
             }
         }
@@ -183,7 +183,7 @@ internal object DhizukuDevicePolicy {
                     packageName,
                     success = false,
                     status = PackageInstaller.STATUS_FAILURE,
-                    message = "DevicePolicyManager.setApplicationHidden($hidden) refused",
+                    message = if (hidden) "系统策略拒绝隐藏（可能是受保护的系统应用，建议改用“暂停”）" else "系统策略拒绝取消隐藏",
                 )
             }
         }
@@ -217,7 +217,7 @@ internal object DhizukuDevicePolicy {
                     packageName,
                     success = false,
                     status = PackageInstaller.STATUS_FAILURE,
-                    message = "DevicePolicyManager.setPackagesSuspended($suspended) refused",
+                    message = if (suspended) "系统策略拒绝暂停该应用" else "系统策略拒绝取消暂停",
                 )
             }
         }
@@ -271,17 +271,11 @@ internal object DhizukuDevicePolicy {
         }.getOrDefault(emptySet<String>() to emptySet<String>())
     }
 
-    fun isPackageHidden(context: Context, packageName: String): Boolean =
-        packageName in queryRestrictedStates(context, listOf(packageName)).first
-
-    fun isPackageSuspended(context: Context, packageName: String): Boolean =
-        packageName in queryRestrictedStates(context, listOf(packageName)).second
-
     private fun unauthorizedResult(packageName: String): OperationResult = OperationResult(
         packageName = packageName,
         success = false,
         status = STATUS_NO_RESULT,
-        message = "Dhizuku is not authorized",
+        message = "Dhizuku 尚未授权",
     )
 
     private fun runWrappedDpm(
@@ -294,7 +288,7 @@ internal object DhizukuDevicePolicy {
                 packageName = packageName,
                 success = false,
                 status = STATUS_NO_RESULT,
-                message = "Dhizuku owner component unavailable",
+                message = "无法获取 Dhizuku 设备所有者组件",
             )
         return try {
             allowHiddenApis()

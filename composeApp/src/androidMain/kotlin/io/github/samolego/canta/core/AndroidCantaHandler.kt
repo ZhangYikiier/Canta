@@ -157,7 +157,7 @@ class AndroidCantaHandler(
                                     packageName = packageName,
                                     success = false,
                                     status = OperationResult.STATUS_NO_RESULT,
-                                    message = "Dhizuku owner package unavailable",
+                                    message = "无法获取 Dhizuku 设备所有者包名",
                                 )
                         },
                         onFallback = { failure ->
@@ -202,7 +202,7 @@ class AndroidCantaHandler(
                             packageName = packageName,
                             success = false,
                             status = OperationResult.STATUS_NO_RESULT,
-                            message = "Shizuku is not authorized for disable/enable",
+                            message = "停用或启用应用需要 Shizuku 权限",
                         )
                     )
                 } else {
@@ -260,10 +260,14 @@ class AndroidCantaHandler(
         val details = packageManager.getInfoForPackage(packageName)?.toPackageDetails(packageManager)
         val dhizukuReady = DhizukuPermission.isAuthorized()
         val shizukuReady = ShizukuPermission.isCantaAuthorized()
-        val isHidden = if (dhizukuReady) DhizukuDevicePolicy.isPackageHidden(context, packageName) else false
+        val (dpmHidden, dpmSuspended) = if (dhizukuReady) {
+            DhizukuDevicePolicy.queryRestrictedStates(context, listOf(packageName))
+        } else {
+            emptySet<String>() to emptySet<String>()
+        }
+        val isHidden = packageName in dpmHidden
         val isDisabled = details?.disabled == true
-        val isSuspended = (details?.suspended == true) ||
-            (dhizukuReady && DhizukuDevicePolicy.isPackageSuspended(context, packageName))
+        val isSuspended = (details?.suspended == true) || (packageName in dpmSuspended)
 
         if (!isHidden && !isDisabled && !isSuspended) {
             return if (!dhizukuReady && !shizukuReady) {
@@ -276,14 +280,14 @@ class AndroidCantaHandler(
         val failures = mutableListOf<String>()
         if (isHidden) {
             val res = DhizukuDevicePolicy.setHidden(context, packageName, hidden = false)
-            if (!res.success) failures += "Unhide: ${res.message}"
+            if (!res.success) failures += "取消隐藏失败：${res.message}"
         }
         if (isDisabled) {
             if (!shizukuReady) {
-                failures += "Enable: Shizuku is not authorized"
+                failures += "启用失败：未授权 Shizuku"
             } else {
                 val res = shizukuOperations.setDisabled(packageName, disabled = false)
-                if (!res.success) failures += "Enable: ${res.message}"
+                if (!res.success) failures += "启用失败：${res.message}"
             }
         }
         if (isSuspended) {
@@ -294,7 +298,7 @@ class AndroidCantaHandler(
                 runDhizuku = { DhizukuDevicePolicy.setSuspended(context, packageName, suspended = false) },
                 runShizuku = { shizukuOperations.setSuspendedViaShell(packageName, suspended = false) },
             )
-            if (!res.success) failures += "Unsuspend: ${res.message}"
+            if (!res.success) failures += "取消暂停失败：${res.message}"
         }
 
         return if (failures.isEmpty()) {

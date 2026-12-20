@@ -81,13 +81,24 @@ object DhizukuPermission {
     }.getOrNull()
 
     fun privilegeStatus(packageManager: PackageManager): PrivilegeStatus {
-        if (isAuthorized()) {
-            return PrivilegeStatus.ACTIVE
-        }
-        val alive = connect()
-        if (alive) {
-            val granted = runCatching { Dhizuku.isPermissionGranted() }.getOrDefault(false)
-            return if (granted) PrivilegeStatus.ACTIVE else PrivilegeStatus.NOT_AUTHORIZED
+        if (appContext != null) {
+            val alive = if (connected) {
+                runCatching { Dhizuku.isPermissionGranted() }.fold(
+                    onSuccess = { granted -> return if (granted) PrivilegeStatus.ACTIVE else PrivilegeStatus.NOT_AUTHORIZED },
+                    onFailure = {
+                        connected = false
+                        connect()
+                    },
+                )
+            } else {
+                connect()
+            }
+            if (alive) {
+                val granted = runCatching { Dhizuku.isPermissionGranted() }
+                    .onFailure { connected = false }
+                    .getOrDefault(false)
+                return if (granted) PrivilegeStatus.ACTIVE else PrivilegeStatus.NOT_AUTHORIZED
+            }
         }
         return if (isInstalled(packageManager)) {
             PrivilegeStatus.NOT_RUNNING

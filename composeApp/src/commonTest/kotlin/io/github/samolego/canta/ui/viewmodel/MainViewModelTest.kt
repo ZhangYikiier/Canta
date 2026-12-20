@@ -1,6 +1,8 @@
 package io.github.samolego.canta.ui.viewmodel
 
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
+import io.github.samolego.canta.DHIZUKU_PACKAGE_NAME
+import io.github.samolego.canta.SHIZUKU_PACKAGE_NAME
 import io.github.samolego.canta.core.CantaDevice
 import io.github.samolego.canta.core.DeviceConnectionFailure
 import io.github.samolego.canta.core.DeviceDiscovery
@@ -10,6 +12,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.action_disable_requires_shizuku
 import io.github.samolego.canta.generated.resources.auth_required
 import io.github.samolego.canta.generated.resources.auth_required_description
+import io.github.samolego.canta.generated.resources.cannot_restrict_privilege_app
 import io.github.samolego.canta.generated.resources.cannot_uninstall_canta
 import io.github.samolego.canta.generated.resources.device_no_longer_available
 import io.github.samolego.canta.testing.FakeHandler
@@ -58,6 +61,7 @@ class MainViewModelTest {
     private fun runVmTest(body: suspend TestScope.() -> Unit): TestResult = runTest {
         listOf(
             Res.string.cannot_uninstall_canta,
+            Res.string.cannot_restrict_privilege_app,
             Res.string.auth_required,
             Res.string.auth_required_description,
             Res.string.device_no_longer_available,
@@ -118,6 +122,7 @@ class MainViewModelTest {
     @Test
     fun mixedUninstallDoesNotShowASuccessOnlyDialog() = runVmTest {
         handler.failing += "com.b"
+        handler.failureMessages["com.b"] = "系统策略拒绝操作"
         val (main, appList) = mainViewModel()
         appList.selectedApps.addAll(listOf("com.a", "com.b"))
 
@@ -128,18 +133,51 @@ class MainViewModelTest {
         assertEquals(1, result.succeeded)
         assertEquals(listOf("com.b"), result.unconfirmedPackages)
         assertEquals(AppAction.UNINSTALL, result.action)
+        assertEquals(mapOf("com.b" to "系统策略拒绝操作"), result.failureReasons)
     }
 
     @Test
-    fun reinstallSkipsConfirmationAndHiddenSuccessDialogStaysHidden() = runVmTest {
+    fun reinstallRequiresConfirmationAndHiddenSuccessDialogStaysHidden() = runVmTest {
         settings.setHideSuccessDialog(true)
+        val (main, appList) = mainViewModel()
+        appList.selectedApps.add("com.a")
+
+        main.applyToSelected(AppsType.UNINSTALLED)
+        assertEquals(MainDialog.ConfirmReinstall(appCount = 1), main.dialog)
+        assertTrue(handler.reinstallCalls.isEmpty(), "nothing happens before confirming reinstall")
+
+        main.onReinstallConfirmed()
+        assertEquals(listOf(listOf("com.a")), handler.reinstallCalls)
+        assertNull(main.dialog)
+    }
+
+    @Test
+    fun reinstallSkipsConfirmationWhenSettingIsDisabled() = runVmTest {
+        settings.setConfirmBeforeUninstall(false)
         val (main, appList) = mainViewModel()
         appList.selectedApps.add("com.a")
 
         main.applyToSelected(AppsType.UNINSTALLED)
 
         assertEquals(listOf(listOf("com.a")), handler.reinstallCalls)
+        assertEquals(MainDialog.Success(count = 1, action = AppAction.REINSTALL), main.dialog)
+    }
+
+    @Test
+    fun privilegeAppsAreProtectedFromDestructiveActions() = runVmTest {
+        handler.supportsAppControlModes = true
+        val (main, appList) = mainViewModel()
+
+        appList.selectedApps.add(DHIZUKU_PACKAGE_NAME)
+        main.onFabClicked(AppsType.INSTALLED)
+        assertEquals(listOf(getString(Res.string.cannot_restrict_privilege_app)), platform.shownMessages)
         assertNull(main.dialog)
+
+        appList.selectedApps.clear()
+        appList.selectedApps.add(SHIZUKU_PACKAGE_NAME)
+        main.onActionSelected(AppAction.HIDE)
+        assertTrue(handler.hideCalls.isEmpty())
+        assertEquals(2, platform.shownMessages.size)
     }
 
     @Test

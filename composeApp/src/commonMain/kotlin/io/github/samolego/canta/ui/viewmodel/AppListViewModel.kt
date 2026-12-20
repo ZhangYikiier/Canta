@@ -26,7 +26,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
-data class AppOperationSummary(val succeeded: Int, val unconfirmedPackages: List<String>)
+data class AppOperationSummary(
+    val succeeded: Int,
+    val unconfirmedPackages: List<String>,
+    val failureReasons: Map<String, String> = emptyMap(),
+)
 
 /** The app list: loading apps and their bloat info, filtering, selection and (un)installing. */
 class AppListViewModel(
@@ -56,6 +60,8 @@ class AppListViewModel(
     var isLoading by mutableStateOf(false)
         private set
     var isLoadingBadges by mutableStateOf(false)
+        private set
+    var isOperating by mutableStateOf(false)
         private set
 
     var selectedFilter by mutableStateOf(Filter.any)
@@ -169,28 +175,39 @@ class AppListViewModel(
      * details (with optimistic fallback when live reads are unavailable).
      */
     suspend fun applyAction(action: AppAction, resetToFactory: Boolean = false): AppOperationSummary {
+        if (isOperating) return AppOperationSummary(0, emptyList())
         val packageNames = selectedApps.toList()
         val unconfirmedPackages = packageNames.toMutableSet()
-        val results = when (action) {
-            AppAction.UNINSTALL -> cantaHandler.uninstallApps(packageNames, resetToFactory)
-            AppAction.HIDE -> cantaHandler.hideApps(packageNames, hidden = true)
-            AppAction.DISABLE -> cantaHandler.disableApps(packageNames, disabled = true)
-            AppAction.SUSPEND -> cantaHandler.suspendApps(packageNames, suspended = true)
-            AppAction.FREEZE -> cantaHandler.freezeApps(packageNames)
-            AppAction.UNFREEZE -> cantaHandler.unfreezeApps(packageNames)
-            AppAction.REINSTALL -> cantaHandler.reinstallApps(packageNames)
-        }
-        results.collect { result ->
-            if (!result.success) {
-                LogUtils.w(TAG, "操作 ${action.name.lowercase()}「${result.packageName}」失败：${result.message}（状态码 ${result.status}）")
-            } else if (unconfirmedPackages.remove(result.packageName)) {
-                updateAppAfterAction(result.packageName, action)
-                selectedApps.remove(result.packageName)
+        val failureReasons = mutableMapOf<String, String>()
+        isOperating = true
+        try {
+            val results = when (action) {
+                AppAction.UNINSTALL -> cantaHandler.uninstallApps(packageNames, resetToFactory)
+                AppAction.HIDE -> cantaHandler.hideApps(packageNames, hidden = true)
+                AppAction.DISABLE -> cantaHandler.disableApps(packageNames, disabled = true)
+                AppAction.SUSPEND -> cantaHandler.suspendApps(packageNames, suspended = true)
+                AppAction.FREEZE -> cantaHandler.freezeApps(packageNames)
+                AppAction.UNFREEZE -> cantaHandler.unfreezeApps(packageNames)
+                AppAction.REINSTALL -> cantaHandler.reinstallApps(packageNames)
             }
+            results.collect { result ->
+                if (!result.success) {
+                    LogUtils.w(TAG, "操作 ${action.name.lowercase()}「${result.packageName}」失败：${result.message}（状态码 ${result.status}）")
+                    if (result.message.isNotBlank()) {
+                        failureReasons[result.packageName] = result.message
+                    }
+                } else if (unconfirmedPackages.remove(result.packageName)) {
+                    updateAppAfterAction(result.packageName, action)
+                    selectedApps.remove(result.packageName)
+                }
+            }
+        } finally {
+            isOperating = false
         }
         return AppOperationSummary(
             succeeded = packageNames.size - unconfirmedPackages.size,
             unconfirmedPackages = unconfirmedPackages.toList(),
+            failureReasons = failureReasons,
         )
     }
 

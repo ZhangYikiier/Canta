@@ -32,6 +32,7 @@ class FakeHandler(
     var iconLoads = 0
         private set
     val failing = mutableSetOf<String>()
+    val failureMessages = mutableMapOf<String, String>()
     val resettable = mutableSetOf<String>()
     val uninstallCalls = mutableListOf<Pair<List<String>, Boolean>>()
     val reinstallCalls = mutableListOf<List<String>>()
@@ -91,7 +92,9 @@ class FakeHandler(
     }
 
     private fun results(packageNames: List<String>) =
-        packageNames.map { OperationResult(it, success = it !in failing) }.asFlow()
+        packageNames.map {
+            OperationResult(it, success = it !in failing, message = failureMessages[it].orEmpty())
+        }.asFlow()
 
     override suspend fun requestAuthorization() {
         requestAuthCalls++

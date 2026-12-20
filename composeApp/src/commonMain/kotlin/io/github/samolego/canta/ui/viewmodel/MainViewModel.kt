@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
+import io.github.samolego.canta.PRIVILEGE_APP_PACKAGES
 import io.github.samolego.canta.core.CantaDevice
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
@@ -17,6 +18,7 @@ import io.github.samolego.canta.generated.resources.action_disable_requires_shiz
 import io.github.samolego.canta.generated.resources.action_hide_requires_dhizuku
 import io.github.samolego.canta.generated.resources.auth_required
 import io.github.samolego.canta.generated.resources.auth_required_description
+import io.github.samolego.canta.generated.resources.cannot_restrict_privilege_app
 import io.github.samolego.canta.generated.resources.cannot_uninstall_canta
 import io.github.samolego.canta.generated.resources.device_unreachable
 import io.github.samolego.canta.ui.AppAction
@@ -30,11 +32,13 @@ import org.jetbrains.compose.resources.getString
 sealed interface MainDialog {
     data class ChooseAction(val appsType: AppsType, val appCount: Int) : MainDialog
     data class ConfirmUninstall(val appCount: Int, val canResetToFactory: Boolean) : MainDialog
+    data class ConfirmReinstall(val appCount: Int) : MainDialog
     data class Success(val count: Int, val action: AppAction = AppAction.UNINSTALL) : MainDialog
     data class OperationIncomplete(
         val succeeded: Int,
         val unconfirmedPackages: List<String>,
         val action: AppAction = AppAction.UNINSTALL,
+        val failureReasons: Map<String, String> = emptyMap(),
     ) : MainDialog
     data object ShizukuSetup : MainDialog
     data object ExplainBadges : MainDialog
@@ -79,10 +83,8 @@ class MainViewModel(
     /** Called when the floating action button is tapped on [type]. */
     fun onFabClicked(type: AppsType) {
         viewModelScope.launch {
-            if (CANTA_PACKAGE_NAME in appList.selectedApps) {
-                platform.showMessage(getString(Res.string.cannot_uninstall_canta))
-                return@launch
-            }
+            if (appList.isOperating) return@launch
+            if (checkProtectedSelection(type)) return@launch
             whenAuthorized {
                 if (handler.supportsAppControlModes && (type == AppsType.INSTALLED || type == AppsType.RESTRICTED)) {
                     val count = appList.selectedApps.size
@@ -105,6 +107,13 @@ class MainViewModel(
     fun onActionSelected(action: AppAction) {
         dialog = null
         viewModelScope.launch {
+            if (appList.isOperating) return@launch
+            if (action != AppAction.UNFREEZE && action != AppAction.REINSTALL &&
+                appList.selectedApps.any { it in PRIVILEGE_APP_PACKAGES }
+            ) {
+                platform.showMessage(getString(Res.string.cannot_restrict_privilege_app))
+                return@launch
+            }
             if (action == AppAction.DISABLE && handler.privilegeStatus != PrivilegeStatus.ACTIVE) {
                 platform.showMessage(getString(Res.string.action_disable_requires_shizuku))
                 return@launch
@@ -120,10 +129,8 @@ class MainViewModel(
     /** Applies the tab's default action directly (kept for existing callers/tests). */
     fun applyToSelected(type: AppsType) {
         viewModelScope.launch {
-            if (CANTA_PACKAGE_NAME in appList.selectedApps) {
-                platform.showMessage(getString(Res.string.cannot_uninstall_canta))
-                return@launch
-            }
+            if (appList.isOperating) return@launch
+            if (checkProtectedSelection(type)) return@launch
             val defaultAction = when (type) {
                 AppsType.INSTALLED -> AppAction.UNINSTALL
                 AppsType.RESTRICTED -> AppAction.UNFREEZE
@@ -131,6 +138,18 @@ class MainViewModel(
             }
             whenAuthorized { confirmAndApply(defaultAction) }
         }
+    }
+
+    private suspend fun checkProtectedSelection(type: AppsType): Boolean {
+        if (CANTA_PACKAGE_NAME in appList.selectedApps) {
+            platform.showMessage(getString(Res.string.cannot_uninstall_canta))
+            return true
+        }
+        if (type == AppsType.INSTALLED && appList.selectedApps.any { it in PRIVILEGE_APP_PACKAGES }) {
+            platform.showMessage(getString(Res.string.cannot_restrict_privilege_app))
+            return true
+        }
+        return false
     }
 
     private suspend fun whenAuthorized(action: suspend () -> Unit) {
@@ -158,21 +177,31 @@ class MainViewModel(
     }
 
     private suspend fun confirmAndApply(action: AppAction) {
-        if (action == AppAction.UNINSTALL && settings.confirmBeforeUninstallFlow.first()) {
-            val selected = appList.selectedApps.toList()
-            if (selected.isEmpty()) return
-            dialog = MainDialog.ConfirmUninstall(
-                appCount = selected.size,
-                canResetToFactory = selected.any { handler.canResetToFactory(it) },
-            )
-        } else {
-            authenticateAndApply(action, resetToFactory = false)
+        val selected = appList.selectedApps.toList()
+        if (selected.isEmpty()) return
+        val confirmEnabled = settings.confirmBeforeUninstallFlow.first()
+        when {
+            action == AppAction.UNINSTALL && confirmEnabled -> {
+                dialog = MainDialog.ConfirmUninstall(
+                    appCount = selected.size,
+                    canResetToFactory = selected.any { handler.canResetToFactory(it) },
+                )
+            }
+            action == AppAction.REINSTALL && confirmEnabled -> {
+                dialog = MainDialog.ConfirmReinstall(appCount = selected.size)
+            }
+            else -> authenticateAndApply(action, resetToFactory = false)
         }
     }
 
     fun onUninstallConfirmed(resetToFactory: Boolean) {
         dialog = null
         viewModelScope.launch { authenticateAndApply(AppAction.UNINSTALL, resetToFactory) }
+    }
+
+    fun onReinstallConfirmed() {
+        dialog = null
+        viewModelScope.launch { authenticateAndApply(AppAction.REINSTALL, resetToFactory = false) }
     }
 
     private suspend fun authenticateAndApply(action: AppAction, resetToFactory: Boolean) {
@@ -194,6 +223,7 @@ class MainViewModel(
                     succeeded = summary.succeeded,
                     unconfirmedPackages = summary.unconfirmedPackages,
                     action = action,
+                    failureReasons = summary.failureReasons,
                 )
             }
             summary.succeeded > 0 && !settings.hideSuccessDialogFlow.first() -> {

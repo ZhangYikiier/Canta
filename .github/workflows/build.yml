@@ -26,11 +26,11 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: "21"
           cache: "gradle"
-          distribution: "adopt"
+          distribution: "temurin"
 
       - name: Run unit tests
         run: ./gradlew :packages:desktopTest :composeApp:desktopTest

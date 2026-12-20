@@ -8,7 +8,7 @@ import io.github.samolego.canta.packages.OperationResult
  */
 internal object DualChannelPrivilege {
 
-    const val UNAUTHORIZED_MESSAGE = "Neither Shizuku nor Dhizuku is authorized"
+    const val UNAUTHORIZED_MESSAGE = "尚未授权 Shizuku 或 Dhizuku"
 
     /**
      * Runs [runShizuku] when Shizuku is authorized; on failure, retries through

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,20 +20,25 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
@@ -53,15 +59,19 @@ import io.github.samolego.canta.ui.dialog.DeviceChooserDialog
 import io.github.samolego.canta.ui.dialog.ExplainBadgesDialog
 import io.github.samolego.canta.ui.dialog.NoWarrantyDialog
 import io.github.samolego.canta.ui.dialog.OperationIncompleteDialog
+import io.github.samolego.canta.ui.dialog.ReinstallAppsDialog
 import io.github.samolego.canta.ui.dialog.ShizukuRequirementDialog
 import io.github.samolego.canta.ui.dialog.SuccessDialog
 import io.github.samolego.canta.ui.dialog.UninstallAppsDialog
+import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /** The app list screen: installed/uninstalled tabs, the action FAB and its dialogs. */
@@ -103,10 +113,11 @@ fun MainScreen(
         },
         floatingActionButton = {
             MainFab(
-                visible = appListViewModel.selectedApps.isNotEmpty(),
+                visible = appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating,
                 presetEditMode = presetEditMode,
                 appsType = selectedAppsType,
                 supportsAppControlModes = handler.supportsAppControlModes,
+                isOperating = appListViewModel.isOperating,
                 onPresetEditFinish = onPresetEditFinish,
                 onClick = { mainViewModel.onFabClicked(selectedAppsType) },
             )
@@ -115,6 +126,9 @@ fun MainScreen(
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             AppsTabs(pagerState)
+            if (appListViewModel.isOperating) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -136,7 +150,14 @@ fun MainScreen(
         }
     }
 
-    MainDialogs(handler, platform, mainViewModel, settingsViewModel, closeApp)
+    MainDialogs(
+        handler = handler,
+        platform = platform,
+        mainViewModel = mainViewModel,
+        settingsViewModel = settingsViewModel,
+        closeApp = closeApp,
+        onNavigateToLogs = { navigateToPage(Screen.Logs.route) },
+    )
 }
 
 @Composable
@@ -145,6 +166,7 @@ private fun MainFab(
     presetEditMode: Boolean,
     appsType: AppsType,
     supportsAppControlModes: Boolean,
+    isOperating: Boolean,
     onPresetEditFinish: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -165,8 +187,12 @@ private fun MainFab(
             },
             shape = RoundedCornerShape(32.dp),
             modifier = Modifier.padding(16.dp).navigationBarsPadding(),
-            onClick = onClick,
+            onClick = { if (!isOperating) onClick() },
         ) {
+            if (isOperating) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                return@FloatingActionButton
+            }
             when (appsType) {
                 AppsType.INSTALLED -> {
                     if (supportsAppControlModes) {
@@ -195,7 +221,8 @@ private fun AppsTabs(pagerState: PagerState) {
             Tab(
                 selected = pagerState.currentPage == tab.ordinal,
                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(tab.ordinal) } },
-                icon = { Icon(tab.icon, contentDescription = stringResource(tab.label)) },
+                icon = { Icon(tab.icon, contentDescription = null) },
+                text = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         }
     }
@@ -209,6 +236,7 @@ private fun MainDialogs(
     mainViewModel: MainViewModel,
     settingsViewModel: SettingsViewModel,
     closeApp: () -> Unit,
+    onNavigateToLogs: () -> Unit,
 ) {
     val showRiskDialog by settingsViewModel.showRiskDialog.collectAsStateWithLifecycle()
 
@@ -218,19 +246,31 @@ private fun MainDialogs(
 
     when (val dialog = mainViewModel.dialog) {
         null -> {}
-        is MainDialog.ChooseAction -> AppActionDialog(
-            appsType = dialog.appsType,
-            appCount = dialog.appCount,
-            shizukuAuthorized = handler.privilegeStatus == PrivilegeStatus.ACTIVE,
-            dhizukuAuthorized = handler.dhizukuStatus == PrivilegeStatus.ACTIVE,
-            onSelect = mainViewModel::onActionSelected,
-            onDismiss = mainViewModel::dismissDialog,
-        )
+        is MainDialog.ChooseAction -> {
+            val channelStatus by produceState(initialValue = false to false, key1 = dialog) {
+                value = withContext(Dispatchers.IO) {
+                    (handler.privilegeStatus == PrivilegeStatus.ACTIVE) to (handler.dhizukuStatus == PrivilegeStatus.ACTIVE)
+                }
+            }
+            AppActionDialog(
+                appsType = dialog.appsType,
+                appCount = dialog.appCount,
+                shizukuAuthorized = channelStatus.first,
+                dhizukuAuthorized = channelStatus.second,
+                onSelect = mainViewModel::onActionSelected,
+                onDismiss = mainViewModel::dismissDialog,
+            )
+        }
         is MainDialog.ConfirmUninstall -> UninstallAppsDialog(
             appCount = dialog.appCount,
             canResetToFactory = dialog.canResetToFactory,
             onDismiss = mainViewModel::dismissDialog,
             onAgree = mainViewModel::onUninstallConfirmed,
+        )
+        is MainDialog.ConfirmReinstall -> ReinstallAppsDialog(
+            appCount = dialog.appCount,
+            onDismiss = mainViewModel::dismissDialog,
+            onAgree = mainViewModel::onReinstallConfirmed,
         )
         is MainDialog.Success -> SuccessDialog(
             count = dialog.count,
@@ -241,6 +281,11 @@ private fun MainDialogs(
             succeeded = dialog.succeeded,
             unconfirmedPackages = dialog.unconfirmedPackages,
             action = dialog.action,
+            failureReasons = dialog.failureReasons,
+            onViewLogs = {
+                mainViewModel.dismissDialog()
+                onNavigateToLogs()
+            },
             onDismissRequest = mainViewModel::dismissDialog,
         )
         MainDialog.ShizukuSetup -> ShizukuRequirementDialog(

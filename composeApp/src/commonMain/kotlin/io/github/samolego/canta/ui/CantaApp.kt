@@ -43,7 +43,9 @@ import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 /** Taps on the version in settings that unlock "select all" for recommended apps. */
@@ -127,9 +129,11 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
             composable(route = Screen.Settings.route) {
                 var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                 var selectedUserId by remember { mutableStateOf(handler.selectedUserId) }
-                var dhizukuStatus by remember { mutableStateOf(handler.dhizukuStatus) }
+                var dhizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
                 LifecycleResumeEffect(handler) {
-                    dhizukuStatus = handler.dhizukuStatus
+                    coroutineScope.launch {
+                        dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
+                    }
                     onPauseOrDispose {}
                 }
                 LaunchedEffect(Unit) {
@@ -156,7 +160,10 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                                 }
                                 PrivilegeStatus.NOT_AUTHORIZED -> {
                                     val granted = handler.requestDhizukuAuthorization()
-                                    dhizukuStatus = handler.dhizukuStatus
+                                    dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
+                                    if (granted) {
+                                        appListViewModel.loadApps()
+                                    }
                                     platform.showMessage(
                                         getString(
                                             if (granted) Res.string.dhizuku_permission_granted

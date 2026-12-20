@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.confirm
 import io.github.samolego.canta.generated.resources.disable_incomplete
+import io.github.samolego.canta.generated.resources.failure_reason_prefix
 import io.github.samolego.canta.generated.resources.freeze_incomplete
 import io.github.samolego.canta.generated.resources.hide_incomplete
 import io.github.samolego.canta.generated.resources.reinstall_incomplete
@@ -25,6 +27,7 @@ import io.github.samolego.canta.generated.resources.suspend_incomplete
 import io.github.samolego.canta.generated.resources.unconfirmed_packages
 import io.github.samolego.canta.generated.resources.unfreeze_incomplete
 import io.github.samolego.canta.generated.resources.uninstall_incomplete
+import io.github.samolego.canta.generated.resources.view_logs
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.component.CantaDialog
 import org.jetbrains.compose.resources.pluralStringResource
@@ -35,6 +38,8 @@ fun OperationIncompleteDialog(
     succeeded: Int,
     unconfirmedPackages: List<String>,
     action: AppAction,
+    failureReasons: Map<String, String> = emptyMap(),
+    onViewLogs: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
 ) {
     val titleRes = when (action) {
@@ -60,6 +65,9 @@ fun OperationIncompleteDialog(
         title = stringResource(titleRes),
         scrollable = true,
         buttons = {
+            if (onViewLogs != null) {
+                TextButton(onClick = onViewLogs) { Text(stringResource(Res.string.view_logs)) }
+            }
             Button(onClick = onDismissRequest) { Text(stringResource(Res.string.confirm)) }
         },
     ) {
@@ -72,6 +80,19 @@ fun OperationIncompleteDialog(
         }
         Text(text = stringResource(Res.string.unconfirmed_packages), style = MaterialTheme.typography.bodyMedium)
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = unconfirmedPackages.joinToString("\n"), style = MaterialTheme.typography.bodyMedium)
+        unconfirmedPackages.forEachIndexed { index, pkg ->
+            val reason = failureReasons[pkg]?.takeIf { it.isNotBlank() }
+            Text(
+                text = if (reason != null) {
+                    "$pkg\n  ${stringResource(Res.string.failure_reason_prefix, reason)}"
+                } else {
+                    pkg
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (index < unconfirmedPackages.lastIndex) {
+                Spacer(modifier = Modifier.height(if (reason != null) 6.dp else 2.dp))
+            }
+        }
     }
 }

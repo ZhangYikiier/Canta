@@ -77,37 +77,37 @@ class CantaDhizukuService(private val context: Context) : Binder() {
     }
 
     private fun setHidden(packageName: String, hidden: Boolean): Pair<Boolean, String> = runCatching {
-        if (packageName.isEmpty()) return@runCatching false to "Empty package name"
-        val manager = manager() ?: return@runCatching false to "DevicePolicyManager unavailable"
-        val admin = ownerAdmin(manager) ?: return@runCatching false to "Owner admin unavailable"
+        if (packageName.isEmpty()) return@runCatching false to "包名为空"
+        val manager = manager() ?: return@runCatching false to "无法获取设备策略服务"
+        val admin = ownerAdmin(manager) ?: return@runCatching false to "未找到已激活的设备所有者组件"
         val applied = manager.setApplicationHidden(admin, packageName, hidden)
         val actual = runCatching { manager.isApplicationHidden(admin, packageName) }.getOrNull()
         val ok = applied || actual == hidden
-        ok to if (ok) "" else "DevicePolicyManager.setApplicationHidden($hidden) refused (actual=$actual)"
+        ok to if (ok) "" else if (hidden) "系统策略拒绝隐藏（可能是受保护的系统应用，建议改用“暂停”）" else "系统策略拒绝取消隐藏"
     }.getOrElse { error ->
         false to (error.message ?: error.javaClass.simpleName)
     }
 
     private fun setSuspended(packageName: String, suspended: Boolean): Pair<Boolean, String> = runCatching {
-        if (packageName.isEmpty()) return@runCatching false to "Empty package name"
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@runCatching false to "Requires Android 7+"
-        val manager = manager() ?: return@runCatching false to "DevicePolicyManager unavailable"
-        val admin = ownerAdmin(manager) ?: return@runCatching false to "Owner admin unavailable"
+        if (packageName.isEmpty()) return@runCatching false to "包名为空"
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@runCatching false to "该操作需要 Android 7.0 及以上系统"
+        val manager = manager() ?: return@runCatching false to "无法获取设备策略服务"
+        val admin = ownerAdmin(manager) ?: return@runCatching false to "未找到已激活的设备所有者组件"
         val refused = manager.setPackagesSuspended(admin, arrayOf(packageName), suspended)
         val actual = runCatching { manager.isPackageSuspended(admin, packageName) }.getOrNull()
         val ok = (refused == null || packageName !in refused) || actual == suspended
-        ok to if (ok) "" else "DevicePolicyManager.setPackagesSuspended($suspended) refused (actual=$actual)"
+        ok to if (ok) "" else if (suspended) "系统策略拒绝暂停该应用" else "系统策略拒绝取消暂停"
     }.getOrElse { error ->
         false to (error.message ?: error.javaClass.simpleName)
     }
 
     private fun installExisting(packageName: String): Pair<Boolean, String> = runCatching {
-        if (packageName.isEmpty()) return@runCatching false to "Empty package name"
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return@runCatching false to "Requires Android 9+"
-        val manager = manager() ?: return@runCatching false to "DevicePolicyManager unavailable"
-        val admin = ownerAdmin(manager) ?: return@runCatching false to "Owner admin unavailable"
+        if (packageName.isEmpty()) return@runCatching false to "包名为空"
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return@runCatching false to "该操作需要 Android 9.0 及以上系统"
+        val manager = manager() ?: return@runCatching false to "无法获取设备策略服务"
+        val admin = ownerAdmin(manager) ?: return@runCatching false to "未找到已激活的设备所有者组件"
         val applied = manager.installExistingPackage(admin, packageName)
-        applied to if (applied) "" else "DevicePolicyManager.installExistingPackage returned false"
+        applied to if (applied) "" else "系统拒绝通过 Dhizuku 恢复安装"
     }.getOrElse { error ->
         false to (error.message ?: error.javaClass.simpleName)
     }
