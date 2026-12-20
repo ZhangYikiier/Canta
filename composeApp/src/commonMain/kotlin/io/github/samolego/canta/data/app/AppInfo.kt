@@ -23,7 +23,7 @@ data class AppInfo(
         get() = details.displayName
 
     val versionName: String
-        get() = details.versionName.ifEmpty { "unknown" }
+        get() = details.versionName.ifEmpty { "未知" }
 
     val versionCode: Long
         get() = details.versionCode

@@ -36,6 +36,10 @@ object LogUtils {
 
     fun getLogs(): List<LogEntry> = logs
 
+    fun clear() {
+        logs.clear()
+    }
+
     data class LogEntry(
         val level: LogLevel,
         val tag: String,
@@ -49,12 +53,12 @@ object LogUtils {
             )
 
         /** The line shown on the logs page and copied to the clipboard. */
-        fun format(): String = "[${getFormattedTime()}] $level $tag: $message"
+        fun format(): String = "[${getFormattedTime()}] ${level.label} $tag: $message"
     }
 
-    enum class LogLevel(val color: Color) {
-        INFO(Color.Green),
-        WARNING(Color.Yellow),
-        ERROR(Color.Red)
+    enum class LogLevel(val color: Color, val label: String) {
+        INFO(Color.Green, "信息"),
+        WARNING(Color.Yellow, "警告"),
+        ERROR(Color.Red, "错误")
     }
 }

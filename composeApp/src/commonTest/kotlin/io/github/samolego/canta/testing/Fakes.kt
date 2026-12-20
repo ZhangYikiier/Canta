@@ -6,6 +6,7 @@ import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceConnectionFailure
 import io.github.samolego.canta.core.DeviceDiscovery
+import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.bloat.BloatRepository
@@ -45,6 +46,7 @@ class FakeHandler(
         private set
 
     override var supportsAppControlModes: Boolean = false
+    override var dhizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE
     override val isAuthorized get() = authorized
     override var lastConnectionFailure: DeviceConnectionFailure? = null
 

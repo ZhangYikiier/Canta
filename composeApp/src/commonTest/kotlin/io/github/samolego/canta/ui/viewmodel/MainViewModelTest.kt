@@ -4,8 +4,10 @@ import io.github.samolego.canta.CANTA_PACKAGE_NAME
 import io.github.samolego.canta.core.CantaDevice
 import io.github.samolego.canta.core.DeviceConnectionFailure
 import io.github.samolego.canta.core.DeviceDiscovery
+import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.action_disable_requires_shizuku
 import io.github.samolego.canta.generated.resources.auth_required
 import io.github.samolego.canta.generated.resources.auth_required_description
 import io.github.samolego.canta.generated.resources.cannot_uninstall_canta
@@ -59,6 +61,7 @@ class MainViewModelTest {
             Res.string.auth_required,
             Res.string.auth_required_description,
             Res.string.device_no_longer_available,
+            Res.string.action_disable_requires_shizuku,
         ).forEach { getString(it) }
         body()
     }
@@ -198,6 +201,7 @@ class MainViewModelTest {
     @Test
     fun fabOpensActionChooserAndRunsSelectedNonRootMode() = runVmTest {
         handler.supportsAppControlModes = true
+        handler.dhizukuStatus = PrivilegeStatus.ACTIVE
         val (main, appList) = mainViewModel()
         appList.loadApps().join()
         appList.selectedApps.add("com.a")
@@ -209,5 +213,19 @@ class MainViewModelTest {
         assertEquals(listOf(listOf("com.a") to true), handler.hideCalls)
         assertEquals(MainDialog.Success(count = 1, action = AppAction.HIDE), main.dialog)
         assertTrue(appList.apps.first { it.packageName == "com.a" }.isHidden)
+    }
+
+    @Test
+    fun disableWithoutShizukuShowsClearChineseHint() = runVmTest {
+        handler.supportsAppControlModes = true
+        handler.authorized = false // privilegeStatus != ACTIVE
+        handler.dhizukuStatus = PrivilegeStatus.ACTIVE
+        val (main, appList) = mainViewModel()
+        appList.selectedApps.add("com.a")
+
+        main.onActionSelected(AppAction.DISABLE)
+
+        assertTrue(handler.disableCalls.isEmpty())
+        assertEquals(listOf(getString(Res.string.action_disable_requires_shizuku)), platform.shownMessages)
     }
 }

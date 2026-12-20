@@ -11,9 +11,6 @@ class Filter(
     val badgeInfo: AppBadgeInfo? = null
 ) {
     companion object {
-        private fun capitalize(value: String): String =
-            value.lowercase().replaceFirstChar { it.uppercase() }
-
         /** Filter to show all apps. */
         val any: Filter = Filter(name = "全部", shouldShow = { true })
 
@@ -27,7 +24,7 @@ class Filter(
                 AppBadgeInfo.entries.filter { AppBadgeInfo.SYSTEM != it }
                     .map { entry ->
                         Filter(
-                            name = capitalize(entry.toString()),
+                            name = entry.displayLabel,
                             shouldShow = { app -> app.badgeInfo == entry },
                             badgeInfo = entry
                         )

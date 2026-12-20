@@ -82,7 +82,7 @@ import io.github.samolego.canta.ui.component.SettingsTextItem
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 
-private const val CANTA_WEBSITE = "https://samolego.github.io/Canta"
+private const val CANTA_WEBSITE = "https://github.com/ZhangYikiier/Canta"
 
 @Composable
 fun SettingsScreen(

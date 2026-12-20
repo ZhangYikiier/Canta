@@ -93,7 +93,7 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "${logEntry.level} ${logEntry.tag}",
+                    text = "${logEntry.level.label} ${logEntry.tag}",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(

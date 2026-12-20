@@ -45,9 +45,9 @@ class BloatRepository(
     suspend fun load(): Map<String, BloatData> {
         val cached = readCache()
         if (cached == null) {
-            LogUtils.i(TAG, "No cached bloat list; downloading it")
+            LogUtils.i(TAG, "本地无标注列表缓存，正在下载")
         } else if (!settings.autoUpdateBloatListFlow.first()) {
-            LogUtils.i(TAG, "Bloat list auto-update is off; using the cached list")
+            LogUtils.i(TAG, "自动更新标注列表已关闭，使用本地缓存")
             return cached
         }
 
@@ -55,41 +55,41 @@ class BloatRepository(
         val remoteHash = fetchLatestHash()
         if (cached != null) {
             if (remoteHash.isEmpty()) {
-                LogUtils.w(TAG, "Couldn't check for bloat list updates; using the cached list")
+                LogUtils.w(TAG, "无法检查标注列表更新，继续使用本地缓存")
                 return cached
             }
             val needsUpdate = remoteHash != settings.latestCommitHashFlow.first()
-            LogUtils.i(TAG, "Bloat list needs update: $needsUpdate (commit ${remoteHash.take(7)})")
+            LogUtils.i(TAG, "标注列表是否需要更新：$needsUpdate（提交 ${remoteHash.take(7)}）")
             if (!needsUpdate) return cached
         }
 
         val start = currentTimeMillis()
         val raw = fetchBloatList() ?: return cached.orEmpty()
         val parsed = runCatching { parseBloatList(raw) }
-            .onFailure { LogUtils.e(TAG, "Downloaded bloat list is invalid", it) }
+            .onFailure { LogUtils.e(TAG, "下载的标注列表格式无效", it) }
             .getOrNull() ?: return cached.orEmpty()
 
         runCatching { cache.write(raw.encodeToByteArray()) }
-            .onFailure { LogUtils.e(TAG, "Failed to cache the bloat list", it) }
+            .onFailure { LogUtils.e(TAG, "缓存标注列表失败", it) }
         if (remoteHash.isNotEmpty()) settings.setLatestCommitHash(remoteHash)
-        LogUtils.i(TAG, "Updated bloat list in ${currentTimeMillis() - start}ms (${parsed.size} entries, commit ${remoteHash.take(7)})")
+        LogUtils.i(TAG, "已更新标注列表，耗时 ${currentTimeMillis() - start}ms（共 ${parsed.size} 条，提交 ${remoteHash.take(7)}）")
         return parsed
     }
 
     /** The cached list, or null if there is none or it can't be parsed. */
     private fun readCache(): Map<String, BloatData>? =
         runCatching { cache.read()?.decodeToString()?.let(::parseBloatList) }
-            .onFailure { LogUtils.w(TAG, "Ignoring unreadable bloat list cache: $it") }
+            .onFailure { LogUtils.w(TAG, "忽略损坏的标注列表缓存：$it") }
             .getOrNull()
 
     private suspend fun fetchLatestHash(): String =
         runCatching { parseLatestHash(client.get(settings.commitsUrlFlow.first()).bodyAsText()) }
-            .onFailure { LogUtils.e(TAG, "Failed to check for bloat list updates", it) }
+            .onFailure { LogUtils.e(TAG, "检查标注列表更新失败", it) }
             .getOrDefault("")
 
     private suspend fun fetchBloatList(): String? =
         runCatching { client.get(settings.bloatListUrlFlow.first()).bodyAsText() }
-            .onFailure { LogUtils.e(TAG, "Failed to download the bloat list", it) }
+            .onFailure { LogUtils.e(TAG, "下载标注列表失败", it) }
             .getOrNull()
 }
 

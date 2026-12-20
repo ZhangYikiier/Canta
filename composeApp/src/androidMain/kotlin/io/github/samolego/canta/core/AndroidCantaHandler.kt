@@ -106,7 +106,7 @@ class AndroidCantaHandler(
         val (dpmHidden, dpmSuspended) = runCatching {
             DhizukuDevicePolicy.queryRestrictedStates(context, raw.map { it.first.packageName })
         }.onFailure {
-            LogUtils.w(TAG, "Failed to query Dhizuku restricted states: $it")
+            LogUtils.w(TAG, "查询 Dhizuku 受控状态失败：$it")
         }.getOrDefault(emptySet<String>() to emptySet<String>())
 
         packages = raw.map { (details, appInfo) ->
@@ -161,7 +161,7 @@ class AndroidCantaHandler(
                                 )
                         },
                         onFallback = { failure ->
-                            LogUtils.i(TAG, "Shizuku uninstall failed for '$packageName' (${failure.message}); retrying via Dhizuku")
+                            LogUtils.i(TAG, "Shizuku 卸载「$packageName」失败（${failure.message}），正在通过 Dhizuku 重试")
                         },
                     )
                 )
@@ -179,7 +179,7 @@ class AndroidCantaHandler(
                         runShizuku = { shizukuOperations.reinstall(packageName) },
                         runDhizuku = { DhizukuDevicePolicy.reinstall(context, packageName) },
                         onFallback = { failure ->
-                            LogUtils.i(TAG, "Shizuku reinstall failed for '$packageName' (${failure.message}); retrying via Dhizuku")
+                            LogUtils.i(TAG, "Shizuku 重装「$packageName」失败（${failure.message}），正在通过 Dhizuku 重试")
                         },
                     )
                 )
@@ -222,7 +222,7 @@ class AndroidCantaHandler(
                         runDhizuku = { DhizukuDevicePolicy.setSuspended(context, packageName, suspended) },
                         runShizuku = { shizukuOperations.setSuspendedViaShell(packageName, suspended) },
                         onFallback = { failure ->
-                            LogUtils.i(TAG, "Dhizuku suspend=$suspended failed for '$packageName' (${failure.message}); retrying via Shizuku")
+                            LogUtils.i(TAG, "Dhizuku 暂停=$suspended「$packageName」失败（${failure.message}），正在通过 Shizuku 重试")
                         },
                     )
                 )
@@ -242,7 +242,7 @@ class AndroidCantaHandler(
                         runSuspendDhizuku = { DhizukuDevicePolicy.setSuspended(context, packageName, suspended = true) },
                         runSuspendShizuku = { shizukuOperations.setSuspendedViaShell(packageName, suspended = true) },
                         onStepFailed = { step, failure ->
-                            LogUtils.i(TAG, "Smart freeze step '$step' failed for '$packageName': ${failure.message}")
+                            LogUtils.i(TAG, "智能冻结步骤「$step」对「$packageName」失败：${failure.message}")
                         },
                     )
                 )
@@ -336,7 +336,7 @@ class AndroidCantaHandler(
             }
             context.startActivity(intent)
         } catch (e: Exception) {
-            LogUtils.e(TAG, "Failed to open app details for '$packageName'", e)
+            LogUtils.e(TAG, "打开应用信息页失败：「$packageName」", e)
         }
     }
 }

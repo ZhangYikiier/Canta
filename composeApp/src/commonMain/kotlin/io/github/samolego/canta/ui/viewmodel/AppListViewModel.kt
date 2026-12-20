@@ -99,7 +99,7 @@ class AppListViewModel(
         try {
             val start = currentTimeMillis()
             val all = cantaHandler.loadApps().distinctBy { it.packageName }
-            LogUtils.i(TAG, "Loaded ${all.size} apps (uninstalled=${all.count { it.isUninstalled }}) in ${currentTimeMillis() - start}ms")
+            LogUtils.i(TAG, "已加载 ${all.size} 个应用（已卸载 ${all.count { it.isUninstalled }} 个），耗时 ${currentTimeMillis() - start}ms")
 
             // Show the list right away; a reload keeps the previous badges until the new ones arrive.
             val previous = _apps.associateBy { it.packageName }
@@ -118,7 +118,7 @@ class AppListViewModel(
             if (all.any { it.icon == null && it.packageName !in iconCache }) launch { streamIcons() }
             val badgesStart = currentTimeMillis()
             applyBloatData(bloatRepository.load())
-            LogUtils.i(TAG, "Loaded badges in ${currentTimeMillis() - badgesStart}ms")
+            LogUtils.i(TAG, "已加载特殊标志，耗时 ${currentTimeMillis() - badgesStart}ms")
         } finally {
             isLoading = false
             isLoadingBadges = false
@@ -153,7 +153,7 @@ class AppListViewModel(
             }
         }
         applyIcons(chunk)
-        LogUtils.i(TAG, "Loaded ${iconCache.size} icons in ${currentTimeMillis() - start}ms")
+        LogUtils.i(TAG, "已加载 ${iconCache.size} 个图标，耗时 ${currentTimeMillis() - start}ms")
     }
 
     private fun applyIcons(icons: Map<String, ImageBitmap>) {
@@ -182,7 +182,7 @@ class AppListViewModel(
         }
         results.collect { result ->
             if (!result.success) {
-                LogUtils.w(TAG, "${action.name.lowercase()} '${result.packageName}' failed: ${result.message} (${result.status})")
+                LogUtils.w(TAG, "操作 ${action.name.lowercase()}「${result.packageName}」失败：${result.message}（状态码 ${result.status}）")
             } else if (unconfirmedPackages.remove(result.packageName)) {
                 updateAppAfterAction(result.packageName, action)
                 selectedApps.remove(result.packageName)

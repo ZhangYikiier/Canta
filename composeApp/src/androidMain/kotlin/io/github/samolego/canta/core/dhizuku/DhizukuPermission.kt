@@ -36,7 +36,7 @@ object DhizukuPermission {
     fun connect(): Boolean {
         val context = appContext ?: return false
         val ok = runCatching { Dhizuku.init(context) }
-            .onFailure { LogUtils.w(TAG, "Dhizuku.init failed: $it") }
+            .onFailure { LogUtils.w(TAG, "Dhizuku 初始化失败：$it") }
             .getOrDefault(false)
         connected = ok
         return ok
@@ -44,11 +44,19 @@ object DhizukuPermission {
 
     fun isAuthorized(): Boolean {
         if (appContext == null) return false
-        return runCatching {
+        val firstAttempt = runCatching {
             if (!connected && !connect()) return false
             Dhizuku.isPermissionGranted()
+        }.getOrElse {
+            connected = false
+            false
+        }
+        if (firstAttempt) return true
+        // Dhizuku's process may have been recycled by the OEM; reconnect once before giving up.
+        return runCatching {
+            if (!connect()) return false
+            Dhizuku.isPermissionGranted()
         }.onFailure {
-            LogUtils.w(TAG, "Dhizuku authorization check failed: $it")
             connected = false
         }.getOrDefault(false)
     }
@@ -62,14 +70,14 @@ object DhizukuPermission {
         if (!connected && !connect()) return null
         Dhizuku.getOwnerPackageName()
     }.onFailure {
-        LogUtils.w(TAG, "Failed to read Dhizuku owner package: $it")
+        LogUtils.w(TAG, "读取 Dhizuku Owner 包名失败：$it")
     }.getOrNull()
 
     fun ownerComponent(): ComponentName? = runCatching {
         if (!connected && !connect()) return null
         Dhizuku.getOwnerComponent()
     }.onFailure {
-        LogUtils.w(TAG, "Failed to read Dhizuku owner component: $it")
+        LogUtils.w(TAG, "读取 Dhizuku Owner 组件失败：$it")
     }.getOrNull()
 
     fun privilegeStatus(packageManager: PackageManager): PrivilegeStatus {
@@ -102,7 +110,7 @@ object DhizukuPermission {
                     }
                 })
             }.onFailure {
-                LogUtils.w(TAG, "Failed to show Dhizuku permission prompt: $it")
+                LogUtils.w(TAG, "弹出 Dhizuku 授权窗口失败：$it")
                 answer.complete(false)
             }
         }

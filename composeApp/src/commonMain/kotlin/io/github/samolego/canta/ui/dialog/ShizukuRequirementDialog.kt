@@ -148,12 +148,20 @@ internal fun ShizukuRequirementDialogContent(
                     RequirementItem(
                         text = stringResource(Res.string.install_dhizuku),
                         isCompleted = dhizukuStatus != PrivilegeStatus.NOT_AVAILABLE,
-                        onActionClick = { platform.openUrl(DHIZUKU_GITHUB_URL) },
+                        onActionClick = {
+                            if (!platform.openDhizukuApp()) {
+                                platform.openUrl(DHIZUKU_GITHUB_URL)
+                            }
+                        },
                     )
                     RequirementItem(
                         text = stringResource(Res.string.start_dhizuku_service),
                         isCompleted = dhizukuStatus == PrivilegeStatus.ACTIVE || dhizukuStatus == PrivilegeStatus.NOT_AUTHORIZED,
-                        onActionClick = { platform.openUrl(DHIZUKU_GITHUB_URL) },
+                        onActionClick = {
+                            if (!platform.openDhizukuApp()) {
+                                platform.openUrl(DHIZUKU_GITHUB_URL)
+                            }
+                        },
                     )
                     RequirementItem(
                         text = stringResource(Res.string.grant_dhizuku_permission_to_canta),

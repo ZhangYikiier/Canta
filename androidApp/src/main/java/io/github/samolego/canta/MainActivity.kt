@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import io.github.samolego.canta.ui.CantaApp
+import io.github.samolego.canta.util.LogUtils
 
 class MainActivity : FragmentActivity() {
 
@@ -21,12 +22,18 @@ class MainActivity : FragmentActivity() {
         app.platform.attachActivity(this)
 
         setContent {
-            CantaApp(deps = app.dependencies, closeApp = { finishAndRemoveTask() })
+            CantaApp(deps = app.dependencies, closeApp = {
+                LogUtils.clear()
+                finishAndRemoveTask()
+            })
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         app.platform.detachActivity(this)
+        if (!isChangingConfigurations) {
+            LogUtils.clear()
+        }
     }
 }

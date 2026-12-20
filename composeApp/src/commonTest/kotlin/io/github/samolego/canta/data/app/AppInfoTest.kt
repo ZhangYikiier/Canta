@@ -15,7 +15,7 @@ class AppInfoTest {
     fun missingDetailsUseFallbacks() {
         val app = AppInfo(PackageDetails(packageName = "com.example.foo", installed = true))
         assertEquals("foo", app.name)
-        assertEquals("unknown", app.versionName)
+        assertEquals("未知", app.versionName)
         assertNull(app.apkSize, "size 0 means unknown")
     }
 

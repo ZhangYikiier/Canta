@@ -31,17 +31,17 @@ object ShizukuPermission {
         if (!checkRequirements()) {
             LogUtils.i(
                 TAG,
-                "Shizuku permission result: ping: ${Shizuku.pingBinder()}, preV11: ${Shizuku.isPreV11()}"
+                "Shizuku 权限检查：连接=${Shizuku.pingBinder()}，低于V11=${Shizuku.isPreV11()}"
             )
             onPermissionResult(PackageManager.PERMISSION_DENIED)
         } else if (isPermissionGranted()) {
             LogUtils.i(
                 TAG,
-                "Shizuku permission result: ${Shizuku.checkSelfPermission()}, sui status: $isSui"
+                "Shizuku 权限状态：${Shizuku.checkSelfPermission()}，Sui 状态=$isSui"
             )
             onPermissionResult(PackageManager.PERMISSION_GRANTED)
         } else {
-            LogUtils.i(TAG, "Requesting shizuku permission")
+            LogUtils.i(TAG, "正在请求 Shizuku 权限")
             val listener = object : Shizuku.OnRequestPermissionResultListener {
                 override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
                     if (requestCode != SHIZUKU_CODE) return

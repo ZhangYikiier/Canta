@@ -21,6 +21,9 @@ interface CantaPlatform {
     /** Open a URL in the platform's default browser. */
     fun openUrl(url: String)
 
+    /** Opens the installed Dhizuku app if present, returning false when unavailable. */
+    fun openDhizukuApp(): Boolean = false
+
     /**
      * Request biometric/device-credential authentication before an action.
      * [title] and [subtitle] are shown by the system prompt; platforms

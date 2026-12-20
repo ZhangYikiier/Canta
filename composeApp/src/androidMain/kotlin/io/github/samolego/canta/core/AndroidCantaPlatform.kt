@@ -10,6 +10,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
+import io.github.samolego.canta.core.dhizuku.DhizukuPermission
 import io.github.samolego.canta.util.LogUtils
 
 class AndroidCantaPlatform(
@@ -45,6 +46,14 @@ class AndroidCantaPlatform(
         }
         context.startActivity(intent)
     }
+
+    override fun openDhizukuApp(): Boolean = runCatching {
+        val intent = context.packageManager.getLaunchIntentForPackage(DhizukuPermission.DHIZUKU_PACKAGE_NAME)
+            ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            ?: return false
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
 
     override fun requireBiometric(title: String, subtitle: String, onSuccess: () -> Unit) {
         val activity = biometricActivity

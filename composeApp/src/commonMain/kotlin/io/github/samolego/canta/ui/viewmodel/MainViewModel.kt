@@ -10,8 +10,11 @@ import io.github.samolego.canta.core.CantaDevice
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceDiscovery
+import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.action_disable_requires_shizuku
+import io.github.samolego.canta.generated.resources.action_hide_requires_dhizuku
 import io.github.samolego.canta.generated.resources.auth_required
 import io.github.samolego.canta.generated.resources.auth_required_description
 import io.github.samolego.canta.generated.resources.cannot_uninstall_canta
@@ -101,7 +104,17 @@ class MainViewModel(
     /** Called after picking an action inside [MainDialog.ChooseAction]. */
     fun onActionSelected(action: AppAction) {
         dialog = null
-        viewModelScope.launch { confirmAndApply(action) }
+        viewModelScope.launch {
+            if (action == AppAction.DISABLE && handler.privilegeStatus != PrivilegeStatus.ACTIVE) {
+                platform.showMessage(getString(Res.string.action_disable_requires_shizuku))
+                return@launch
+            }
+            if (action == AppAction.HIDE && handler.dhizukuStatus != PrivilegeStatus.ACTIVE) {
+                platform.showMessage(getString(Res.string.action_hide_requires_dhizuku))
+                return@launch
+            }
+            confirmAndApply(action)
+        }
     }
 
     /** Applies the tab's default action directly (kept for existing callers/tests). */

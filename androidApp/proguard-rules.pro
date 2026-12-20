@@ -5,6 +5,9 @@
 # DevicePolicyManager reflection used by Dhizuku restore path.
 -keep public class android.app.admin.** { *; }
 
+# Dhizuku instantiates CantaDhizukuService by class name inside its own process.
+-keep class io.github.samolego.canta.core.dhizuku.CantaDhizukuService { *; }
+
 # Dhizuku client API references hidden framework internals (e.g. ActivityThread).
 -dontwarn android.app.ActivityThread
 -dontwarn com.rosan.dhizuku.**

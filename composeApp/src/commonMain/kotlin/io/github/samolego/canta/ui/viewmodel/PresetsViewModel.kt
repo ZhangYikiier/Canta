@@ -45,17 +45,17 @@ class PresetsViewModel(
             if (presetStore.operation()) {
                 onSuccess()
             } else {
-                LogUtils.e(TAG, "$label failed")
+                LogUtils.e(TAG, "$label 失败")
                 onError()
             }
         }
     }
 
     fun savePreset(name: String, description: String, apps: Set<String>, onSuccess: () -> Unit, onError: () -> Unit) =
-        persist("Saving preset '$name'", onSuccess, onError) { savePreset(newPreset(name, description, apps)) }
+        persist("保存预设「$name」", onSuccess, onError) { savePreset(newPreset(name, description, apps)) }
 
     fun deletePreset(preset: CantaPresetData, onSuccess: () -> Unit, onError: () -> Unit) =
-        persist("Deleting preset '${preset.name}'", onSuccess, onError) { deletePreset(preset) }
+        persist("删除预设「${preset.name}」", onSuccess, onError) { deletePreset(preset) }
 
     fun updatePreset(
         oldPreset: CantaPresetData,
@@ -63,12 +63,12 @@ class PresetsViewModel(
         newDescription: String,
         onSuccess: () -> Unit,
         onError: () -> Unit,
-    ) = persist("Updating preset '${oldPreset.name}'", onSuccess, onError) {
+    ) = persist("更新预设「${oldPreset.name}」", onSuccess, onError) {
         updatePreset(oldPreset, oldPreset.copy(name = newName, description = newDescription))
     }
 
     fun setPresetApps(preset: CantaPresetData, newApps: Set<String>, onSuccess: () -> Unit, onError: () -> Unit) =
-        persist("Updating apps of preset '${preset.name}'", onSuccess, onError) { setPresetApps(preset, newApps) }
+        persist("更新预设「${preset.name}」的应用列表", onSuccess, onError) { setPresetApps(preset, newApps) }
 
     fun exportToClipboard(preset: CantaPresetData) {
         platform.copyToClipboard(exportPresetToJson(preset))
@@ -89,7 +89,7 @@ class PresetsViewModel(
                 preset == null -> onError()
                 presetStore.savePreset(preset) -> onSuccess()
                 else -> {
-                    LogUtils.e(TAG, "Saving imported preset '${preset.name}' failed")
+                    LogUtils.e(TAG, "保存导入的预设「${preset.name}」失败")
                     onError()
                 }
             }

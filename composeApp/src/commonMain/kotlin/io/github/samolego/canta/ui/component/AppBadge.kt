@@ -35,7 +35,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun AppBadge(type: AppBadgeInfo) {
     AppBadgeContent(
-        label = type.name,
+        label = type.displayLabel,
         icon = type.icon,
         color = type.badgeColor
     )

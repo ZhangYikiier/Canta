@@ -12,38 +12,44 @@ import io.github.samolego.canta.data.bloat.BloatData
 
 /**
  * Badge info for an app, sourced from the UAD list ([BloatData.badgeInfo])
- * or local fallbacks. [SYSTEM] is a local badge (not a UAD removal level)
- * and the base for future badges.
+ * or local fallbacks. Enum names stay English to match UAD JSON values;
+ * [displayLabel] and [description] are localized in Simplified Chinese.
  */
 enum class AppBadgeInfo(
     val icon: ImageVector,
     val badgeColor: Color,
-    val description: String
+    val displayLabel: String,
+    val description: String,
 ) {
     RECOMMENDED(
         Icons.Default.Check,
         Color.Green,
-        "Pointless or outright negative packages, and/or apps available through Google Play."
+        "推荐移除",
+        "无用或负面影响较大的预装应用，或可通过应用商店轻松重新安装的应用。"
     ),
     ADVANCED(
         Icons.Default.Settings,
         Color.Yellow,
-        "Breaks obscure or minor parts of functionality, or apps that aren't easily enabled/installed through Settings/Google Play. This category is also used for apps that are useful (default keyboard/gallery/launcher/music app.) but that can easily be replaced by a better alternative."
+        "进阶移除",
+        "移除后可能影响部分冷门或次要功能，或不易在设置/应用商店恢复。也包含可被更好替代品取代的默认应用（如默认输入法、相册、桌面、音乐等）。"
     ),
     EXPERT(
         Icons.Default.Warning,
         Color.Red,
-        "Breaks widespread and/or important functionality, but nothing important to the basic operation of the operating system. Removing an 'Expert' package should not bootloop the device (unless mentioned in the description) but we can't guarantee it 100%."
+        "专家谨慎",
+        "移除后会影响较广泛或重要功能，但一般不影响系统基本启动。通常不会导致变砖（除非描述中特别说明），但无法 100% 保证。"
     ),
     UNSAFE(
         Icons.Default.Close,
         Color.Magenta,
-        "Can break vital parts of the operating system. Removing an 'Unsafe' package have an extremely high risk of bootlooping your device."
+        "危险勿删",
+        "可能破坏操作系统核心组件。移除带有“危险勿删”标志的应用有极高风险导致无法开机或无限重启。"
     ),
     SYSTEM(
         Icons.Default.Android,
         Color.DarkGray,
-        "System apps are apps that come pre-installed with your device."
+        "系统应用",
+        "设备出厂时预装在系统分区中的应用。"
     );
 
     companion object {

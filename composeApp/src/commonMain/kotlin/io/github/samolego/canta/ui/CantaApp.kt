@@ -28,7 +28,6 @@ import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
 import io.github.samolego.canta.generated.resources.dhizuku_permission_granted
-import io.github.samolego.canta.generated.resources.dhizuku_status_active
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.select_all_enabled
@@ -150,8 +149,11 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     onDhizukuClick = {
                         coroutineScope.launch {
                             when (dhizukuStatus) {
-                                PrivilegeStatus.ACTIVE ->
-                                    platform.showMessage(getString(Res.string.dhizuku_status_active))
+                                PrivilegeStatus.ACTIVE -> {
+                                    if (!platform.openDhizukuApp()) {
+                                        platform.openUrl(DHIZUKU_GITHUB_URL)
+                                    }
+                                }
                                 PrivilegeStatus.NOT_AUTHORIZED -> {
                                     val granted = handler.requestDhizukuAuthorization()
                                     dhizukuStatus = handler.dhizukuStatus
@@ -164,10 +166,15 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                                 }
                                 PrivilegeStatus.NOT_RUNNING -> {
                                     platform.showMessage(getString(Res.string.dhizuku_status_not_running))
-                                    platform.openUrl(DHIZUKU_GITHUB_URL)
+                                    if (!platform.openDhizukuApp()) {
+                                        platform.openUrl(DHIZUKU_GITHUB_URL)
+                                    }
                                 }
-                                PrivilegeStatus.NOT_AVAILABLE ->
-                                    platform.openUrl(DHIZUKU_GITHUB_URL)
+                                PrivilegeStatus.NOT_AVAILABLE -> {
+                                    if (!platform.openDhizukuApp()) {
+                                        platform.openUrl(DHIZUKU_GITHUB_URL)
+                                    }
+                                }
                             }
                         }
                     },
