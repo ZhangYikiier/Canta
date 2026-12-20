@@ -1,0 +1,111 @@
+package io.github.samolego.canta.core.dhizuku
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import com.rosan.dhizuku.api.Dhizuku
+import com.rosan.dhizuku.api.DhizukuRequestPermissionListener
+import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.util.LogUtils
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Manages [Dhizuku](https://github.com/iamr0s/Dhizuku) connection, status probing,
+ * and permission requests for Device Owner–backed uninstall/reinstall operations.
+ */
+object DhizukuPermission {
+    const val DHIZUKU_PACKAGE_NAME = "com.rosan.dhizuku"
+    const val DHIZUKU_DOWNLOAD_URL = "https://github.com/iamr0s/Dhizuku/releases"
+
+    private const val TAG = "DhizukuPermission"
+    private const val REQUEST_TIMEOUT_MS = 20_000L
+
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    private var connected = false
+
+    fun attach(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    fun connect(): Boolean {
+        val context = appContext ?: return false
+        val ok = runCatching { Dhizuku.init(context) }
+            .onFailure { LogUtils.w(TAG, "Dhizuku.init failed: $it") }
+            .getOrDefault(false)
+        connected = ok
+        return ok
+    }
+
+    fun isAuthorized(): Boolean {
+        if (appContext == null) return false
+        return runCatching {
+            if (!connected && !connect()) return false
+            Dhizuku.isPermissionGranted()
+        }.onFailure {
+            LogUtils.w(TAG, "Dhizuku authorization check failed: $it")
+            connected = false
+        }.getOrDefault(false)
+    }
+
+    fun isInstalled(packageManager: PackageManager): Boolean = runCatching {
+        packageManager.getPackageInfo(DHIZUKU_PACKAGE_NAME, 0)
+        true
+    }.getOrDefault(false)
+
+    fun ownerPackageName(): String? = runCatching {
+        if (!connected && !connect()) return null
+        Dhizuku.getOwnerPackageName()
+    }.onFailure {
+        LogUtils.w(TAG, "Failed to read Dhizuku owner package: $it")
+    }.getOrNull()
+
+    fun ownerComponent(): ComponentName? = runCatching {
+        if (!connected && !connect()) return null
+        Dhizuku.getOwnerComponent()
+    }.onFailure {
+        LogUtils.w(TAG, "Failed to read Dhizuku owner component: $it")
+    }.getOrNull()
+
+    fun privilegeStatus(packageManager: PackageManager): PrivilegeStatus {
+        if (isAuthorized()) {
+            return PrivilegeStatus.ACTIVE
+        }
+        val alive = connect()
+        if (alive) {
+            val granted = runCatching { Dhizuku.isPermissionGranted() }.getOrDefault(false)
+            return if (granted) PrivilegeStatus.ACTIVE else PrivilegeStatus.NOT_AUTHORIZED
+        }
+        return if (isInstalled(packageManager)) {
+            PrivilegeStatus.NOT_RUNNING
+        } else {
+            PrivilegeStatus.NOT_AVAILABLE
+        }
+    }
+
+    suspend fun requestPermission(): Boolean {
+        if (appContext == null) return false
+        if (!connect()) return false
+        if (isAuthorized()) return true
+
+        val answer = CompletableDeferred<Boolean>()
+        withContext(Dispatchers.Main) {
+            runCatching {
+                Dhizuku.requestPermission(object : DhizukuRequestPermissionListener() {
+                    override fun onRequestPermission(grantResult: Int) {
+                        answer.complete(grantResult == PackageManager.PERMISSION_GRANTED)
+                    }
+                })
+            }.onFailure {
+                LogUtils.w(TAG, "Failed to show Dhizuku permission prompt: $it")
+                answer.complete(false)
+            }
+        }
+        return withTimeoutOrNull(REQUEST_TIMEOUT_MS) { answer.await() } ?: isAuthorized()
+    }
+}

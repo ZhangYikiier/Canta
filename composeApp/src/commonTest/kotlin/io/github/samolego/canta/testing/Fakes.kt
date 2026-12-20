@@ -36,6 +36,8 @@ class FakeHandler(
     val reinstallCalls = mutableListOf<List<String>>()
     var devices = emptyList<CantaDevice>()
     var connectFailure: DeviceConnectionFailure? = null
+    var requestAuthCalls = 0
+        private set
 
     override val isAuthorized get() = authorized
     override var lastConnectionFailure: DeviceConnectionFailure? = null
@@ -57,6 +59,10 @@ class FakeHandler(
 
     private fun results(packageNames: List<String>) =
         packageNames.map { OperationResult(it, success = it !in failing) }.asFlow()
+
+    override suspend fun requestAuthorization() {
+        requestAuthCalls++
+    }
 
     override suspend fun availableDevices() = devices
 

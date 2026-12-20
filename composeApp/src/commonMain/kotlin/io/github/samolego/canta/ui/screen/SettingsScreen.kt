@@ -14,15 +14,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.BuildInfo
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceUser
+import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.advanced_settings
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
@@ -60,6 +64,11 @@ import io.github.samolego.canta.generated.resources.confirm_uninstall
 import io.github.samolego.canta.generated.resources.confirm_uninstall_description
 import io.github.samolego.canta.generated.resources.device_user
 import io.github.samolego.canta.generated.resources.device_user_description
+import io.github.samolego.canta.generated.resources.dhizuku_setting_title
+import io.github.samolego.canta.generated.resources.dhizuku_status_active
+import io.github.samolego.canta.generated.resources.dhizuku_status_not_authorized
+import io.github.samolego.canta.generated.resources.dhizuku_status_not_available
+import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
 import io.github.samolego.canta.generated.resources.hide_success_dialog
 import io.github.samolego.canta.generated.resources.hide_success_dialog_description
 import io.github.samolego.canta.generated.resources.require_auth_setting
@@ -70,6 +79,7 @@ import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.ExpandIcon
 import io.github.samolego.canta.ui.component.SettingsTextItem
+import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 
 private const val CANTA_WEBSITE = "https://samolego.github.io/Canta"
@@ -83,6 +93,9 @@ fun SettingsScreen(
     deviceUsers: List<DeviceUser> = emptyList(),
     selectedUserId: Int? = null,
     onUserSelected: (Int) -> Unit = {},
+    supportsDhizuku: Boolean = false,
+    dhizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
+    onDhizukuClick: () -> Unit = {},
 ) {
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
     val confirmBeforeUninstall by settingsViewModel.confirmBeforeUninstall.collectAsStateWithLifecycle()
@@ -108,6 +121,31 @@ fun SettingsScreen(
         ) {
             if (deviceUsers.size > 1) {
                 DeviceUserItem(deviceUsers, selectedUserId, onUserSelected)
+            }
+            if (supportsDhizuku) {
+                val dhizukuDescription = stringResource(
+                    when (dhizukuStatus) {
+                        PrivilegeStatus.ACTIVE -> Res.string.dhizuku_status_active
+                        PrivilegeStatus.NOT_AUTHORIZED -> Res.string.dhizuku_status_not_authorized
+                        PrivilegeStatus.NOT_RUNNING -> Res.string.dhizuku_status_not_running
+                        PrivilegeStatus.NOT_AVAILABLE -> Res.string.dhizuku_status_not_available
+                    }
+                )
+                SettingsItem(
+                    title = stringResource(Res.string.dhizuku_setting_title),
+                    description = dhizukuDescription,
+                    icon = Icons.Default.Security,
+                    onClick = onDhizukuClick,
+                    trailing = {
+                        if (dhizukuStatus == PrivilegeStatus.ACTIVE) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = GreenOk,
+                            )
+                        }
+                    },
+                )
             }
             SwitchSettingsItem(
                 title = stringResource(Res.string.auto_update_bloat_list),

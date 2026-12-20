@@ -20,6 +20,7 @@ import java.lang.reflect.InvocationTargetException
 class PackageOperations(
     private val services: SystemServices,
     private val context: Context,
+    private val installerPackage: String = INSTALLER_PACKAGE,
 ) {
     private companion object {
         const val TAG = "PackageOperations"
@@ -155,11 +156,11 @@ class PackageOperations(
             Build.VERSION.SDK_INT > Build.VERSION_CODES.R ->
                 PackageInstaller::class.java
                     .getConstructor(IPackageInstaller::class.java, String::class.java, String::class.java, Int::class.javaPrimitiveType)
-                    .newInstance(installer, INSTALLER_PACKAGE, null, services.userId)
+                    .newInstance(installer, installerPackage, null, services.userId)
             else ->
                 PackageInstaller::class.java
                     .getConstructor(IPackageInstaller::class.java, String::class.java, Int::class.javaPrimitiveType)
-                    .newInstance(installer, INSTALLER_PACKAGE, services.userId)
+                    .newInstance(installer, installerPackage, services.userId)
         }
     }
 }

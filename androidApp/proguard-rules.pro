@@ -1,3 +1,10 @@
 # Hidden-API stubs (IPackageManager, IPackageInstaller, ...) are resolved at
 # runtime against the framework through Shizuku binders; keep them intact.
 -keep public class android.content.pm.** { *; }
+
+# DevicePolicyManager reflection used by Dhizuku restore path.
+-keep public class android.app.admin.** { *; }
+
+# Dhizuku client API references hidden framework internals (e.g. ActivityThread).
+-dontwarn android.app.ActivityThread
+-dontwarn com.rosan.dhizuku.**

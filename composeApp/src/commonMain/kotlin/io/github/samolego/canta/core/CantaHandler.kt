@@ -116,6 +116,17 @@ interface CantaHandler {
     val privilegeStatus: PrivilegeStatus
         get() = if (isAuthorized) PrivilegeStatus.ACTIVE else PrivilegeStatus.NOT_AVAILABLE
 
+    /** Whether this platform supports Dhizuku (Device Owner) privilege boost. */
+    val supportsDhizuku: Boolean
+        get() = false
+
+    /** Live status of the Dhizuku runtime; only meaningful when [supportsDhizuku] is true. */
+    val dhizukuStatus: PrivilegeStatus
+        get() = PrivilegeStatus.NOT_AVAILABLE
+
+    /** Requests Dhizuku permission if available, returning whether authorization succeeded. */
+    suspend fun requestDhizukuAuthorization(): Boolean = false
+
     /** Installed apps and apps uninstalled for the user (still on the device). */
     suspend fun loadApps(): List<AppInfo>
 

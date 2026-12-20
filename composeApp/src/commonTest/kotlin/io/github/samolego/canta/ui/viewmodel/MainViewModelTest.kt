@@ -176,4 +176,21 @@ class MainViewModelTest {
         assertNull(main.dialog, "chooser closes once connected")
         assertFalse(appList.apps.isEmpty(), "apps load after connecting")
     }
+
+    @Test
+    fun setupDialogProceedsWithoutExtraRequestWhenAlreadyAuthorized() = runVmTest {
+        handler.authorized = false
+        val (main, appList) = mainViewModel()
+        appList.selectedApps.add("com.a")
+
+        main.applyToSelected(AppsType.INSTALLED)
+        assertEquals(MainDialog.ShizukuSetup, main.dialog)
+
+        // User authorized Dhizuku directly inside the setup dialog.
+        handler.authorized = true
+        main.onShizukuSetupClosed(proceed = true)
+
+        assertEquals(0, handler.requestAuthCalls)
+        assertEquals(MainDialog.ConfirmUninstall(appCount = 1, canResetToFactory = false), main.dialog)
+    }
 }

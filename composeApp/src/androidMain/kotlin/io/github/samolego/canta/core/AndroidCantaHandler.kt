@@ -6,6 +6,9 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import io.github.samolego.canta.core.dhizuku.DhizukuDevicePolicy
+import io.github.samolego.canta.core.dhizuku.DhizukuPermission
+import io.github.samolego.canta.core.dhizuku.DhizukuServices
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuServices
 import io.github.samolego.canta.data.app.AppInfo
@@ -46,7 +49,19 @@ class AndroidCantaHandler(
 
     private val packageManager: PackageManager get() = context.packageManager
 
-    private val operations by lazy { PackageOperations(ShizukuServices, context) }
+    private val shizukuOperations by lazy { PackageOperations(ShizukuServices, context) }
+
+    @Volatile
+    private var cachedDhizukuOperations: Pair<String, PackageOperations>? = null
+
+    private fun dhizukuOperations(): PackageOperations? {
+        val owner = DhizukuPermission.ownerPackageName() ?: return null
+        val cached = cachedDhizukuOperations
+        if (cached != null && cached.first == owner) return cached.second
+        return PackageOperations(DhizukuServices, context, installerPackage = owner).also {
+            cachedDhizukuOperations = owner to it
+        }
+    }
 
     /**
      * Runs the hundreds of package reads and icon renders. Not
@@ -64,10 +79,19 @@ class AndroidCantaHandler(
     private var packages: List<Pair<PackageDetails, ApplicationInfo?>> = emptyList()
 
     override val isAuthorized: Boolean
-        get() = ShizukuPermission.isCantaAuthorized()
+        get() = ShizukuPermission.isCantaAuthorized() || DhizukuPermission.isAuthorized()
 
     override val privilegeStatus: PrivilegeStatus
         get() = ShizukuPermission.privilegeStatus(packageManager)
+
+    override val supportsDhizuku: Boolean
+        get() = true
+
+    override val dhizukuStatus: PrivilegeStatus
+        get() = DhizukuPermission.privilegeStatus(packageManager)
+
+    override suspend fun requestDhizukuAuthorization(): Boolean =
+        DhizukuPermission.requestPermission()
 
     override suspend fun loadApps(): List<AppInfo> = withContext(packageDispatcher) {
         // Reading labels loads each app's resources, which is slow on a cold
@@ -102,10 +126,48 @@ class AndroidCantaHandler(
         packageManager.getInfoForPackage(packageName)?.applicationInfo?.canResetToFactory == true
 
     override fun uninstallApps(packageNames: List<String>, resetToFactory: Boolean): Flow<OperationResult> =
-        flow { packageNames.forEach { emit(operations.uninstall(it, resetToFactory)) } }.flowOn(Dispatchers.IO)
+        flow {
+            packageNames.forEach { packageName ->
+                emit(
+                    DualChannelPrivilege.executeWithFallback(
+                        packageName = packageName,
+                        isShizukuAuthorized = { ShizukuPermission.isCantaAuthorized() },
+                        isDhizukuAuthorized = { DhizukuPermission.isAuthorized() },
+                        runShizuku = { shizukuOperations.uninstall(packageName, resetToFactory) },
+                        runDhizuku = {
+                            dhizukuOperations()?.uninstall(packageName, resetToFactory)
+                                ?: OperationResult(
+                                    packageName = packageName,
+                                    success = false,
+                                    status = OperationResult.STATUS_NO_RESULT,
+                                    message = "Dhizuku owner package unavailable",
+                                )
+                        },
+                        onFallback = { failure ->
+                            LogUtils.i(TAG, "Shizuku uninstall failed for '$packageName' (${failure.message}); retrying via Dhizuku")
+                        },
+                    )
+                )
+            }
+        }.flowOn(Dispatchers.IO)
 
     override fun reinstallApps(packageNames: List<String>): Flow<OperationResult> =
-        flow { packageNames.forEach { emit(operations.reinstall(it)) } }.flowOn(Dispatchers.IO)
+        flow {
+            packageNames.forEach { packageName ->
+                emit(
+                    DualChannelPrivilege.executeWithFallback(
+                        packageName = packageName,
+                        isShizukuAuthorized = { ShizukuPermission.isCantaAuthorized() },
+                        isDhizukuAuthorized = { DhizukuPermission.isAuthorized() },
+                        runShizuku = { shizukuOperations.reinstall(packageName) },
+                        runDhizuku = { DhizukuDevicePolicy.reinstall(context, packageName) },
+                        onFallback = { failure ->
+                            LogUtils.i(TAG, "Shizuku reinstall failed for '$packageName' (${failure.message}); retrying via Dhizuku")
+                        },
+                    )
+                )
+            }
+        }.flowOn(Dispatchers.IO)
 
     override suspend fun requestAuthorization() {
         val deferred = CompletableDeferred<Boolean>()

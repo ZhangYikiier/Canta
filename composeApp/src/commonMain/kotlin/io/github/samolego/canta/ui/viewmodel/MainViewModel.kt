@@ -95,7 +95,9 @@ class MainViewModel(
         dismissDialog()
         if (!proceed || action == null) return
         viewModelScope.launch {
-            handler.requestAuthorization()
+            if (!handler.isAuthorized) {
+                handler.requestAuthorization()
+            }
             if (handler.isAuthorized) action() else platform.showMessage(getString(Res.string.device_unreachable))
         }
     }

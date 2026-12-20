@@ -17,16 +17,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import io.github.samolego.canta.core.CantaAppDependencies
 import io.github.samolego.canta.core.DeviceUser
+import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
+import io.github.samolego.canta.generated.resources.dhizuku_permission_granted
+import io.github.samolego.canta.generated.resources.dhizuku_status_active
+import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.select_all_enabled
 import io.github.samolego.canta.generated.resources.select_all_tip
+import io.github.samolego.canta.ui.dialog.DHIZUKU_GITHUB_URL
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.screen.LogsScreen
 import io.github.samolego.canta.ui.screen.MainScreen
@@ -121,6 +128,11 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
             composable(route = Screen.Settings.route) {
                 var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                 var selectedUserId by remember { mutableStateOf(handler.selectedUserId) }
+                var dhizukuStatus by remember { mutableStateOf(handler.dhizukuStatus) }
+                LifecycleResumeEffect(handler) {
+                    dhizukuStatus = handler.dhizukuStatus
+                    onPauseOrDispose {}
+                }
                 LaunchedEffect(Unit) {
                     if (handler.isAuthorized) {
                         deviceUsers = handler.availableUsers()
@@ -133,6 +145,32 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     settingsViewModel = settingsViewModel,
                     deviceUsers = deviceUsers,
                     selectedUserId = selectedUserId,
+                    supportsDhizuku = handler.supportsDhizuku,
+                    dhizukuStatus = dhizukuStatus,
+                    onDhizukuClick = {
+                        coroutineScope.launch {
+                            when (dhizukuStatus) {
+                                PrivilegeStatus.ACTIVE ->
+                                    platform.showMessage(getString(Res.string.dhizuku_status_active))
+                                PrivilegeStatus.NOT_AUTHORIZED -> {
+                                    val granted = handler.requestDhizukuAuthorization()
+                                    dhizukuStatus = handler.dhizukuStatus
+                                    platform.showMessage(
+                                        getString(
+                                            if (granted) Res.string.dhizuku_permission_granted
+                                            else Res.string.dhizuku_permission_denied
+                                        )
+                                    )
+                                }
+                                PrivilegeStatus.NOT_RUNNING -> {
+                                    platform.showMessage(getString(Res.string.dhizuku_status_not_running))
+                                    platform.openUrl(DHIZUKU_GITHUB_URL)
+                                }
+                                PrivilegeStatus.NOT_AVAILABLE ->
+                                    platform.openUrl(DHIZUKU_GITHUB_URL)
+                            }
+                        }
+                    },
                     onUserSelected = { id ->
                         coroutineScope.launch {
                             handler.selectUser(id)

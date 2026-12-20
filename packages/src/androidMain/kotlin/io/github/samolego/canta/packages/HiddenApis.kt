@@ -9,6 +9,7 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
  */
 private val HIDDEN_API_PREFIXES = arrayOf(
     "Landroid/content/pm/",
+    "Landroid/app/admin/",
     "Landroid/content/IIntentSender",
     "Landroid/content/IntentSender;",
 )
@@ -20,6 +21,6 @@ private val hiddenApisAllowed: Boolean by lazy { HiddenApiBypass.addHiddenApiExe
  * `getMethod`/`getConstructor` calls reach them. Call before reflecting;
  * throws if the restrictions can't be lifted, as none of it would work then.
  */
-internal fun allowHiddenApis() {
+fun allowHiddenApis() {
     check(hiddenApisAllowed) { "Hidden API restrictions could not be lifted" }
 }
