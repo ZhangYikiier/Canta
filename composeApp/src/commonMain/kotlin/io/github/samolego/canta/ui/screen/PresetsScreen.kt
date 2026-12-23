@@ -325,16 +325,6 @@ fun PresetsScreen(
                     .fillMaxWidth()
                     .height(statusBarTop + 76.dp),
             )
-            ProgressiveEdgeBlur(
-                backdrop = presetsBackdrop,
-                isTop = false,
-                tintColor = pageBg,
-                visible = presets.isNotEmpty() && presetsListState.canScrollForward,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(navBottom + 44.dp),
-            )
             ScreenTopBar(
                 onNavigateBack = { onNavigateBack(null) },
                 title = { Text(stringResource(Res.string.presets)) },
@@ -1568,6 +1558,7 @@ private fun PresetCard(
                     size = 40.dp,
                     iconSize = 20.dp,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxDragOffset = 8.dp,
                     onClick = { onMenuClick(menuAnchor) },
                     modifier = Modifier.onGloballyPositioned { coords ->
                         val pos = coords.positionInRoot()

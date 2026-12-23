@@ -667,17 +667,18 @@ fun LiquidDialogButton(
 
     Row(
         modifier = modifier
+            .then(if (enabled) interactiveHighlight.gestureModifier else Modifier)
             .graphicsLayer {
                 val p = interactiveHighlight.pressProgress
                 val offset = interactiveHighlight.offset
-                val maxOffset = size.minDimension.coerceAtLeast(1f)
-                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
-                val angle = atan2(offset.y, offset.x)
-                val dragX = maxOffset * tanh(0.055f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.055f * offset.y / maxOffset)
+                val maxOffset = 10.dp.toPx().coerceAtLeast(1f)
+                val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
+                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
 
-                scaleX = pressScale + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p
-                scaleY = pressScale + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p
+                scaleX = pressScale + 0.025f * p + 0.018f * normX - 0.006f * normY
+                scaleY = pressScale + 0.025f * p + 0.018f * normY - 0.006f * normX
                 translationX = dragX
                 translationY = dragY
             }
@@ -705,7 +706,6 @@ fun LiquidDialogButton(
             )
             .clip(pillShape)
             .then(if (backdrop != null) interactiveHighlight.modifier else Modifier)
-            .then(if (enabled) interactiveHighlight.gestureModifier else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -753,6 +753,7 @@ fun LiquidGlassFab(
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     surfaceAlpha: Float = 1f,
     iconRotation: Float = 0f,
+    maxDragOffset: Dp = 12.dp,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shape = RoundedCornerShape(percent = 50)
@@ -793,19 +794,20 @@ fun LiquidGlassFab(
 
     Box(
         modifier = modifier
+            .then(interactiveHighlight.gestureModifier)
             .graphicsLayer {
                 val p = interactiveHighlight.pressProgress
                 val offset = interactiveHighlight.offset
-                val maxOffset = this.size.minDimension.coerceAtLeast(1f)
-                val maxDragScale = 4.dp.toPx() / this.size.height.coerceAtLeast(1f)
-                val angle = atan2(offset.y, offset.x)
-                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                val maxOffset = maxDragOffset.toPx().coerceAtLeast(1f)
+                val dragX = maxOffset * tanh(0.12f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.12f * offset.y / maxOffset)
+                val normX = tanh(abs(offset.x) / (this.size.width.coerceAtLeast(1f) * 1.4f))
+                val normY = tanh(abs(offset.y) / (this.size.height.coerceAtLeast(1f) * 1.4f))
 
                 translationX = dragX
                 translationY = dragY
-                scaleX = pressScale + 0.04f * p + maxDragScale * abs(cos(angle) * offset.x / this.size.maxDimension.coerceAtLeast(1f)) * (this.size.width / this.size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f)
-                scaleY = pressScale + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / this.size.maxDimension.coerceAtLeast(1f)) * (this.size.height / this.size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+                scaleX = pressScale + 0.03f * p + 0.020f * normX - 0.006f * normY
+                scaleY = pressScale + 0.03f * p + 0.020f * normY - 0.006f * normX
             }
             .size(size)
             .then(
@@ -833,7 +835,6 @@ fun LiquidGlassFab(
             )
             .clip(shape)
             .then(interactiveHighlight.modifier)
-            .then(interactiveHighlight.gestureModifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

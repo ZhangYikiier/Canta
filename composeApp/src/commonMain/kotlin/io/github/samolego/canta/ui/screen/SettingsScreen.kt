@@ -344,16 +344,6 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .height(statusBarTop + 76.dp),
             )
-            ProgressiveEdgeBlur(
-                backdrop = settingsBackdrop,
-                isTop = false,
-                tintColor = pageBg,
-                visible = scrollState.canScrollForward,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(navBottom + 44.dp),
-            )
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = { Text(stringResource(Res.string.settings)) },

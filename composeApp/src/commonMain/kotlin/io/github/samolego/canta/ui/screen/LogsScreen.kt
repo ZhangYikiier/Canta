@@ -99,16 +99,6 @@ fun LogsScreen(
                 .fillMaxWidth()
                 .height(statusBarTop + 76.dp),
         )
-        ProgressiveEdgeBlur(
-            backdrop = logsBackdrop,
-            isTop = false,
-            tintColor = pageBg,
-            visible = listState.canScrollForward,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(navBottom + 44.dp),
-        )
         ScreenTopBar(
             onNavigateBack = onNavigateBack,
             title = { Text(stringResource(Res.string.logs)) },
