@@ -21,7 +21,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.RuntimeShader
@@ -57,7 +57,7 @@ suspend fun PointerInputScope.inspectDragGestures(
                     onDragEnd(lastChange, totalDrag)
                     return@awaitEachGesture
                 }
-                val delta = change.positionChange()
+                val delta = change.positionChangeIgnoreConsumed()
                 if (delta != Offset.Zero) {
                     totalDrag += delta
                     onDrag(change, delta)
@@ -94,6 +94,13 @@ class DampedDragAnimation(
     private var targetPosition: Float = initialValue
     private var currentPosition by mutableFloatStateOf(initialValue)
     private var currentVelocity by mutableFloatStateOf(0f)
+    private var jellyDeform by mutableFloatStateOf(0f)
+    private var jellyVelocity = 0f
+    private var tiltDeform by mutableFloatStateOf(0f)
+    private var tiltVelocity = 0f
+    private var targetVerticalOffsetPx = 0f
+    private var currentVerticalOffsetPx by mutableFloatStateOf(0f)
+    private var verticalVelocityPx = 0f
     private var springJob: Job? = null
 
     private val pressProgressAnimation = Animatable(0f, 0.001f)
@@ -109,15 +116,41 @@ class DampedDragAnimation(
     val scaleY: Float get() = scaleYAnimation.value
     val velocity: Float get() = currentVelocity
 
+    /** Volume-preserving horizontal jelly factor (1f at rest; >1f stretched, <1f squashed). */
+    val jellyFactorX: Float
+        get() {
+            val speedStretch = (abs(currentVelocity) * 0.028f).fastCoerceIn(0f, 0.14f)
+            return (1f + speedStretch + jellyDeform).fastCoerceIn(0.76f, 1.32f)
+        }
+
+    /** Volume-preserving vertical jelly factor moving in opposite phase to [jellyFactorX]. */
+    val jellyFactorY: Float
+        get() {
+            val speedStretch = (abs(currentVelocity) * 0.028f).fastCoerceIn(0f, 0.14f)
+            val combined = (speedStretch + jellyDeform).fastCoerceIn(-0.22f, 0.24f)
+            return (1f / (1f + combined * 0.78f)).fastCoerceIn(0.78f, 1.28f)
+        }
+
+    /** Magnitude of active jelly oscillation (0f..0.24f), useful for subtle optical lens breathing. */
+    val jellyAmount: Float get() = abs(jellyDeform).fastCoerceIn(0f, 0.24f)
+
+    /** Subtle directional inertia tilt in degrees (clamped to ±4.5°). */
+    val tiltDegrees: Float get() = tiltDeform.fastCoerceIn(-4.5f, 4.5f)
+
+    /** Subtle elastic vertical offset while dragging, springing back to 0 on release. */
+    val verticalOffsetPx: Float get() = currentVerticalOffsetPx
+
     val modifier: Modifier = Modifier.pointerInput(Unit) {
         var downPosition = Offset.Zero
         inspectDragGestures(
             onDragStart = { down ->
+                down.consume()
                 downPosition = down.position
                 onDragStarted(down.position)
                 press()
             },
-            onDragEnd = { _, totalDrag ->
+            onDragEnd = { lastChange, totalDrag ->
+                lastChange.consume()
                 onDragStopped(totalDrag, downPosition)
                 release()
             },
@@ -135,6 +168,8 @@ class DampedDragAnimation(
 
     fun press() {
         pressReleaseJob?.cancel()
+        jellyVelocity = (jellyVelocity + 1.9f).coerceIn(-8f, 8f)
+        ensureSpringRunning()
         pressReleaseJob = animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(pressedScaleX, scaleXAnimationSpec) }
@@ -144,11 +179,19 @@ class DampedDragAnimation(
 
     fun release() {
         pressReleaseJob?.cancel()
+        targetVerticalOffsetPx = 0f
+        jellyVelocity = (jellyVelocity - 1.6f).coerceIn(-8f, 8f)
+        ensureSpringRunning()
         pressReleaseJob = animationScope.launch {
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
         }
+    }
+
+    fun updateVerticalOffset(offsetPx: Float) {
+        targetVerticalOffsetPx = offsetPx
+        ensureSpringRunning()
     }
 
     fun updateValue(newValue: Float) {
@@ -162,6 +205,13 @@ class DampedDragAnimation(
         targetPosition = clamped
         currentPosition = clamped
         currentVelocity = 0f
+        jellyDeform = 0f
+        jellyVelocity = 0f
+        tiltDeform = 0f
+        tiltVelocity = 0f
+        targetVerticalOffsetPx = 0f
+        currentVerticalOffsetPx = 0f
+        verticalVelocityPx = 0f
     }
 
     fun animateToValue(newValue: Float) {
@@ -172,9 +222,22 @@ class DampedDragAnimation(
     private fun ensureSpringRunning() {
         if (springJob?.isActive == true) return
         springJob = animationScope.launch {
-            val stiffness = 520f
-            val dampingRatio = 0.84f
+            val stiffness = 440f
+            val dampingRatio = 0.78f
             val damping = 2f * dampingRatio * sqrt(stiffness)
+
+            val jellyStiffness = 260f
+            val jellyDampingRatio = 0.32f
+            val jellyDamping = 2f * jellyDampingRatio * sqrt(jellyStiffness)
+
+            val tiltStiffness = 240f
+            val tiltDampingRatio = 0.38f
+            val tiltDamping = 2f * tiltDampingRatio * sqrt(tiltStiffness)
+
+            val vStiffness = 320f
+            val vDampingRatio = 0.58f
+            val vDamping = 2f * vDampingRatio * sqrt(vStiffness)
+
             var lastNanos = 0L
             while (isActive) {
                 val frameNanos = withFrameNanos { it }
@@ -185,18 +248,91 @@ class DampedDragAnimation(
                 val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.033f)
                 lastNanos = frameNanos
                 val subDt = dt * 0.5f
+
                 var pos = currentPosition
                 var vel = currentVelocity
+                var jPos = jellyDeform
+                var jVel = jellyVelocity
+                var tPos = tiltDeform
+                var tVel = tiltVelocity
+                var vPos = currentVerticalOffsetPx
+                var vVel = verticalVelocityPx
+
                 repeat(2) {
+                    val prevVel = vel
+                    val prevSpeed = abs(prevVel)
+
                     val force = -stiffness * (pos - targetPosition) - damping * vel
                     vel += force * subDt
                     pos += vel * subDt
+
+                    // Boundary wall squish cushion.
+                    if (pos <= valueRange.start && vel < -0.5f) {
+                        jVel -= abs(vel) * 0.55f
+                        pos = valueRange.start
+                        vel *= -0.18f
+                    } else if (pos >= valueRange.endInclusive && vel > 0.5f) {
+                        jVel -= abs(vel) * 0.55f
+                        pos = valueRange.endInclusive
+                        vel *= -0.18f
+                    }
+
+                    // Sudden stop / launch / reversal jelly impulse.
+                    val currSpeed = abs(vel)
+                    val speedDrop = ((prevSpeed - currSpeed) / subDt).coerceIn(-55f, 55f)
+                    if (speedDrop > 1.5f) {
+                        jVel -= speedDrop * 0.015f
+                    } else if (speedDrop < -1.5f) {
+                        jVel += (-speedDrop) * 0.009f
+                    }
+                    if (prevVel * vel < -0.25f) {
+                        jVel -= (abs(prevVel) + abs(vel)) * 0.25f
+                    }
+
+                    // Underdamped soft-body jelly wobble spring.
+                    val jForce = -jellyStiffness * jPos - jellyDamping * jVel
+                    jVel = (jVel + jForce * subDt).coerceIn(-8f, 8f)
+                    jPos = (jPos + jVel * subDt).coerceIn(-0.22f, 0.22f)
+
+                    // Directional inertia tilt spring.
+                    val targetTilt = (vel * 0.42f).coerceIn(-3.2f, 3.2f)
+                    val accelTiltWhip = -((vel - prevVel) / subDt).coerceIn(-40f, 40f) * 0.025f
+                    tVel = (tVel + (-tiltStiffness * (tPos - targetTilt) - tiltDamping * tVel) * subDt + accelTiltWhip).coerceIn(-60f, 60f)
+                    tPos = (tPos + tVel * subDt).coerceIn(-4.5f, 4.5f)
+
+                    // Vertical buoyancy spring.
+                    val vForce = -vStiffness * (vPos - targetVerticalOffsetPx) - vDamping * vVel
+                    vVel += vForce * subDt
+                    vPos += vVel * subDt
                 }
+
                 currentPosition = pos.coerceIn(valueRange)
                 currentVelocity = vel
-                if (abs(currentPosition - targetPosition) < 0.0005f && abs(currentVelocity) < 0.005f) {
+                jellyDeform = jPos
+                jellyVelocity = jVel
+                tiltDeform = tPos
+                tiltVelocity = tVel
+                currentVerticalOffsetPx = vPos
+                verticalVelocityPx = vVel
+
+                if (
+                    abs(currentPosition - targetPosition) < 0.0005f &&
+                    abs(currentVelocity) < 0.005f &&
+                    abs(jellyDeform) < 0.001f &&
+                    abs(jellyVelocity) < 0.01f &&
+                    abs(tiltDeform) < 0.02f &&
+                    abs(tiltVelocity) < 0.1f &&
+                    abs(currentVerticalOffsetPx - targetVerticalOffsetPx) < 0.2f &&
+                    abs(verticalVelocityPx) < 1f
+                ) {
                     currentPosition = targetPosition
                     currentVelocity = 0f
+                    jellyDeform = 0f
+                    jellyVelocity = 0f
+                    tiltDeform = 0f
+                    tiltVelocity = 0f
+                    currentVerticalOffsetPx = targetVerticalOffsetPx
+                    verticalVelocityPx = 0f
                     break
                 }
             }

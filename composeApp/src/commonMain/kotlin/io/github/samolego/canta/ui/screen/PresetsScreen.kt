@@ -85,7 +85,6 @@ import io.github.samolego.canta.generated.resources.presets_description
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.generated.resources.share
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
-import io.github.samolego.canta.ui.component.LocalLiquidGlassEnabled
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.text.IconText
@@ -107,7 +106,6 @@ fun PresetsScreen(
 ) {
     var currentDialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val presets by presetViewModel.presets.collectAsStateWithLifecycle()
-    val liquidGlassEnabled = settingsViewModel?.liquidGlassEnabled?.collectAsStateWithLifecycle()?.value ?: true
     val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
     val presetsBackdrop = rememberLayerBackdrop {
         drawRect(pageBg)
@@ -137,13 +135,12 @@ fun PresetsScreen(
 
     CompositionLocalProvider(
         LocalLiquidBackdrop provides presetsBackdrop,
-        LocalLiquidGlassEnabled provides liquidGlassEnabled,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (liquidGlassEnabled) Modifier.layerBackdrop(presetsBackdrop) else Modifier),
+                    .layerBackdrop(presetsBackdrop),
                 containerColor = pageBg,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {

@@ -33,7 +33,6 @@ class SettingsViewModel(
     val allowUnsafeUninstalls = settingsStore.allowUnsafeUninstallsFlow.state(false)
     val hideSuccessDialog = settingsStore.hideSuccessDialogFlow.state(false)
     val authEnabled = settingsStore.authEnabledFlow.state(false)
-    val liquidGlassEnabled = settingsStore.liquidGlassEnabledFlow.state(true)
 
     /** Set once the user accepted the disclaimer without "never show again". */
     private val riskAcceptedThisSession = MutableStateFlow(false)
@@ -59,6 +58,5 @@ class SettingsViewModel(
     fun saveAllowUnsafeUninstalls(allow: Boolean) = save { setAllowUnsafeUninstalls(allow) }
     fun saveHideSuccessDialog(hide: Boolean) = save { setHideSuccessDialog(hide) }
     fun saveAuthEnabled(enabled: Boolean) = save { setAuthEnabled(enabled) }
-    fun saveLiquidGlassEnabled(enabled: Boolean) = save { setLiquidGlassEnabled(enabled) }
 
 }

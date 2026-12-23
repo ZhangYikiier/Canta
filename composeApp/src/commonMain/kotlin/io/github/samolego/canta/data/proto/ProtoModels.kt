@@ -29,8 +29,7 @@ data class AppSettingsProto(
     @ProtoNumber(7) val allowUnsafeUninstalls: Boolean = false,
     @ProtoNumber(8) val hideSuccessDialog: Boolean = false,
     @ProtoNumber(9) val authEnabled: Boolean = false,
-    // 10 (disable_adb_helper) was used by development builds: never reuse it.
-    @ProtoNumber(11) val disableLiquidGlass: Boolean = false,
+    // 10 (disable_adb_helper) and 11 (disable_liquid_glass) were used by earlier builds: never reuse them.
 )
 
 @Serializable

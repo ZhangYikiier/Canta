@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -80,8 +79,6 @@ import io.github.samolego.canta.generated.resources.dhizuku_status_not_available
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
 import io.github.samolego.canta.generated.resources.hide_success_dialog
 import io.github.samolego.canta.generated.resources.hide_success_dialog_description
-import io.github.samolego.canta.generated.resources.liquid_glass_effect
-import io.github.samolego.canta.generated.resources.liquid_glass_effect_description
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
 import io.github.samolego.canta.generated.resources.settings
@@ -116,7 +113,6 @@ fun SettingsScreen(
     dhizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
     onDhizukuClick: () -> Unit = {},
 ) {
-    val liquidGlassEnabled by settingsViewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
     val confirmBeforeUninstall by settingsViewModel.confirmBeforeUninstall.collectAsStateWithLifecycle()
     val allowUnsafe by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
@@ -194,14 +190,6 @@ fun SettingsScreen(
 
             SaltSectionTitle(stringResource(Res.string.settings_group_appearance))
             SaltRoundedGroup {
-                SwitchSettingsItem(
-                    title = stringResource(Res.string.liquid_glass_effect),
-                    description = stringResource(Res.string.liquid_glass_effect_description),
-                    icon = Icons.Default.AutoAwesome,
-                    checked = liquidGlassEnabled,
-                    onCheckedChange = settingsViewModel::saveLiquidGlassEnabled,
-                )
-                SaltGroupDivider()
                 SwitchSettingsItem(
                     title = stringResource(Res.string.auto_update_bloat_list),
                     description = stringResource(Res.string.auto_update_bloat_list_description),

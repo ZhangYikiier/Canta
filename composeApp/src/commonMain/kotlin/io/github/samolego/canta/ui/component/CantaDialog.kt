@@ -112,7 +112,6 @@ fun CantaDialog(
     )
 
     val backdrop = LocalLiquidBackdrop.current
-    val glassEnabled = LocalLiquidGlassEnabled.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shape = RoundedCornerShape(28.dp)
     val direction = if (backEdge == 0) 1f else -1f
@@ -147,7 +146,7 @@ fun CantaDialog(
         translationY = offsetY.value.dp.toPx()
     }
 
-    if (backdrop != null && glassEnabled) {
+    if (backdrop != null) {
         val glassTint = if (isDark) {
             Color(0xFF181818).copy(alpha = 0.64f)
         } else {
@@ -183,7 +182,6 @@ fun CantaDialog(
                     .then(motionModifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
-                        enabled = true,
                         shape = shape,
                         blurRadius = 5.dp,
                         refractionHeight = 8.dp,

@@ -3,6 +3,7 @@ package io.github.samolego.canta.ui.component
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -47,7 +48,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -99,13 +103,14 @@ fun CantaTopBar(
     onMoreClick: () -> Unit,
     activeMenuIndex: Int? = null,
     backdrop: Backdrop? = null,
-    liquidGlassEnabled: Boolean = true,
+    onTitleDoubleTap: () -> Unit = {},
 ) {
     var searchActive by remember { mutableStateOf(false) }
     var searchBackProgress by remember { mutableFloatStateOf(0f) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val haptic = LocalHapticFeedback.current
     val capsuleShape = RoundedCornerShape(percent = 50)
     val animationScope = rememberCoroutineScope()
 
@@ -172,7 +177,6 @@ fun CantaTopBar(
                         }
                         .liquidGlassSurface(
                             backdrop = backdrop,
-                            enabled = liquidGlassEnabled,
                             shape = capsuleShape,
                             blurRadius = 3.dp,
                             refractionHeight = 8.dp,
@@ -182,6 +186,14 @@ fun CantaTopBar(
                         )
                         .then(titleHighlight.modifier)
                         .then(titleHighlight.gestureModifier)
+                        .pointerInput(onTitleDoubleTap) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onTitleDoubleTap()
+                                },
+                            )
+                        }
                         .padding(horizontal = 20.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -197,7 +209,6 @@ fun CantaTopBar(
                 // Right draggable 3-icon Liquid Glass capsule (Search / Filter / More).
                 TopBarDraggableActionsPill(
                     backdrop = backdrop,
-                    liquidGlassEnabled = liquidGlassEnabled,
                     activeMenuIndex = activeMenuIndex,
                     surfaceAlpha = topBarAlpha,
                     onActionSelected = { index ->
@@ -250,7 +261,6 @@ fun CantaTopBar(
                     }
                     .liquidGlassSurface(
                         backdrop = backdrop,
-                        enabled = liquidGlassEnabled,
                         shape = capsuleShape,
                         blurRadius = 3.dp,
                         refractionHeight = 8.dp,
@@ -330,7 +340,6 @@ fun CantaTopBar(
 @Composable
 private fun TopBarDraggableActionsPill(
     backdrop: Backdrop?,
-    liquidGlassEnabled: Boolean,
     activeMenuIndex: Int?,
     surfaceAlpha: Float = 1f,
     onActionSelected: (Int) -> Unit,
@@ -344,7 +353,6 @@ private fun TopBarDraggableActionsPill(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accentColor = MaterialTheme.colorScheme.primary
     val capsuleShape = RoundedCornerShape(percent = 50)
-    val useRealGlass = liquidGlassEnabled && backdrop != null
     val actionsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -355,6 +363,7 @@ private fun TopBarDraggableActionsPill(
     val pillWidth = slotWidth * count + pad * 2
     val slotWidthPx = with(density) { slotWidth.toPx() }
     val padPx = with(density) { pad.toPx() }
+    val tapSlopPx = with(density) { 10.dp.toPx() }
 
     fun fingerToSlot(x: Float): Float {
         val raw = (x - padPx) / slotWidthPx - 0.5f
@@ -382,7 +391,7 @@ private fun TopBarDraggableActionsPill(
                 updateValue(fingerToSlot(pos.x))
             },
             onDragStopped = { totalDrag, tapPosition ->
-                val targetIndex = if (abs(totalDrag.x) < 10f) {
+                val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
                     val raw = if (isLtr) {
                         (tapPosition.x - padPx) / slotWidthPx
                     } else {
@@ -436,7 +445,6 @@ private fun TopBarDraggableActionsPill(
                 .fillMaxSize()
                 .liquidGlassSurface(
                     backdrop = backdrop,
-                    enabled = liquidGlassEnabled,
                     shape = capsuleShape,
                     blurRadius = 3.dp,
                     refractionHeight = 8.dp,
@@ -471,7 +479,7 @@ private fun TopBarDraggableActionsPill(
         }
 
         // Layer 2: Transparent magnified accent copy sampled by the moving droplet lens.
-        if (useRealGlass) {
+        if (backdrop != null) {
             Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -526,7 +534,7 @@ private fun TopBarDraggableActionsPill(
         }
 
         // Layer 3b: Permanently mounted, crystal-clear oversized optical glass droplet lens.
-        if (useRealGlass) {
+        if (backdrop != null) {
             val combinedBackdrop = rememberCombinedBackdrop(backdrop, actionsBackdrop)
             val lensAlpha = (dropletProgress * surfaceAlpha).fastCoerceIn(0f, 1f)
             Box(
@@ -546,10 +554,11 @@ private fun TopBarDraggableActionsPill(
                         shape = { capsuleShape },
                         effects = {
                             if (lensAlpha > 0.005f) {
+                                val wobbleBoost = 1f + drag.jellyAmount * 0.65f
                                 vibrancy()
                                 lens(
-                                    refractionHeight = 12.dp.toPx() * lensAlpha,
-                                    refractionAmount = 18.dp.toPx() * lensAlpha,
+                                    refractionHeight = 12.dp.toPx() * lensAlpha * wobbleBoost,
+                                    refractionAmount = 18.dp.toPx() * lensAlpha * wobbleBoost,
                                     depthEffect = true,
                                     chromaticAberration = true,
                                 )
@@ -573,35 +582,14 @@ private fun TopBarDraggableActionsPill(
                         },
                         layerBlock = {
                             alpha = lensAlpha
-                            val v = drag.velocity / 12f
-                            val stretch = (v * 0.55f).fastCoerceIn(-0.14f, 0.14f)
-                            val squash = (v * 0.20f).fastCoerceIn(-0.14f, 0.14f)
-                            scaleX = drag.scaleX / (1f - stretch)
-                            scaleY = drag.scaleY * (1f - squash)
+                            scaleX = drag.scaleX * drag.jellyFactorX
+                            scaleY = drag.scaleY * drag.jellyFactorY
+                            rotationZ = drag.tiltDegrees
                         },
                         onDrawSurface = {
                             drawRect(Color.White.copy(alpha = (if (isDark) 0.04f else 0.05f) * lensAlpha))
                         },
                     ),
-            )
-        } else if (dropletProgress > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = pad)
-                    .width(slotWidth)
-                    .height(40.dp)
-                    .graphicsLayer {
-                        translationX = if (isLtr) {
-                            drag.value * slotWidthPx
-                        } else {
-                            (count - 1 - drag.value) * slotWidthPx
-                        }
-                        alpha = dropletProgress * surfaceAlpha
-                        scaleX = drag.scaleX
-                        scaleY = drag.scaleY
-                    }
-                    .clip(capsuleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
             )
         }
     }

@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -48,8 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,8 +69,8 @@ import io.github.samolego.canta.ui.component.CantaTopBar
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidBottomNavBar
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
-import io.github.samolego.canta.ui.component.LocalLiquidGlassEnabled
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.fab.PresetEditFAB
 import io.github.samolego.canta.ui.dialog.AppActionDialog
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
@@ -91,6 +90,7 @@ import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -120,8 +120,11 @@ fun MainScreen(
     enableSelectAll: Boolean,
 ) {
     val selectedAppsType = AppsType.entries[pagerState.currentPage]
-    val liquidGlassEnabled by settingsViewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
+    var pageScrollJob by remember { mutableStateOf<Job?>(null) }
+    val scrollToTopTriggers = remember {
+        mutableStateListOf(*IntArray(AppsType.entries.size) { 0 }.toTypedArray())
+    }
 
     val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
     val backdrop = rememberLayerBackdrop {
@@ -177,12 +180,13 @@ fun MainScreen(
         onCancel = { tabBackProgress = 0f },
         onBack = {
             tabBackProgress = 0f
-            coroutineScope.launch { pagerState.animateScrollToPage(0) }
+            pageScrollJob?.cancel()
+            pageScrollJob = coroutineScope.launch { pagerState.animateScrollToPage(0) }
         },
     )
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.drop(1).collect {
+        snapshotFlow { pagerState.settledPage }.drop(1).collect {
             appListViewModel.selectedFilter = Filter.any
             appListViewModel.selectedApps.clear()
         }
@@ -190,7 +194,6 @@ fun MainScreen(
 
     CompositionLocalProvider(
         LocalLiquidBackdrop provides backdrop,
-        LocalLiquidGlassEnabled provides liquidGlassEnabled,
     ) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
             // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
@@ -205,7 +208,7 @@ fun MainScreen(
                         scaleY = scale
                         translationX = tabBackDirection * 22.dp.toPx() * tabBackProgress
                     }
-                    .then(if (liquidGlassEnabled) Modifier.layerBackdrop(backdrop) else Modifier),
+                    .layerBackdrop(backdrop),
             ) { page ->
                 val refreshState = rememberPullToRefreshState()
                 PullToRefreshBox(
@@ -231,26 +234,30 @@ fun MainScreen(
                         enableSelectAll = enableSelectAll,
                         topContentPadding = topClearance,
                         bottomContentPadding = bottomClearance,
+                        scrollToTopTrigger = scrollToTopTriggers[page],
                         onAppClick = { selectedAppForInfo = it },
                     )
                 }
             }
 
-            // Soft status-bar fade so scrolling text stays out of the clock/cutout zone.
-            Box(
+            // Progressive edge blur at the top & bottom (outside layerBackdrop so glass capsules stay crisp).
+            ProgressiveEdgeBlur(
+                backdrop = backdrop,
+                isTop = true,
+                tintColor = pageBg,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(statusBarTop + 16.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                pageBg.copy(alpha = 0.90f),
-                                pageBg.copy(alpha = 0.45f),
-                                Color.Transparent,
-                            )
-                        )
-                    ),
+                    .height(statusBarTop + 76.dp),
+            )
+            ProgressiveEdgeBlur(
+                backdrop = backdrop,
+                isTop = false,
+                tintColor = pageBg,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(navBarBottom + 88.dp),
             )
 
             // Floating draggable Liquid Glass top bar.
@@ -271,7 +278,10 @@ fun MainScreen(
                         else -> null
                     },
                     backdrop = backdrop,
-                    liquidGlassEnabled = liquidGlassEnabled,
+                    onTitleDoubleTap = {
+                        val p = pagerState.currentPage
+                        scrollToTopTriggers[p] = scrollToTopTriggers[p] + 1
+                    },
                 )
                 AnimatedVisibility(
                     visible = appListViewModel.isOperating,
@@ -333,7 +343,6 @@ fun MainScreen(
                         tint = tint,
                         contentColor = contentColor,
                         backdrop = backdrop,
-                        liquidGlassEnabled = liquidGlassEnabled,
                         predictiveBackProgress = selectionBackProgress,
                         swipeEdge = selectionBackEdge,
                         onClick = { mainViewModel.onFabClicked(selectedAppsType) },
@@ -343,10 +352,14 @@ fun MainScreen(
 
             // Draggable iOS-style Liquid Glass bottom capsule navigation.
             LiquidBottomNavBar(
-                selectedIndex = pagerState.currentPage,
-                onSelect = { index -> coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                selectedIndex = pagerState.targetPage,
+                onSelect = { index ->
+                    pageScrollJob?.cancel()
+                    pageScrollJob = coroutineScope.launch {
+                        pagerState.animateScrollToPage(index)
+                    }
+                },
                 backdrop = backdrop,
-                liquidGlassEnabled = liquidGlassEnabled,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -359,7 +372,6 @@ fun MainScreen(
                 onDismiss = { showFiltersMenu = false },
                 appListViewModel = appListViewModel,
                 backdrop = backdrop,
-                liquidGlassEnabled = liquidGlassEnabled,
             )
 
             MoreOptionsMenu(
@@ -368,7 +380,6 @@ fun MainScreen(
                 navigateToPage = navigateToPage,
                 onDismiss = { showMoreOptionsMenu = false },
                 backdrop = backdrop,
-                liquidGlassEnabled = liquidGlassEnabled,
             )
 
             // App info & MainDialogs rendered in-window so they receive real Liquid Glass refraction.

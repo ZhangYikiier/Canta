@@ -33,9 +33,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,18 +45,24 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceAtMost
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.badge_info
 import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.generated.resources.presets
 import io.github.samolego.canta.generated.resources.settings
+import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
-import io.github.samolego.canta.ui.component.LocalLiquidGlassEnabled
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.navigation.Screen
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tanh
 
 /**
  * In-window Liquid Glass popover menu anchored below the top-right action pill.
@@ -67,7 +75,6 @@ fun MoreOptionsMenu(
     navigateToPage: (route: String) -> Unit,
     onDismiss: () -> Unit,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
-    liquidGlassEnabled: Boolean = LocalLiquidGlassEnabled.current,
 ) {
     var backProgress by remember { mutableFloatStateOf(0f) }
 
@@ -186,19 +193,33 @@ fun MoreOptionsMenu(
                 },
             )
 
+            val animationScope = rememberCoroutineScope()
+            val menuHighlight = remember(animationScope) {
+                LiquidInteractiveHighlight(animationScope = animationScope)
+            }
+
             Box(
                 modifier = Modifier
                     .width(210.dp)
                     .graphicsLayer {
-                        val s = 1f - 0.12f * backProgress
-                        scaleX = s
-                        scaleY = s
+                        val offset = menuHighlight.offset
+                        val p = menuHighlight.pressProgress
+                        val maxOffset = 72.dp.toPx().coerceAtLeast(1f)
+                        val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                        val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                        val maxDragScale = 4.dp.toPx() / size.minDimension.coerceAtLeast(1f)
+                        val angle = atan2(offset.y, offset.x)
+
+                        val backScale = 1f - 0.12f * backProgress
+                        translationX = dragX
+                        translationY = dragY
+                        scaleX = backScale * (1f + 0.02f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
+                        scaleY = backScale * (1f + 0.02f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
                         alpha = 1f - 0.45f * backProgress
                         transformOrigin = TransformOrigin(0.92f, 0f)
                     }
                     .liquidGlassSurface(
                         backdrop = backdrop,
-                        enabled = liquidGlassEnabled,
                         shape = shape,
                         blurRadius = 4.dp,
                         refractionHeight = 8.dp,
@@ -206,6 +227,9 @@ fun MoreOptionsMenu(
                         tint = glassTint,
                         chromaticAberration = false,
                     )
+                    .clip(shape)
+                    .then(menuHighlight.modifier)
+                    .then(menuHighlight.gestureModifier)
                     .padding(horizontal = 6.dp, vertical = 6.dp),
             ) {
                 GlassSlidingMenuList(
