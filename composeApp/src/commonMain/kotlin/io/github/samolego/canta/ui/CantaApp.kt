@@ -1,6 +1,9 @@
 package io.github.samolego.canta.ui
 
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,15 +13,14 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +31,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -59,6 +64,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
+import kotlin.math.roundToInt
 
 /** Taps on the version in settings that unlock "select all" for recommended apps. */
 private const val SECRET_TAPS = 6
@@ -156,10 +162,12 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                 )
             }
             composable(route = Screen.Logs.route) {
-                LogsScreen(
-                    platform = platform,
-                    onNavigateBack = { navController.navigateUp() },
-                )
+                PredictiveBackRoundedPage {
+                    LogsScreen(
+                        platform = platform,
+                        onNavigateBack = { navController.navigateUp() },
+                    )
+                }
             }
             composable(route = Screen.Settings.route) {
                 var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
@@ -177,91 +185,93 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                         selectedUserId = handler.selectedUserId
                     }
                 }
-                SettingsScreen(
-                    platform = platform,
-                    onNavigateBack = { navController.navigateUp() },
-                    settingsViewModel = settingsViewModel,
-                    deviceUsers = deviceUsers,
-                    selectedUserId = selectedUserId,
-                    supportsDhizuku = handler.supportsDhizuku,
-                    dhizukuStatus = dhizukuStatus,
-                    onDhizukuClick = {
-                        coroutineScope.launch {
-                            when (dhizukuStatus) {
-                                PrivilegeStatus.ACTIVE -> {
-                                    if (!platform.openDhizukuApp()) {
-                                        platform.openUrl(DHIZUKU_GITHUB_URL)
+                PredictiveBackRoundedPage {
+                    SettingsScreen(
+                        platform = platform,
+                        onNavigateBack = { navController.navigateUp() },
+                        settingsViewModel = settingsViewModel,
+                        deviceUsers = deviceUsers,
+                        selectedUserId = selectedUserId,
+                        supportsDhizuku = handler.supportsDhizuku,
+                        dhizukuStatus = dhizukuStatus,
+                        onDhizukuClick = {
+                            coroutineScope.launch {
+                                when (dhizukuStatus) {
+                                    PrivilegeStatus.ACTIVE -> {
+                                        if (!platform.openDhizukuApp()) {
+                                            platform.openUrl(DHIZUKU_GITHUB_URL)
+                                        }
                                     }
-                                }
-                                PrivilegeStatus.NOT_AUTHORIZED -> {
-                                    val granted = handler.requestDhizukuAuthorization()
-                                    dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
-                                    if (granted) {
-                                        appListViewModel.loadApps()
-                                    }
-                                    platform.showMessage(
-                                        getString(
-                                            if (granted) Res.string.dhizuku_permission_granted
-                                            else Res.string.dhizuku_permission_denied
+                                    PrivilegeStatus.NOT_AUTHORIZED -> {
+                                        val granted = handler.requestDhizukuAuthorization()
+                                        dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
+                                        if (granted) {
+                                            appListViewModel.loadApps()
+                                        }
+                                        platform.showMessage(
+                                            getString(
+                                                if (granted) Res.string.dhizuku_permission_granted
+                                                else Res.string.dhizuku_permission_denied
+                                            )
                                         )
-                                    )
-                                }
-                                PrivilegeStatus.NOT_RUNNING -> {
-                                    platform.showMessage(getString(Res.string.dhizuku_status_not_running))
-                                    if (!platform.openDhizukuApp()) {
-                                        platform.openUrl(DHIZUKU_GITHUB_URL)
                                     }
-                                }
-                                PrivilegeStatus.NOT_AVAILABLE -> {
-                                    if (!platform.openDhizukuApp()) {
-                                        platform.openUrl(DHIZUKU_GITHUB_URL)
+                                    PrivilegeStatus.NOT_RUNNING -> {
+                                        platform.showMessage(getString(Res.string.dhizuku_status_not_running))
+                                        if (!platform.openDhizukuApp()) {
+                                            platform.openUrl(DHIZUKU_GITHUB_URL)
+                                        }
+                                    }
+                                    PrivilegeStatus.NOT_AVAILABLE -> {
+                                        if (!platform.openDhizukuApp()) {
+                                            platform.openUrl(DHIZUKU_GITHUB_URL)
+                                        }
                                     }
                                 }
                             }
-                        }
-                    },
-                    onUserSelected = { id ->
-                        coroutineScope.launch {
-                            handler.selectUser(id)
-                            selectedUserId = handler.selectedUserId
-                            appListViewModel.selectedApps.clear()
-                            appListViewModel.loadApps()
-                        }
-                    },
-                    onVersionTap = {
-                        versionTapCounter += 1
-                        coroutineScope.launch {
-                            when {
-                                versionTapCounter == SECRET_TAPS ->
-                                    platform.showMessage(getString(Res.string.select_all_enabled))
-                                versionTapCounter in (SECRET_TAPS_HINT_AFTER + 1)..<SECRET_TAPS ->
-                                    platform.showMessage(getString(Res.string.select_all_tip, SECRET_TAPS - versionTapCounter))
+                        },
+                        onUserSelected = { id ->
+                            coroutineScope.launch {
+                                handler.selectUser(id)
+                                selectedUserId = handler.selectedUserId
+                                appListViewModel.selectedApps.clear()
+                                appListViewModel.loadApps()
                             }
-                        }
-                    },
-                )
+                        },
+                        onVersionTap = {
+                            versionTapCounter += 1
+                            coroutineScope.launch {
+                                when {
+                                    versionTapCounter == SECRET_TAPS ->
+                                        platform.showMessage(getString(Res.string.select_all_enabled))
+                                    versionTapCounter in (SECRET_TAPS_HINT_AFTER + 1)..<SECRET_TAPS ->
+                                        platform.showMessage(getString(Res.string.select_all_tip, SECRET_TAPS - versionTapCounter))
+                                }
+                            }
+                        },
+                    )
+                }
             }
             composable(route = Screen.Presets.route) {
-                PresetsScreen(
-                    platform = platform,
-                    presetViewModel = presetViewModel,
-                    onNavigateBack = { appliedPreset ->
-                        appliedPreset?.let { preset ->
-                            // Select only preset apps shown on the current tab.
-                            // Unknown packages can't match any tab, so they are
-                            // dropped too: handlers couldn't act on them anyway.
-                            val byPackage = appListViewModel.apps.associateBy { it.packageName }
-                            appListViewModel.selectedApps.clear()
-                            appListViewModel.selectedApps.addAll(
-                                preset.apps.filter { pkg ->
-                                    byPackage[pkg]?.let { selectedAppsType.matches(it) } == true
-                                }
-                            )
-                        }
-                        navController.navigateUp()
-                    },
-                    appListViewModel = appListViewModel,
-                )
+                PredictiveBackRoundedPage {
+                    PresetsScreen(
+                        platform = platform,
+                        presetViewModel = presetViewModel,
+                        settingsViewModel = settingsViewModel,
+                        onNavigateBack = { appliedPreset ->
+                            appliedPreset?.let { preset ->
+                                val byPackage = appListViewModel.apps.associateBy { it.packageName }
+                                appListViewModel.selectedApps.clear()
+                                appListViewModel.selectedApps.addAll(
+                                    preset.apps.filter { pkg ->
+                                        byPackage[pkg]?.let { selectedAppsType.matches(it) } == true
+                                    }
+                                )
+                            }
+                            navController.navigateUp()
+                        },
+                        appListViewModel = appListViewModel,
+                    )
+                }
             }
         }
 
@@ -272,5 +282,34 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                 .navigationBarsPadding()
                 .padding(bottom = 84.dp),
         )
+    }
+}
+
+/**
+ * Clips secondary pages with smooth rounded corners and a subtle drop shadow
+ * during enter/exit transitions and live predictive-back gestures.
+ */
+@Composable
+private fun AnimatedContentScope.PredictiveBackRoundedPage(
+    content: @Composable () -> Unit,
+) {
+    val cornerRadius by transition.animateDp(
+        transitionSpec = { tween(durationMillis = 260, easing = FastOutSlowInEasing) },
+        label = "predictiveBackPageRadius",
+    ) { state ->
+        if (state == EnterExitState.Visible) 0.dp else 32.dp
+    }
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .shadow(
+                elevation = if (cornerRadius > 0.dp) 18.dp else 0.dp,
+                shape = shape,
+                clip = false,
+            )
+            .clip(shape),
+    ) {
+        content()
     }
 }

@@ -7,15 +7,25 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -44,8 +55,10 @@ import kotlinx.coroutines.launch
 const val WIDE_DIALOG_WIDTH = 0.9f
 
 /**
- * Modern dialog scaffold shared across Canta: generous 28.dp rounded card,
- * subtle hairline border, smooth spring enter animation, and crisp spacing.
+ * Modern dialog scaffold shared across Canta.
+ * When a screen provides [LocalLiquidBackdrop] and Liquid Glass is enabled, renders as an
+ * in-window refractive Liquid Glass card with crisp prism rim highlights, spring enter pop,
+ * and live predictive-back dismissal. Otherwise falls back to a clean translucent modal dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,11 +71,32 @@ fun CantaDialog(
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scale = remember { Animatable(0.92f) }
+    val scale = remember { Animatable(0.88f) }
     val alpha = remember { Animatable(0f) }
-    val offsetY = remember { Animatable(14f) }
+    val offsetY = remember { Animatable(16f) }
     var backProgress by remember { mutableFloatStateOf(0f) }
     var backEdge by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        launch {
+            scale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMedium),
+            )
+        }
+        launch {
+            alpha.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+            )
+        }
+        launch {
+            offsetY.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
+            )
+        }
+    }
 
     PlatformPredictiveBackHandler(
         enabled = dismissible,
@@ -77,85 +111,136 @@ fun CantaDialog(
         },
     )
 
-    LaunchedEffect(Unit) {
-        launch {
-            scale.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+    val backdrop = LocalLiquidBackdrop.current
+    val glassEnabled = LocalLiquidGlassEnabled.current
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shape = RoundedCornerShape(28.dp)
+    val direction = if (backEdge == 0) 1f else -1f
+
+    val cardBody: @Composable ColumnScope.() -> Unit = {
+        if (title != null) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
             )
+            Spacer(modifier = Modifier.height(14.dp))
         }
-        launch {
-            alpha.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
-            )
-        }
-        launch {
-            offsetY.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+        content()
+        if (buttons != null) {
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                content = buttons,
             )
         }
     }
 
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.45f)
+    val motionModifier = Modifier.graphicsLayer {
+        val backScale = 1f - 0.12f * backProgress
+        scaleX = scale.value * backScale
+        scaleY = scale.value * backScale
+        this.alpha = alpha.value * (1f - 0.48f * backProgress)
+        translationX = direction * 24.dp.toPx() * backProgress
+        translationY = offsetY.value.dp.toPx()
+    }
 
-    val direction = if (backEdge == 0) 1f else -1f
+    if (backdrop != null && glassEnabled) {
+        val glassTint = if (isDark) {
+            Color(0xFF181818).copy(alpha = 0.64f)
+        } else {
+            Color(0xFFFCFCFC).copy(alpha = 0.62f)
+        }
+        val scrimAlpha = alpha.value * (1f - 0.55f * backProgress) * if (isDark) 0.44f else 0.24f
 
-    BasicAlertDialog(
-        onDismissRequest = onDismissRequest,
-        modifier = if (widthFraction != null) Modifier.fillMaxWidth(widthFraction) else Modifier,
-        properties = DialogProperties(
-            dismissOnBackPress = dismissible,
-            dismissOnClickOutside = dismissible,
-            usePlatformDefaultWidth = widthFraction == null,
-        ),
-    ) {
-        Surface(
-            modifier = Modifier.graphicsLayer {
-                val backScale = 1f - 0.12f * backProgress
-                scaleX = scale.value * backScale
-                scaleY = scale.value * backScale
-                this.alpha = alpha.value * (1f - 0.48f * backProgress)
-                translationX = direction * 24.dp.toPx() * backProgress
-                translationY = offsetY.value.dp.toPx()
-            },
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(0.75.dp, borderColor),
-            tonalElevation = 0.dp,
-            shadowElevation = if (isDark) 12.dp else 8.dp,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = scrimAlpha))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { if (dismissible) onDismissRequest() },
+                )
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = if (widthFraction != null) 18.dp else 28.dp, vertical = 24.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = 0.86f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        )
+                    .then(
+                        if (widthFraction != null) {
+                            Modifier.fillMaxWidth()
+                        } else {
+                            Modifier.widthIn(min = 280.dp, max = 420.dp).fillMaxWidth()
+                        }
                     )
-                    .padding(24.dp)
-                    .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                    .heightIn(max = 680.dp)
+                    .then(motionModifier)
+                    .liquidGlassSurface(
+                        backdrop = backdrop,
+                        enabled = true,
+                        shape = shape,
+                        blurRadius = 6.dp,
+                        refractionHeight = 16.dp,
+                        refractionAmount = 26.dp,
+                        tint = glassTint,
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
             ) {
-                if (title != null) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-                content()
-                if (buttons != null) {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        content = buttons,
-                    )
-                }
+                Column(
+                    modifier = Modifier
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = 0.86f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            )
+                        )
+                        .padding(24.dp)
+                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                    content = cardBody,
+                )
+            }
+        }
+    } else {
+        val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.45f)
+        BasicAlertDialog(
+            onDismissRequest = onDismissRequest,
+            modifier = if (widthFraction != null) Modifier.fillMaxWidth(widthFraction) else Modifier,
+            properties = DialogProperties(
+                dismissOnBackPress = dismissible,
+                dismissOnClickOutside = dismissible,
+                usePlatformDefaultWidth = widthFraction == null,
+            ),
+        ) {
+            Surface(
+                modifier = motionModifier,
+                shape = shape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(0.75.dp, borderColor),
+                tonalElevation = 0.dp,
+                shadowElevation = if (isDark) 12.dp else 8.dp,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = 0.86f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            )
+                        )
+                        .padding(24.dp)
+                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                    content = cardBody,
+                )
             }
         }
     }

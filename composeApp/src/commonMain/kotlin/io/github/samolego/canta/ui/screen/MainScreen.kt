@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -34,10 +35,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,6 +58,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.fab_action_count
@@ -63,9 +69,12 @@ import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CantaTopBar
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidBottomNavBar
+import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
+import io.github.samolego.canta.ui.component.LocalLiquidGlassEnabled
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.fab.PresetEditFAB
 import io.github.samolego.canta.ui.dialog.AppActionDialog
+import io.github.samolego.canta.ui.dialog.AppInfoDialog
 import io.github.samolego.canta.ui.dialog.DeviceChooserDialog
 import io.github.samolego.canta.ui.dialog.ExplainBadgesDialog
 import io.github.samolego.canta.ui.dialog.NoWarrantyDialog
@@ -74,6 +83,8 @@ import io.github.samolego.canta.ui.dialog.ReinstallAppsDialog
 import io.github.samolego.canta.ui.dialog.ShizukuRequirementDialog
 import io.github.samolego.canta.ui.dialog.SuccessDialog
 import io.github.samolego.canta.ui.dialog.UninstallAppsDialog
+import io.github.samolego.canta.ui.menu.FiltersMenu
+import io.github.samolego.canta.ui.menu.MoreOptionsMenu
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainDialog
@@ -90,7 +101,8 @@ private val FLOATING_BOTTOM_NAV_CLEARANCE = 96.dp
 
 /**
  * Full-bleed edge-to-edge main screen with scrolling app cards passing behind
- * floating Liquid Glass top bar, bottom capsule navigation, and action pill.
+ * clear refractive Liquid Glass chrome, draggable top/bottom droplet bars,
+ * in-window glass menus, and glass modal dialogs.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,6 +129,10 @@ fun MainScreen(
         drawContent()
     }
 
+    var showFiltersMenu by remember { mutableStateOf(false) }
+    var showMoreOptionsMenu by remember { mutableStateOf(false) }
+    var selectedAppForInfo by remember { mutableStateOf<AppInfo?>(null) }
+
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topClearance = statusBarTop + FLOATING_TOP_BAR_HEIGHT
@@ -128,12 +144,14 @@ fun MainScreen(
     var tabBackProgress by remember { mutableFloatStateOf(0f) }
     var tabBackEdge by remember { mutableIntStateOf(0) }
 
+    val anyOverlayOpen = showFiltersMenu || showMoreOptionsMenu || selectedAppForInfo != null || mainViewModel.dialog != null
+
     // Predictive back clears multi-selection cleanly without blocking system back when idle.
     PlatformPredictiveBackHandler(
         enabled = appListViewModel.selectedApps.isNotEmpty() &&
             !appListViewModel.isOperating &&
             !presetEditMode &&
-            mainViewModel.dialog == null,
+            !anyOverlayOpen,
         onProgress = { progress, edge ->
             selectionBackProgress = progress
             selectionBackEdge = edge
@@ -145,13 +163,13 @@ fun MainScreen(
         },
     )
 
-    // On secondary tabs with no active selection/dialog, predictive back returns to the first tab.
+    // On secondary tabs with no active selection/overlay, predictive back returns to the first tab.
     PlatformPredictiveBackHandler(
         enabled = pagerState.currentPage > 0 &&
             appListViewModel.selectedApps.isEmpty() &&
             !appListViewModel.isOperating &&
             !presetEditMode &&
-            mainViewModel.dialog == null,
+            !anyOverlayOpen,
         onProgress = { progress, edge ->
             tabBackProgress = progress
             tabBackEdge = edge
@@ -170,154 +188,216 @@ fun MainScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-        // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
-        val tabBackDirection = if (tabBackEdge == 0) 1f else -1f
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val scale = 1f - 0.04f * tabBackProgress
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = tabBackDirection * 22.dp.toPx() * tabBackProgress
-                }
-                .then(if (liquidGlassEnabled) Modifier.layerBackdrop(backdrop) else Modifier),
-        ) { page ->
-            val refreshState = rememberPullToRefreshState()
-            PullToRefreshBox(
-                isRefreshing = appListViewModel.isLoading,
-                onRefresh = appListViewModel::loadApps,
-                state = refreshState,
-                indicator = {
-                    PullToRefreshDefaults.Indicator(
-                        state = refreshState,
-                        isRefreshing = appListViewModel.isLoading,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = topClearance),
+    CompositionLocalProvider(
+        LocalLiquidBackdrop provides backdrop,
+        LocalLiquidGlassEnabled provides liquidGlassEnabled,
+    ) {
+        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
+            val tabBackDirection = if (tabBackEdge == 0) 1f else -1f
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val scale = 1f - 0.04f * tabBackProgress
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = tabBackDirection * 22.dp.toPx() * tabBackProgress
+                    }
+                    .then(if (liquidGlassEnabled) Modifier.layerBackdrop(backdrop) else Modifier),
+            ) { page ->
+                val refreshState = rememberPullToRefreshState()
+                PullToRefreshBox(
+                    isRefreshing = appListViewModel.isLoading,
+                    onRefresh = appListViewModel::loadApps,
+                    state = refreshState,
+                    indicator = {
+                        PullToRefreshDefaults.Indicator(
+                            state = refreshState,
+                            isRefreshing = appListViewModel.isLoading,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = topClearance),
+                        )
+                    },
+                ) {
+                    AppList(
+                        appType = AppsType.entries[page],
+                        appListModel = appListViewModel,
+                        settingsViewModel = settingsViewModel,
+                        platform = platform,
+                        handler = handler,
+                        enableSelectAll = enableSelectAll,
+                        topContentPadding = topClearance,
+                        bottomContentPadding = bottomClearance,
+                        onAppClick = { selectedAppForInfo = it },
                     )
-                },
-            ) {
-                AppList(
-                    appType = AppsType.entries[page],
-                    appListModel = appListViewModel,
-                    settingsViewModel = settingsViewModel,
-                    platform = platform,
-                    handler = handler,
-                    enableSelectAll = enableSelectAll,
-                    topContentPadding = topClearance,
-                    bottomContentPadding = bottomClearance,
-                )
+                }
             }
-        }
 
-        // Floating Liquid Glass top bar.
-        Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
-            CantaTopBar(
-                openBadgesInfoDialog = mainViewModel::showBadgesExplanation,
-                navigateToPage = navigateToPage,
+            // Soft status-bar fade so scrolling text stays out of the clock/cutout zone.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(statusBarTop + 16.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                pageBg.copy(alpha = 0.90f),
+                                pageBg.copy(alpha = 0.45f),
+                                Color.Transparent,
+                            )
+                        )
+                    ),
+            )
+
+            // Floating draggable Liquid Glass top bar.
+            Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+                CantaTopBar(
+                    appListViewModel = appListViewModel,
+                    onFilterClick = {
+                        showMoreOptionsMenu = false
+                        showFiltersMenu = !showFiltersMenu
+                    },
+                    onMoreClick = {
+                        showFiltersMenu = false
+                        showMoreOptionsMenu = !showMoreOptionsMenu
+                    },
+                    activeMenuIndex = when {
+                        showFiltersMenu -> 1
+                        showMoreOptionsMenu -> 2
+                        else -> null
+                    },
+                    backdrop = backdrop,
+                    liquidGlassEnabled = liquidGlassEnabled,
+                )
+                AnimatedVisibility(
+                    visible = appListViewModel.isOperating,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                    )
+                }
+            }
+
+            // Floating Liquid Glass action pill above the bottom bar.
+            AnimatedVisibility(
+                visible = appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating,
+                enter = fadeIn() + scaleIn(
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+                    initialScale = 0.86f,
+                ) + slideInVertically(
+                    animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+                    initialOffsetY = { it / 3 },
+                ),
+                exit = fadeOut() + scaleOut(targetScale = 0.88f) + slideOutVertically(targetOffsetY = { it / 3 }),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 16.dp, bottom = 86.dp),
+            ) {
+                if (presetEditMode) {
+                    PresetEditFAB(onPresetEditFinish = onPresetEditFinish)
+                } else {
+                    val count = appListViewModel.selectedApps.size
+                    val (label, icon, tint, contentColor) = when (selectedAppsType) {
+                        AppsType.INSTALLED -> PillStyle(
+                            label = stringResource(Res.string.fab_action_count, count),
+                            icon = if (handler.supportsAppControlModes) Icons.Default.Tune else Icons.Default.Delete,
+                            tint = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        AppsType.RESTRICTED -> PillStyle(
+                            label = stringResource(Res.string.fab_unfreeze_count, count),
+                            icon = Icons.Default.Restore,
+                            tint = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        AppsType.UNINSTALLED -> PillStyle(
+                            label = stringResource(Res.string.fab_reinstall_count, count),
+                            icon = Icons.Default.InstallMobile,
+                            tint = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
+                    LiquidActionPill(
+                        label = label,
+                        icon = icon,
+                        isOperating = appListViewModel.isOperating,
+                        tint = tint,
+                        contentColor = contentColor,
+                        backdrop = backdrop,
+                        liquidGlassEnabled = liquidGlassEnabled,
+                        predictiveBackProgress = selectionBackProgress,
+                        swipeEdge = selectionBackEdge,
+                        onClick = { mainViewModel.onFabClicked(selectedAppsType) },
+                    )
+                }
+            }
+
+            // Draggable iOS-style Liquid Glass bottom capsule navigation.
+            LiquidBottomNavBar(
+                selectedIndex = pagerState.currentPage,
+                onSelect = { index -> coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                backdrop = backdrop,
+                liquidGlassEnabled = liquidGlassEnabled,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
+            )
+
+            // In-window Liquid Glass popover menus (outside layerBackdrop to prevent recursive capture).
+            FiltersMenu(
+                showMenu = showFiltersMenu,
+                onDismiss = { showFiltersMenu = false },
                 appListViewModel = appListViewModel,
                 backdrop = backdrop,
                 liquidGlassEnabled = liquidGlassEnabled,
             )
-            AnimatedVisibility(
-                visible = appListViewModel.isOperating,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+
+            MoreOptionsMenu(
+                showMenu = showMoreOptionsMenu,
+                showBadgeInfoDialog = mainViewModel::showBadgesExplanation,
+                navigateToPage = navigateToPage,
+                onDismiss = { showMoreOptionsMenu = false },
+                backdrop = backdrop,
+                liquidGlassEnabled = liquidGlassEnabled,
+            )
+
+            // App info & MainDialogs rendered in-window so they receive real Liquid Glass refraction.
+            selectedAppForInfo?.let { info ->
+                AppInfoDialog(
+                    appInfo = info,
+                    platform = platform,
+                    handler = handler,
+                    onDismiss = { selectedAppForInfo = null },
                 )
             }
-        }
 
-        // Floating action pill above the bottom bar.
-        AnimatedVisibility(
-            visible = appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating,
-            enter = fadeIn() + scaleIn(
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
-                initialScale = 0.86f,
-            ) + slideInVertically(
-                animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
-                initialOffsetY = { it / 3 },
-            ),
-            exit = fadeOut() + scaleOut(targetScale = 0.88f) + slideOutVertically(targetOffsetY = { it / 3 }),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 16.dp, bottom = 86.dp),
-        ) {
-            if (presetEditMode) {
-                PresetEditFAB(onPresetEditFinish = onPresetEditFinish)
-            } else {
-                val count = appListViewModel.selectedApps.size
-                val (label, icon, tint, contentColor) = when (selectedAppsType) {
-                    AppsType.INSTALLED -> PillStyle(
-                        label = stringResource(Res.string.fab_action_count, count),
-                        icon = if (handler.supportsAppControlModes) Icons.Default.Tune else Icons.Default.Delete,
-                        tint = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                    AppsType.RESTRICTED -> PillStyle(
-                        label = stringResource(Res.string.fab_unfreeze_count, count),
-                        icon = Icons.Default.Restore,
-                        tint = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    AppsType.UNINSTALLED -> PillStyle(
-                        label = stringResource(Res.string.fab_reinstall_count, count),
-                        icon = Icons.Default.InstallMobile,
-                        tint = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    )
-                }
-                LiquidActionPill(
-                    label = label,
-                    icon = icon,
-                    isOperating = appListViewModel.isOperating,
-                    tint = tint,
-                    contentColor = contentColor,
-                    backdrop = backdrop,
-                    liquidGlassEnabled = liquidGlassEnabled,
-                    predictiveBackProgress = selectionBackProgress,
-                    swipeEdge = selectionBackEdge,
-                    onClick = { mainViewModel.onFabClicked(selectedAppsType) },
-                )
-            }
+            MainDialogs(
+                handler = handler,
+                platform = platform,
+                mainViewModel = mainViewModel,
+                settingsViewModel = settingsViewModel,
+                closeApp = closeApp,
+                onNavigateToLogs = { navigateToPage(Screen.Logs.route) },
+            )
         }
-
-        // Floating Liquid Glass bottom capsule navigation.
-        LiquidBottomNavBar(
-            selectedIndex = pagerState.currentPage,
-            onSelect = { index -> coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-            backdrop = backdrop,
-            liquidGlassEnabled = liquidGlassEnabled,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 10.dp),
-        )
     }
-
-    MainDialogs(
-        handler = handler,
-        platform = platform,
-        mainViewModel = mainViewModel,
-        settingsViewModel = settingsViewModel,
-        closeApp = closeApp,
-        onNavigateToLogs = { navigateToPage(Screen.Logs.route) },
-    )
 }
 
 private data class PillStyle(
     val label: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val tint: androidx.compose.ui.graphics.Color,
-    val contentColor: androidx.compose.ui.graphics.Color,
+    val tint: Color,
+    val contentColor: Color,
 )
 
 /** Renders [MainViewModel.dialog] (once, outside the pager) and the startup disclaimer. */

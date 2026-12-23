@@ -73,8 +73,12 @@ fun AppList(
     enableSelectAll: Boolean = false,
     topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = FAB_CLEARANCE,
+    onAppClick: ((AppInfo) -> Unit)? = null,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
+    val openAppInfo: (AppInfo) -> Unit = { info ->
+        if (onAppClick != null) onAppClick(info) else showAppDialog = info
+    }
 
     val appList by remember {
         derivedStateOf {
@@ -104,7 +108,7 @@ fun AppList(
             .fillMaxWidth()
             .fillMaxHeight(),
     ) {
-        if (showAppDialog != null) {
+        if (onAppClick == null && showAppDialog != null) {
             AppInfoDialog(
                 appInfo = showAppDialog!!,
                 platform = platform,
@@ -190,7 +194,7 @@ fun AppList(
                                                 onCheckChanged = {
                                                     appListModel.selectedApps.remove(appInfo.packageName)
                                                 },
-                                                onShowDialog = { showAppDialog = appInfo },
+                                                onShowDialog = { openAppInfo(appInfo) },
                                             )
                                         }
                                     }
@@ -240,7 +244,7 @@ fun AppList(
                                     appListModel.selectedApps.remove(appInfo.packageName)
                                 }
                             },
-                            onShowDialog = { showAppDialog = appInfo }
+                            onShowDialog = { openAppInfo(appInfo) }
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {

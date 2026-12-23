@@ -11,10 +11,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,6 +28,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -35,17 +40,36 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceAtMost
+import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.fastRoundToInt
+import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.APP_NAME
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.back
@@ -54,30 +78,35 @@ import io.github.samolego.canta.generated.resources.filter
 import io.github.samolego.canta.generated.resources.more_options
 import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.search_apps
-import io.github.samolego.canta.ui.menu.FiltersMenu
-import io.github.samolego.canta.ui.menu.MoreOptionsMenu
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tanh
 
 /**
- * Floating translucent Liquid Glass top bar with a clean title pill, action icon
- * capsule, smooth search expansion, and live predictive-back collapse.
+ * Floating clear Liquid Glass top bar.
+ * - Left `Canta` capsule supports elastic press-and-drag distortion with specular highlight.
+ * - Right 3-icon capsule (Search / Filter / More) supports tap AND press-and-drag droplet lens selection.
+ * - Search bar expands smoothly and collapses with live predictive-back tracking.
  */
 @Composable
 fun CantaTopBar(
-    openBadgesInfoDialog: () -> Unit,
-    navigateToPage: (route: String) -> Unit,
     appListViewModel: AppListViewModel,
+    onFilterClick: () -> Unit,
+    onMoreClick: () -> Unit,
+    activeMenuIndex: Int? = null,
     backdrop: Backdrop? = null,
     liquidGlassEnabled: Boolean = true,
 ) {
-    var showMoreOptionsMenu by remember { mutableStateOf(false) }
-    var showFiltersMenu by remember { mutableStateOf(false) }
     var searchActive by remember { mutableStateOf(false) }
     var searchBackProgress by remember { mutableFloatStateOf(0f) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
     val searchFocusRequester = remember { FocusRequester() }
     val capsuleShape = RoundedCornerShape(percent = 50)
+    val animationScope = rememberCoroutineScope()
 
     PlatformPredictiveBackHandler(
         enabled = searchActive,
@@ -85,9 +114,7 @@ fun CantaTopBar(
             searchBackProgress = progress
             searchBackEdge = edge
         },
-        onCancel = {
-            searchBackProgress = 0f
-        },
+        onCancel = { searchBackProgress = 0f },
         onBack = {
             searchBackProgress = 0f
             searchActive = false
@@ -117,14 +144,37 @@ fun CantaTopBar(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // Left title pill with elastic press-and-drag deformation & specular highlight.
+                    val titleHighlight = remember(animationScope) {
+                        LiquidInteractiveHighlight(animationScope = animationScope)
+                    }
                     Box(
                         modifier = Modifier
                             .height(48.dp)
+                            .graphicsLayer {
+                                val offset = titleHighlight.offset
+                                val p = titleHighlight.pressProgress
+                                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
+                                val angle = atan2(offset.y, offset.x)
+
+                                translationX = dragX
+                                translationY = dragY
+                                scaleX = 1f + 0.04f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+                                scaleY = 1f + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+                            }
                             .liquidGlassSurface(
                                 backdrop = backdrop,
                                 enabled = liquidGlassEnabled,
                                 shape = capsuleShape,
+                                blurRadius = 2.dp,
+                                refractionHeight = 16.dp,
+                                refractionAmount = 26.dp,
                             )
+                            .then(titleHighlight.modifier)
+                            .then(titleHighlight.gestureModifier)
                             .padding(horizontal = 20.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -136,50 +186,19 @@ fun CantaTopBar(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .height(48.dp)
-                            .liquidGlassSurface(
-                                backdrop = backdrop,
-                                enabled = liquidGlassEnabled,
-                                shape = capsuleShape,
-                            )
-                            .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconClickButton(
-                            onClick = { searchActive = true },
-                            icon = Icons.Default.Search,
-                            contentDescription = stringResource(Res.string.search),
-                        )
-
-                        Box {
-                            IconClickButton(
-                                onClick = { showFiltersMenu = !showFiltersMenu },
-                                icon = Icons.Default.FilterAlt,
-                                contentDescription = stringResource(Res.string.filter),
-                            )
-                            FiltersMenu(
-                                showMenu = showFiltersMenu,
-                                onDismiss = { showFiltersMenu = false },
-                                appListViewModel = appListViewModel,
-                            )
-                        }
-
-                        Box {
-                            IconClickButton(
-                                onClick = { showMoreOptionsMenu = !showMoreOptionsMenu },
-                                icon = Icons.Default.MoreVert,
-                                contentDescription = stringResource(Res.string.more_options),
-                            )
-                            MoreOptionsMenu(
-                                showMenu = showMoreOptionsMenu,
-                                showBadgeInfoDialog = openBadgesInfoDialog,
-                                navigateToPage = navigateToPage,
-                                onDismiss = { showMoreOptionsMenu = false },
-                            )
-                        }
-                    }
+                    // Right draggable 3-icon Liquid Glass capsule (Search / Filter / More).
+                    TopBarDraggableActionsPill(
+                        backdrop = backdrop,
+                        liquidGlassEnabled = liquidGlassEnabled,
+                        activeMenuIndex = activeMenuIndex,
+                        onActionSelected = { index ->
+                            when (index) {
+                                0 -> searchActive = true
+                                1 -> onFilterClick()
+                                2 -> onMoreClick()
+                            }
+                        },
+                    )
                 }
             } else {
                 val direction = if (searchBackEdge == 0) 1f else -1f
@@ -198,6 +217,9 @@ fun CantaTopBar(
                             backdrop = backdrop,
                             enabled = liquidGlassEnabled,
                             shape = capsuleShape,
+                            blurRadius = 3.dp,
+                            refractionHeight = 16.dp,
+                            refractionAmount = 26.dp,
                         )
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -248,6 +270,210 @@ fun CantaTopBar(
                     searchFocusRequester.requestFocus()
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TopBarDraggableActionsPill(
+    backdrop: Backdrop?,
+    liquidGlassEnabled: Boolean,
+    activeMenuIndex: Int?,
+    onActionSelected: (Int) -> Unit,
+) {
+    val items = listOf(
+        Icons.Default.Search to stringResource(Res.string.search),
+        Icons.Default.FilterAlt to stringResource(Res.string.filter),
+        Icons.Default.MoreVert to stringResource(Res.string.more_options),
+    )
+    val count = items.size
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val accentColor = MaterialTheme.colorScheme.primary
+    val capsuleShape = RoundedCornerShape(percent = 50)
+    val useRealGlass = liquidGlassEnabled && backdrop != null
+    val actionsBackdrop = rememberLayerBackdrop()
+    val density = LocalDensity.current
+    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val animationScope = rememberCoroutineScope()
+
+    val slotWidth = 48.dp
+    val pad = 4.dp
+    val pillWidth = slotWidth * count + pad * 2
+    val slotWidthPx = with(density) { slotWidth.toPx() }
+
+    val drag = remember(animationScope) {
+        DampedDragAnimation(
+            animationScope = animationScope,
+            initialValue = (activeMenuIndex ?: 0).toFloat(),
+            valueRange = 0f..(count - 1).toFloat(),
+            initialScale = 1f,
+            pressedScale = 1.24f,
+            onDragStarted = { pos ->
+                val raw = if (isLtr) pos.x / slotWidthPx else count - pos.x / slotWidthPx
+                snapToValue(raw.toInt().fastCoerceIn(0, count - 1).toFloat())
+            },
+            onDrag = { _, dragAmount ->
+                val delta = dragAmount.x / slotWidthPx * if (isLtr) 1f else -1f
+                updateValue((targetValue + delta).fastCoerceIn(0f, (count - 1).toFloat()))
+            },
+            onDragStopped = { totalDrag, tapPosition ->
+                val targetIndex = if (abs(totalDrag.x) < 10f) {
+                    val raw = if (isLtr) tapPosition.x / slotWidthPx else count - tapPosition.x / slotWidthPx
+                    raw.toInt().fastCoerceIn(0, count - 1)
+                } else {
+                    targetValue.fastRoundToInt().fastCoerceIn(0, count - 1)
+                }
+                animateToValue(targetIndex.toFloat())
+                onActionSelected(targetIndex)
+            },
+        )
+    }
+
+    LaunchedEffect(activeMenuIndex) {
+        if (activeMenuIndex != null) {
+            drag.animateToValue(activeMenuIndex.toFloat())
+        }
+    }
+
+    val dropletAlpha = maxOf(drag.pressProgress, if (activeMenuIndex != null) 0.72f else 0f)
+
+    Box(
+        modifier = Modifier
+            .width(pillWidth)
+            .height(48.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // Layer 1: Clear Liquid Glass pill housing the 3 top bar icons.
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidGlassSurface(
+                    backdrop = backdrop,
+                    enabled = liquidGlassEnabled,
+                    shape = capsuleShape,
+                    blurRadius = 2.dp,
+                    refractionHeight = 16.dp,
+                    refractionAmount = 26.dp,
+                )
+                .then(drag.modifier)
+                .padding(horizontal = pad),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEachIndexed { index, (icon, desc) ->
+                val highlighted = activeMenuIndex == index
+                Box(
+                    modifier = Modifier
+                        .width(slotWidth)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = desc,
+                        tint = if (highlighted) accentColor else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+
+        // Layer 2: Magnified accent copy sampled by the moving droplet lens.
+        if (useRealGlass) {
+            Row(
+                modifier = Modifier
+                    .clearAndSetSemantics { }
+                    .alpha(0f)
+                    .layerBackdrop(actionsBackdrop)
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .padding(horizontal = pad),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEach { (icon, _) ->
+                    val scale = lerp(1f, 1.18f, drag.pressProgress)
+                    Box(
+                        modifier = Modifier
+                            .width(slotWidth)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Layer 3: Draggable liquid glass droplet lens gliding across Search / Filter / More.
+        if (dropletAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = pad)
+                    .width(slotWidth)
+                    .height(40.dp)
+                    .graphicsLayer {
+                        translationX = if (isLtr) {
+                            drag.value * slotWidthPx
+                        } else {
+                            (count - 1 - drag.value) * slotWidthPx
+                        }
+                        alpha = dropletAlpha
+                    }
+                    .then(
+                        if (useRealGlass) {
+                            Modifier.drawBackdrop(
+                                backdrop = rememberCombinedBackdrop(backdrop, actionsBackdrop),
+                                shape = { capsuleShape },
+                                effects = {
+                                    val p = drag.pressProgress
+                                    lens(
+                                        refractionHeight = 10.dp.toPx() * p,
+                                        refractionAmount = 16.dp.toPx() * p,
+                                        depthEffect = true,
+                                        chromaticAberration = true,
+                                    )
+                                },
+                                highlight = { Highlight.Default.copy(alpha = dropletAlpha) },
+                                shadow = { Shadow(alpha = drag.pressProgress) },
+                                innerShadow = {
+                                    InnerShadow(
+                                        radius = 6.dp * drag.pressProgress,
+                                        alpha = drag.pressProgress,
+                                    )
+                                },
+                                layerBlock = {
+                                    val v = drag.velocity / 10f
+                                    val stretch = (v * 0.75f).fastCoerceIn(-0.18f, 0.18f)
+                                    val squash = (v * 0.25f).fastCoerceIn(-0.18f, 0.18f)
+                                    scaleX = drag.scaleX / (1f - stretch)
+                                    scaleY = drag.scaleY * (1f - squash)
+                                },
+                                onDrawSurface = {
+                                    drawRect(
+                                        if (isDark) Color.White.copy(alpha = 0.14f)
+                                        else Color.Black.copy(alpha = 0.07f)
+                                    )
+                                },
+                            )
+                        } else {
+                            Modifier
+                                .graphicsLayer {
+                                    scaleX = drag.scaleX
+                                    scaleY = drag.scaleY
+                                }
+                                .clip(capsuleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                        }
+                    ),
+            )
         }
     }
 }

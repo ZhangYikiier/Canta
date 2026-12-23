@@ -1,11 +1,10 @@
 package io.github.samolego.canta.ui.component
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,65 +31,100 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceAtMost
+import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.fastRoundToInt
+import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.AppsType
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sign
+import kotlin.math.sin
+import kotlin.math.tanh
+
+/** Provides the active screen's captured layer so in-window menus and dialogs can render real Liquid Glass. */
+val LocalLiquidBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+/** Whether the user has enabled real-time Liquid Glass effects in settings. */
+val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
 
 /**
- * Applies a real-time Liquid Glass refraction surface via `io.github.kyant0:backdrop`
- * when [enabled] is true and a [backdrop] is provided; gracefully degrades to a clean
- * SaltUI-inspired translucent capsule otherwise.
+ * Applies a crisp, optically refractive Liquid Glass surface via `io.github.kyant0:backdrop`
+ * (minimal blur, prominent lens refraction with chromatic aberration, rim highlight, and inner glow).
+ * Falls back cleanly to a minimalist translucent surface when disabled.
  */
 @Composable
 fun Modifier.liquidGlassSurface(
     backdrop: Backdrop?,
     enabled: Boolean,
     shape: CornerBasedShape = RoundedCornerShape(percent = 50),
-    blurRadius: Dp = 14.dp,
-    refractionHeight: Dp = 10.dp,
-    refractionAmount: Dp = 20.dp,
+    blurRadius: Dp = 2.dp,
+    refractionHeight: Dp = 16.dp,
+    refractionAmount: Dp = 28.dp,
     tint: Color = Color.Unspecified,
     fallbackColor: Color = Color.Unspecified,
+    chromaticAberration: Boolean = true,
 ): Modifier {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val defaultSurfaceTint = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f)
+    val defaultGlassTint = if (isDark) {
+        Color(0xFF181818).copy(alpha = 0.28f)
     } else {
-        Color.White.copy(alpha = 0.48f)
+        Color(0xFFFCFCFC).copy(alpha = 0.22f)
     }
-    val resolvedTint = if (tint.isSpecified) tint else defaultSurfaceTint
+    val resolvedTint = if (tint.isSpecified) tint else defaultGlassTint
     val resolvedFallback = if (fallbackColor.isSpecified) {
         fallbackColor
     } else if (isDark) {
         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
     } else {
-        Color.White.copy(alpha = 0.88f)
+        Color.White.copy(alpha = 0.90f)
     }
     val borderColor = if (isDark) {
-        Color.White.copy(alpha = 0.14f)
+        Color.White.copy(alpha = 0.16f)
     } else {
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     }
@@ -102,21 +135,32 @@ fun Modifier.liquidGlassSurface(
             shape = { shape },
             effects = {
                 vibrancy()
-                blur(blurRadius.toPx())
+                if (blurRadius > 0.dp) {
+                    blur(blurRadius.toPx())
+                }
                 lens(
                     refractionHeight = refractionHeight.toPx(),
                     refractionAmount = refractionAmount.toPx(),
                     depthEffect = true,
+                    chromaticAberration = chromaticAberration,
                 )
             },
             highlight = {
-                Highlight.Default.copy(alpha = if (isDark) 0.42f else 0.72f)
+                Highlight.Default.copy(alpha = if (isDark) 0.55f else 0.92f)
             },
             shadow = {
                 Shadow(
-                    radius = 16.dp,
-                    offset = DpOffset(0.dp, 4.dp),
+                    radius = 18.dp,
+                    offset = DpOffset(0.dp, 5.dp),
                     color = Color.Black.copy(alpha = if (isDark) 0.30f else 0.10f),
+                )
+            },
+            innerShadow = {
+                InnerShadow(
+                    radius = 6.dp,
+                    offset = DpOffset(0.dp, 1.dp),
+                    color = Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
+                    alpha = 0.7f,
                 )
             },
             onDrawSurface = {
@@ -138,8 +182,8 @@ fun Modifier.liquidGlassSurface(
 }
 
 /**
- * Floating bottom capsule navigation bar combining `AndroidLiquidGlass` refraction
- * with SaltUI's `FloatingBottomBar` proportions and a spring-animated active pill.
+ * iOS 26–style draggable Liquid Glass bottom capsule navigation bar.
+ * Tap any tab or press-and-drag the refractive glass droplet lens smoothly between tabs.
  */
 @Composable
 fun LiquidBottomNavBar(
@@ -151,98 +195,249 @@ fun LiquidBottomNavBar(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val tabs = AppsType.entries
+    val tabsCount = tabs.size
     val capsuleShape = RoundedCornerShape(percent = 50)
-    val indicatorColor = if (isDark) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    val containerColor = if (isDark) {
+        Color(0xFF141414).copy(alpha = 0.30f)
+    } else {
+        Color(0xFFFAFAFA).copy(alpha = 0.24f)
+    }
+    val inactiveIndicatorColor = if (isDark) {
         Color.White.copy(alpha = 0.14f)
     } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+        Color.Black.copy(alpha = 0.08f)
     }
 
-    Box(
+    val useRealGlass = liquidGlassEnabled && backdrop != null
+    val tabsBackdrop = rememberLayerBackdrop()
+    val density = LocalDensity.current
+    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val animationScope = rememberCoroutineScope()
+    val offsetAnimation = remember { Animatable(0f) }
+
+    var committedIndex by remember { mutableIntStateOf(selectedIndex) }
+    var tabWidthPx by remember { mutableIntStateOf(1) }
+
+    val drag = remember(animationScope, tabsCount) {
+        DampedDragAnimation(
+            animationScope = animationScope,
+            initialValue = selectedIndex.toFloat(),
+            valueRange = 0f..(tabsCount - 1).toFloat(),
+            initialScale = 1f,
+            pressedScale = 1.24f,
+            onDragStarted = { pos ->
+                val rawIndex = if (isLtr) {
+                    (pos.x / tabWidthPx.toFloat())
+                } else {
+                    (tabsCount - pos.x / tabWidthPx.toFloat())
+                }
+                val tapped = (rawIndex.toInt()).fastCoerceIn(0, tabsCount - 1)
+                if (tapped != committedIndex) {
+                    updateValue(tapped.toFloat())
+                }
+            },
+            onDrag = { _, dragAmount ->
+                val delta = dragAmount.x / tabWidthPx.toFloat() * if (isLtr) 1f else -1f
+                updateValue((targetValue + delta).fastCoerceIn(0f, (tabsCount - 1).toFloat()))
+                animationScope.launch {
+                    offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+                }
+            },
+            onDragStopped = { totalDrag, tapPosition ->
+                val targetIndex = if (abs(totalDrag.x) < 12f) {
+                    val raw = if (isLtr) {
+                        tapPosition.x / tabWidthPx.toFloat()
+                    } else {
+                        tabsCount - tapPosition.x / tabWidthPx.toFloat()
+                    }
+                    raw.toInt().fastCoerceIn(0, tabsCount - 1)
+                } else {
+                    targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                }
+                committedIndex = targetIndex
+                animateToValue(targetIndex.toFloat())
+                onSelect(targetIndex)
+                animationScope.launch {
+                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                }
+            },
+        )
+    }
+
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex != committedIndex) {
+            committedIndex = selectedIndex
+            drag.animateToValue(selectedIndex.toFloat())
+        }
+    }
+
+    val interactiveHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(
+            animationScope = animationScope,
+            position = { size, _ ->
+                val fractionOffset = offsetAnimation.value / size.width.coerceAtLeast(1f)
+                val panelShift = with(density) {
+                    4.dp.toPx() * fractionOffset.sign * EaseOut.transform(abs(fractionOffset).fastCoerceIn(0f, 1f))
+                }
+                val x = if (isLtr) {
+                    (drag.value + 0.5f) * tabWidthPx + panelShift
+                } else {
+                    size.width - (drag.value + 0.5f) * tabWidthPx + panelShift
+                }
+                Offset(x, size.height / 2f)
+            },
+        )
+    }
+
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 420.dp)
-            .height(64.dp)
-            .liquidGlassSurface(
-                backdrop = backdrop,
-                enabled = liquidGlassEnabled,
-                shape = capsuleShape,
-            )
-            .padding(5.dp),
+            .height(64.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val tabWidth = maxWidth / tabs.size
-            val indicatorOffset by animateDpAsState(
-                targetValue = tabWidth * selectedIndex,
-                animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                label = "bottomNavIndicatorOffset",
-            )
+        val innerPadPx = with(density) { 4.dp.toPx() }
+        val maxWidthPx = constraints.maxWidth.toFloat()
+        val computedTabWidthPx = ((maxWidthPx - innerPadPx * 2f) / tabsCount).coerceAtLeast(1f)
+        val tabWidthDp = with(density) { computedTabWidthPx.toDp() }
+        tabWidthPx = computedTabWidthPx.toInt().coerceAtLeast(1)
 
-            Box(
+        val panelOffset by remember(density, maxWidthPx) {
+            derivedStateOf {
+                val fraction = (offsetAnimation.value / maxWidthPx.coerceAtLeast(1f)).fastCoerceIn(-1f, 1f)
+                with(density) {
+                    4.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
+                }
+            }
+        }
+
+        // Layer 1: Clear refractive glass track holding the base tab items.
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = panelOffset }
+                .then(
+                    if (useRealGlass) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { capsuleShape },
+                            effects = {
+                                vibrancy()
+                                blur(3.dp.toPx())
+                                lens(
+                                    refractionHeight = 20.dp.toPx(),
+                                    refractionAmount = 26.dp.toPx(),
+                                    depthEffect = true,
+                                    chromaticAberration = true,
+                                )
+                            },
+                            highlight = { Highlight.Default.copy(alpha = if (isDark) 0.55f else 0.90f) },
+                            shadow = {
+                                Shadow(
+                                    radius = 18.dp,
+                                    offset = DpOffset(0.dp, 6.dp),
+                                    color = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
+                                )
+                            },
+                            innerShadow = {
+                                InnerShadow(
+                                    radius = 6.dp,
+                                    offset = DpOffset(0.dp, 1.dp),
+                                    color = Color.White.copy(alpha = if (isDark) 0.12f else 0.40f),
+                                    alpha = 0.7f,
+                                )
+                            },
+                            layerBlock = {
+                                val p = drag.pressProgress
+                                val scale = lerp(1f, 1f + 10.dp.toPx() / size.width.coerceAtLeast(1f), p)
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                            onDrawSurface = { drawRect(containerColor) },
+                        )
+                    } else {
+                        Modifier.liquidGlassSurface(
+                            backdrop = null,
+                            enabled = false,
+                            shape = capsuleShape,
+                        )
+                    }
+                )
+                .then(interactiveHighlight.modifier)
+                .then(interactiveHighlight.gestureModifier)
+                .then(drag.modifier)
+                .padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val isSelected = index == selectedIndex
+                val contentColor = if (isSelected && !useRealGlass) accentColor else MaterialTheme.colorScheme.onSurface
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(capsuleShape),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = null,
+                        tint = if (isSelected) accentColor else contentColor.copy(alpha = 0.78f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(tab.label),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) accentColor else contentColor.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        // Layer 2: Hidden magnified & accent-tinted copy sampled by the sliding droplet lens.
+        if (useRealGlass) {
+            Row(
                 modifier = Modifier
-                    .offset(x = indicatorOffset)
-                    .width(tabWidth)
-                    .fillMaxHeight()
-                    .clip(capsuleShape)
-                    .background(indicatorColor),
-            )
-
-            Row(modifier = Modifier.fillMaxSize()) {
-                tabs.forEachIndexed { index, tab ->
-                    val selected = index == selectedIndex
-                    val tint by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(durationMillis = 180),
-                        label = "bottomNavTint",
-                    )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = 0.72f,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        label = "bottomNavIconScale",
-                    )
-                    val interactionSource = remember { MutableInteractionSource() }
-
+                    .clearAndSetSemantics { }
+                    .alpha(0f)
+                    .layerBackdrop(tabsBackdrop)
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .graphicsLayer { translationX = panelOffset }
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { tab ->
+                    val scale = lerp(1f, 1.16f, drag.pressProgress)
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(capsuleShape)
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = { onSelect(index) },
-                            ),
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(
                             imageVector = tab.icon,
                             contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier
-                                .size(20.dp)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                },
+                            tint = accentColor,
+                            modifier = Modifier.size(20.dp),
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = stringResource(tab.label),
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = tint,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -250,12 +445,73 @@ fun LiquidBottomNavBar(
                 }
             }
         }
+
+        // Layer 3: Draggable liquid droplet indicator lens with velocity stretch & chromatic aberration.
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .width(tabWidthDp)
+                .height(56.dp)
+                .graphicsLayer {
+                    translationX = if (isLtr) {
+                        drag.value * computedTabWidthPx + panelOffset
+                    } else {
+                        (tabsCount - 1 - drag.value) * computedTabWidthPx + panelOffset
+                    }
+                }
+                .then(
+                    if (useRealGlass) {
+                        Modifier.drawBackdrop(
+                            backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
+                            shape = { capsuleShape },
+                            effects = {
+                                val p = drag.pressProgress
+                                lens(
+                                    refractionHeight = 12.dp.toPx() * p,
+                                    refractionAmount = 18.dp.toPx() * p,
+                                    depthEffect = true,
+                                    chromaticAberration = true,
+                                )
+                            },
+                            highlight = { Highlight.Default.copy(alpha = drag.pressProgress.coerceAtLeast(0.35f)) },
+                            shadow = { Shadow(alpha = drag.pressProgress) },
+                            innerShadow = {
+                                InnerShadow(
+                                    radius = 8.dp * drag.pressProgress,
+                                    alpha = drag.pressProgress,
+                                )
+                            },
+                            layerBlock = {
+                                val v = drag.velocity / 10f
+                                val stretch = (v * 0.75f).fastCoerceIn(-0.18f, 0.18f)
+                                val squash = (v * 0.25f).fastCoerceIn(-0.18f, 0.18f)
+                                scaleX = drag.scaleX / (1f - stretch)
+                                scaleY = drag.scaleY * (1f - squash)
+                            },
+                            onDrawSurface = {
+                                val p = drag.pressProgress
+                                drawRect(inactiveIndicatorColor, alpha = 1f - p)
+                                drawRect(Color.White.copy(alpha = if (isDark) 0.08f * p else 0.12f * p))
+                            },
+                        )
+                    } else {
+                        Modifier
+                            .graphicsLayer {
+                                val v = drag.velocity / 10f
+                                scaleX = lerp(1f, 1.06f, drag.pressProgress) / (1f - (v * 0.4f).fastCoerceIn(-0.12f, 0.12f))
+                                scaleY = lerp(1f, 1.06f, drag.pressProgress) * (1f - (v * 0.2f).fastCoerceIn(-0.12f, 0.12f))
+                            }
+                            .clip(capsuleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    }
+                ),
+        )
     }
 }
 
 /**
- * Floating Liquid Glass action pill shown above the bottom bar when apps are selected.
- * Responds to press feedback and live predictive-back gesture progress.
+ * Floating clear Liquid Glass action pill with finger-tracking specular highlight
+ * and elastic press-and-drag deformation.
  */
 @Composable
 fun LiquidActionPill(
@@ -271,14 +527,15 @@ fun LiquidActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationScope = rememberCoroutineScope()
+    val interactiveHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed && !isOperating) 0.95f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.7f,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        targetValue = if (pressed && !isOperating) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "actionPillPressScale",
     )
     val shape = RoundedCornerShape(percent = 50)
@@ -288,23 +545,33 @@ fun LiquidActionPill(
         modifier = modifier
             .graphicsLayer {
                 val backScale = 1f - 0.14f * predictiveBackProgress
-                scaleX = pressScale * backScale
-                scaleY = pressScale * backScale
+                val p = interactiveHighlight.pressProgress
+                val offset = interactiveHighlight.offset
+                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
+                val angle = atan2(offset.y, offset.x)
+                val dragX = maxOffset * tanh(0.05f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.05f * offset.y / maxOffset)
+
+                scaleX = (pressScale + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p) * backScale
+                scaleY = (pressScale + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p) * backScale
                 alpha = 1f - 0.45f * predictiveBackProgress
-                translationX = direction * 20.dp.toPx() * predictiveBackProgress
-                translationY = 12.dp.toPx() * predictiveBackProgress
+                translationX = dragX + direction * 20.dp.toPx() * predictiveBackProgress
+                translationY = dragY + 12.dp.toPx() * predictiveBackProgress
             }
             .height(50.dp)
             .liquidGlassSurface(
                 backdrop = backdrop,
                 enabled = liquidGlassEnabled,
                 shape = shape,
-                blurRadius = 14.dp,
-                refractionHeight = 10.dp,
-                refractionAmount = 18.dp,
-                tint = tint.copy(alpha = 0.68f),
-                fallbackColor = tint.copy(alpha = 0.95f),
+                blurRadius = 2.dp,
+                refractionHeight = 14.dp,
+                refractionAmount = 24.dp,
+                tint = tint.copy(alpha = 0.44f),
+                fallbackColor = tint.copy(alpha = 0.94f),
             )
+            .then(interactiveHighlight.modifier)
+            .then(if (!isOperating) interactiveHighlight.gestureModifier else Modifier)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
