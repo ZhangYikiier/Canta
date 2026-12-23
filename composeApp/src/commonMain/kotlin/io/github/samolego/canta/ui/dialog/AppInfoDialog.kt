@@ -6,12 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Settings
@@ -42,9 +39,6 @@ import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.util.formatFileSize
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-
-/** Tallest the (scrolling) bloat description may get. */
-private val DESCRIPTION_MAX_HEIGHT = 480.dp
 
 @Composable
 fun AppInfoDialog(
@@ -108,12 +102,10 @@ fun AppInfoDialog(
             }
         }
         Spacer(modifier = Modifier.size(16.dp))
-        Column(modifier = Modifier.heightIn(max = DESCRIPTION_MAX_HEIGHT).verticalScroll(rememberScrollState())) {
-            SelectionContainer {
-                UrlText(
-                    text = appInfo.description ?: stringResource(Res.string.no_description_available),
-                )
-            }
+        SelectionContainer {
+            UrlText(
+                text = appInfo.description ?: stringResource(Res.string.no_description_available),
+            )
         }
     }
 }

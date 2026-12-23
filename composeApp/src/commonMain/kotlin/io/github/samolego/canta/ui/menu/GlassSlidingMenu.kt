@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,13 +21,16 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -272,6 +276,53 @@ fun GlassSlidingMenuList(
 }
 
 /**
+ * Vertically scrollable menu list used in landscape mode so tall popovers
+ * stay fully reachable without clipping against the viewport edge.
+ * Padding is applied *after* [verticalScroll] so scrolled content runs edge-to-edge.
+ */
+@Composable
+fun GlassScrollableMenuList(
+    entries: List<GlassSlidingMenuEntry>,
+    modifier: Modifier = Modifier,
+    dividerColor: Color = Color.Unspecified,
+    verticalSpacing: Dp = 0.dp,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val resolvedDividerColor = if (dividerColor != Color.Unspecified) {
+        dividerColor
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+    ) {
+        entries.forEach { entry ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(onClick = entry.onActivate),
+            ) {
+                entry.content(false)
+            }
+            if (entry.showDividerBelow) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 10.dp),
+                    thickness = 0.5.dp,
+                    color = resolvedDividerColor,
+                )
+            }
+        }
+    }
+}
+
+/**
  * In-window Liquid Glass popover menu anchored below an arbitrary root coordinate
  * (`anchorBottomEnd`), matching `MoreOptionsMenu` / `FiltersMenu` with elastic 2D drag,
  * full-screen vertical sliding highlight, spring expansion, and predictive back.
@@ -333,6 +384,11 @@ fun LiquidGlassAnchoredMenu(
         )
     }
 
+    val isLandscape = rootSize.width > rootSize.height && rootSize.height > 0
+    val maxMenuHeight = with(density) {
+        (rootSize.height - statusBarTopPx - navBottomPx - marginPx * 2 - gapPx).coerceAtLeast(140).toDp()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -364,6 +420,7 @@ fun LiquidGlassAnchoredMenu(
                     IntOffset(x, y)
                 }
                 .width(width)
+                .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
                 .onSizeChanged { menuSize = it }
                 .graphicsLayer {
                     val offset = menuHighlight.offset
@@ -394,14 +451,22 @@ fun LiquidGlassAnchoredMenu(
                 )
                 .clip(shape)
                 .then(menuHighlight.modifier)
-                .then(menuHighlight.gestureModifier)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .then(if (!isLandscape) menuHighlight.gestureModifier else Modifier)
+                .then(if (!isLandscape) Modifier.padding(horizontal = 6.dp, vertical = 6.dp) else Modifier),
         ) {
             Box(modifier = Modifier.alpha(effectiveAlpha)) {
-                GlassSlidingMenuList(
-                    entries = entries,
-                    dividerColor = dividerColor,
-                )
+                if (isLandscape) {
+                    GlassScrollableMenuList(
+                        entries = entries,
+                        dividerColor = dividerColor,
+                        contentPadding = PaddingValues(6.dp),
+                    )
+                } else {
+                    GlassSlidingMenuList(
+                        entries = entries,
+                        dividerColor = dividerColor,
+                    )
+                }
             }
         }
     }

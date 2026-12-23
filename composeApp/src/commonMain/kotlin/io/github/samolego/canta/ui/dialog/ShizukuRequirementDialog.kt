@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
@@ -116,7 +114,7 @@ internal fun ShizukuRequirementDialogContent(
             )
         },
     ) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        Column {
             Text(
                 text = stringResource(Res.string.shizuku_requirement_description),
                 style = MaterialTheme.typography.bodyMedium,

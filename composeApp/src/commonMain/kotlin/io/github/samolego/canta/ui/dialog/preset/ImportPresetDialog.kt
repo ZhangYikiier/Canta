@@ -3,12 +3,10 @@ package io.github.samolego.canta.ui.dialog.preset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
@@ -79,7 +77,7 @@ fun ImportPresetDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IMPORT_CONTENT_HEIGHT)
+                .heightIn(min = 200.dp, max = IMPORT_CONTENT_HEIGHT)
         ) {
             Text(
                 text = stringResource(Res.string.import_preset_description),
@@ -132,7 +130,7 @@ fun ImportPresetDialog(
                 }
                 ImportSource.TEXT -> {
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
@@ -145,11 +143,9 @@ fun ImportPresetDialog(
                             value = jsonText,
                             onValueChange = { jsonText = it },
                             placeholder = { Text(stringResource(Res.string.paste_preset_json_here)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState()),
-                            maxLines = Int.MAX_VALUE
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 4,
+                            maxLines = 6,
                         )
                     }
                 }

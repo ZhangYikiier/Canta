@@ -104,6 +104,9 @@ fun Modifier.liquidGlassSurface(
     tint: Color = Color.Unspecified,
     chromaticAberration: Boolean = false,
     surfaceAlpha: Float = 1f,
+    shadowRadius: Dp = 18.dp,
+    shadowOffsetY: Dp = 5.dp,
+    shadowAlphaScale: Float = 1f,
 ): Modifier {
     if (backdrop == null) return this
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -139,9 +142,9 @@ fun Modifier.liquidGlassSurface(
         },
         shadow = {
             Shadow(
-                radius = 18.dp,
-                offset = DpOffset(0.dp, 5.dp),
-                color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.10f) * clampedAlpha),
+                radius = shadowRadius,
+                offset = DpOffset(0.dp, shadowOffsetY),
+                color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.10f) * shadowAlphaScale * clampedAlpha),
             )
         },
         innerShadow = {
@@ -679,6 +682,9 @@ fun LiquidDialogButton(
                         tint = tint,
                         chromaticAberration = false,
                         surfaceAlpha = effectiveAlpha,
+                        shadowRadius = 10.dp,
+                        shadowOffsetY = 3.dp,
+                        shadowAlphaScale = 0.55f,
                     )
                 } else {
                     Modifier

@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -70,7 +71,7 @@ fun CantaDialog(
     title: String? = null,
     widthFraction: Float? = null,
     dismissible: Boolean = true,
-    scrollable: Boolean = false,
+    scrollable: Boolean = contentPadding > 0.dp,
     contentPadding: Dp = 24.dp,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -161,7 +162,7 @@ fun CantaDialog(
         }
         val scrimAlpha = alpha.value * (1f - 0.55f * backProgress) * if (isDark) 0.44f else 0.24f
 
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = scrimAlpha))
@@ -172,12 +173,15 @@ fun CantaDialog(
                 )
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = if (widthFraction != null) 18.dp else 28.dp, vertical = 24.dp),
+                .imePadding(),
             contentAlignment = Alignment.Center,
         ) {
+            val isLandscape = maxWidth > maxHeight
+            val verticalMargin = if (isLandscape) 14.dp else 24.dp
+            val maxCardHeight = (maxHeight - verticalMargin * 2).coerceAtLeast(180.dp).coerceAtMost(680.dp)
             Box(
                 modifier = Modifier
+                    .padding(horizontal = if (widthFraction != null) 18.dp else 28.dp, vertical = verticalMargin)
                     .then(
                         if (widthFraction != null) {
                             Modifier.fillMaxWidth()
@@ -185,7 +189,7 @@ fun CantaDialog(
                             Modifier.widthIn(min = 280.dp, max = 420.dp).fillMaxWidth()
                         }
                     )
-                    .heightIn(max = 680.dp)
+                    .heightIn(max = maxCardHeight)
                     .then(baseMotionModifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
@@ -213,8 +217,8 @@ fun CantaDialog(
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         )
-                        .padding(contentPadding)
-                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        .padding(contentPadding),
                     content = cardBody,
                 )
             }
@@ -246,8 +250,8 @@ fun CantaDialog(
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         )
-                        .padding(contentPadding)
-                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        .padding(contentPadding),
                     content = cardBody,
                 )
             }
