@@ -1487,19 +1487,19 @@ private fun PresetCard(
                     }
                 }
 
-                IconButton(
+                LiquidGlassFab(
+                    icon = Icons.Default.MoreVert,
+                    contentDescription = stringResource(Res.string.more_options),
+                    backdrop = null,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     onClick = { onMenuClick(menuAnchor) },
                     modifier = Modifier.onGloballyPositioned { coords ->
                         val pos = coords.positionInRoot()
                         menuAnchor = Offset(pos.x + coords.size.width, pos.y + coords.size.height)
                     },
-                ) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = stringResource(Res.string.more_options),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))

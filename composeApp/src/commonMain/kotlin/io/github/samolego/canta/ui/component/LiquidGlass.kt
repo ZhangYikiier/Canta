@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -748,10 +749,12 @@ fun LiquidGlassFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
+    iconSize: Dp = 24.dp,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     surfaceAlpha: Float = 1f,
     iconRotation: Float = 0f,
 ) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shape = RoundedCornerShape(percent = 50)
     val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val animationScope = rememberCoroutineScope()
@@ -765,6 +768,28 @@ fun LiquidGlassFab(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "liquidFabPressScale",
     )
+    val fallbackFill = if (isDark) {
+        Color(0xFF2C2C2E).copy(alpha = 0.72f * clampedAlpha)
+    } else {
+        Color.White.copy(alpha = 0.88f * clampedAlpha)
+    }
+    val fallbackBorder = remember(isDark) {
+        if (isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.30f),
+                    Color.White.copy(alpha = 0.08f),
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.95f),
+                    Color.Black.copy(alpha = 0.08f),
+                )
+            )
+        }
+    }
 
     Box(
         modifier = modifier
@@ -783,14 +808,28 @@ fun LiquidGlassFab(
                 scaleY = pressScale + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / this.size.maxDimension.coerceAtLeast(1f)) * (this.size.height / this.size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f)
             }
             .size(size)
-            .liquidGlassSurface(
-                backdrop = backdrop,
-                shape = shape,
-                blurRadius = 3.dp,
-                refractionHeight = 9.dp,
-                refractionAmount = 14.dp,
-                chromaticAberration = false,
-                surfaceAlpha = clampedAlpha,
+            .then(
+                if (backdrop != null) {
+                    Modifier.liquidGlassSurface(
+                        backdrop = backdrop,
+                        shape = shape,
+                        blurRadius = 3.dp,
+                        refractionHeight = 9.dp,
+                        refractionAmount = 14.dp,
+                        chromaticAberration = false,
+                        surfaceAlpha = clampedAlpha,
+                    )
+                } else {
+                    Modifier
+                        .shadow(
+                            elevation = 4.dp * clampedAlpha,
+                            shape = shape,
+                            ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.14f),
+                            spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.14f),
+                        )
+                        .background(fallbackFill, shape)
+                        .border(0.9.dp, fallbackBorder, shape)
+                }
             )
             .clip(shape)
             .then(interactiveHighlight.modifier)
@@ -808,7 +847,7 @@ fun LiquidGlassFab(
             contentDescription = contentDescription,
             tint = contentColor,
             modifier = Modifier
-                .size(24.dp)
+                .size(iconSize)
                 .alpha(clampedAlpha)
                 .graphicsLayer { rotationZ = iconRotation },
         )
