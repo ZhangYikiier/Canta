@@ -66,11 +66,12 @@ class SettingsViewModelTest {
         viewModel.saveThemeMode(AppThemeMode.DARK)
         settings.themeModeFlow.first { it == AppThemeMode.DARK }
 
-        val reopened = SettingsViewModel(CantaSettings(storage))
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
         assertEquals(AppThemeMode.DARK, reopened.themeMode.value)
 
         reopened.saveThemeMode(AppThemeMode.LIGHT)
-        settings.themeModeFlow.first { it == AppThemeMode.LIGHT }
+        reopenedSettings.themeModeFlow.first { it == AppThemeMode.LIGHT }
         assertEquals(AppThemeMode.LIGHT, reopened.themeMode.value)
     }
 }
