@@ -594,6 +594,78 @@ fun LiquidActionPill(
 }
 
 /**
+ * Circular floating Liquid Glass action button with elastic 2D press-and-drag
+ * distortion and localized specular sheen, matching `LiquidActionPill` and `ScreenTopBar`.
+ */
+@Composable
+fun LiquidGlassFab(
+    icon: ImageVector,
+    contentDescription: String?,
+    backdrop: Backdrop?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 56.dp,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val shape = RoundedCornerShape(percent = 50)
+    val animationScope = rememberCoroutineScope()
+    val interactiveHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "liquidFabPressScale",
+    )
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                val p = interactiveHighlight.pressProgress
+                val offset = interactiveHighlight.offset
+                val maxOffset = this.size.minDimension.coerceAtLeast(1f)
+                val maxDragScale = 4.dp.toPx() / this.size.height.coerceAtLeast(1f)
+                val angle = atan2(offset.y, offset.x)
+                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+
+                translationX = dragX
+                translationY = dragY
+                scaleX = pressScale + 0.04f * p + maxDragScale * abs(cos(angle) * offset.x / this.size.maxDimension.coerceAtLeast(1f)) * (this.size.width / this.size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+                scaleY = pressScale + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / this.size.maxDimension.coerceAtLeast(1f)) * (this.size.height / this.size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+            }
+            .size(size)
+            .liquidGlassSurface(
+                backdrop = backdrop,
+                shape = shape,
+                blurRadius = 3.dp,
+                refractionHeight = 9.dp,
+                refractionAmount = 14.dp,
+                chromaticAberration = false,
+            )
+            .clip(shape)
+            .then(interactiveHighlight.modifier)
+            .then(interactiveHighlight.gestureModifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = contentColor,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/**
  * Multi-stage masked progressive backdrop blur for the top and bottom screen edges.
  * Gradually transitions from full optical blur near the edge to crystal-sharp content inward
  * without hard seams, while keeping touch input 100% pass-through.

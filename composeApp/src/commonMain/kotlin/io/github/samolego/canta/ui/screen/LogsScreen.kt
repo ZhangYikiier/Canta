@@ -26,8 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,6 +44,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.copy_logs
 import io.github.samolego.canta.generated.resources.log_copied
 import io.github.samolego.canta.generated.resources.logs
+import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.util.LogUtils
@@ -111,22 +110,19 @@ fun LogsScreen(
             backdrop = logsBackdrop,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        FloatingActionButton(
+        LiquidGlassFab(
+            icon = Icons.Default.ContentCopy,
+            contentDescription = stringResource(Res.string.copy_logs),
+            backdrop = logsBackdrop,
+            onClick = {
+                platform.copyToClipboard(logs.joinToString("\n") { it.format() })
+                platform.showMessage(logsCopiedText)
+            },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
                 .padding(16.dp),
-            shape = RoundedCornerShape(18.dp),
-            onClick = {
-                platform.copyToClipboard(logs.joinToString("\n") { it.format() })
-                platform.showMessage(logsCopiedText)
-            }
-        ) {
-            Icon(
-                Icons.Default.ContentCopy,
-                contentDescription = stringResource(Res.string.copy_logs)
-            )
-        }
+        )
     }
 }
 
