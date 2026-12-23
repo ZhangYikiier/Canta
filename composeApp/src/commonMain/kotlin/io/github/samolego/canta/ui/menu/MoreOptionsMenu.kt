@@ -7,18 +7,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,21 +107,13 @@ fun MoreOptionsMenu(
         )
     }
 
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize(),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(top = 64.dp, end = 12.dp),
+        contentAlignment = Alignment.TopEnd,
     ) {
-        val isLandscape = maxWidth > maxHeight
-        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val maxMenuHeight = (maxHeight - statusBarTop - navBottom - 80.dp).coerceAtLeast(140.dp)
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(top = 64.dp, end = 12.dp),
-            contentAlignment = Alignment.TopEnd,
-        ) {
         run {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             val glassTint = if (isDark) {
@@ -215,7 +200,6 @@ fun MoreOptionsMenu(
             Box(
                 modifier = Modifier
                     .width(210.dp)
-                    .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
                     .graphicsLayer {
                         val offset = menuHighlight.offset
                         val p = menuHighlight.pressProgress
@@ -244,25 +228,16 @@ fun MoreOptionsMenu(
                     )
                     .clip(shape)
                     .then(menuHighlight.modifier)
-                    .then(if (!isLandscape) menuHighlight.gestureModifier else Modifier)
-                    .then(if (!isLandscape) Modifier.padding(horizontal = 6.dp, vertical = 6.dp) else Modifier),
+                    .then(menuHighlight.gestureModifier)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
             ) {
                 Box(modifier = Modifier.alpha(effectiveAlpha)) {
-                    if (isLandscape) {
-                        GlassScrollableMenuList(
-                            entries = menuEntries,
-                            dividerColor = dividerColor,
-                            contentPadding = PaddingValues(6.dp),
-                        )
-                    } else {
-                        GlassSlidingMenuList(
-                            entries = menuEntries,
-                            dividerColor = dividerColor,
-                        )
-                    }
+                    GlassSlidingMenuList(
+                        entries = menuEntries,
+                        dividerColor = dividerColor,
+                    )
                 }
             }
-        }
         }
     }
 }

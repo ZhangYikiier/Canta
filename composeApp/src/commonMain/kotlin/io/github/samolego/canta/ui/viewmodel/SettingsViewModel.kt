@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.samolego.canta.data.AppThemeMode
 import io.github.samolego.canta.data.CantaSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,7 @@ class SettingsViewModel(
     val commitsUrl = settingsStore.commitsUrlFlow.state("")
     val allowUnsafeUninstalls = settingsStore.allowUnsafeUninstallsFlow.state(false)
     val authEnabled = settingsStore.authEnabledFlow.state(false)
+    val themeMode = settingsStore.themeModeFlow.state(AppThemeMode.SYSTEM)
 
     /** Set once the user accepted the disclaimer without "never show again". */
     private val riskAcceptedThisSession = MutableStateFlow(false)
@@ -54,5 +56,6 @@ class SettingsViewModel(
     fun saveCommitsUrl(url: String) = save { setCommitsUrl(url) }
     fun saveAllowUnsafeUninstalls(allow: Boolean) = save { setAllowUnsafeUninstalls(allow) }
     fun saveAuthEnabled(enabled: Boolean) = save { setAuthEnabled(enabled) }
+    fun saveThemeMode(mode: AppThemeMode) = save { setThemeMode(mode) }
 
 }

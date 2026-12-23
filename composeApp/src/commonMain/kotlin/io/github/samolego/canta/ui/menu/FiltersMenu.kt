@@ -257,7 +257,7 @@ fun FiltersMenu(
                     )
                     .clip(shape)
                     .then(menuHighlight.modifier)
-                    .then(if (!isLandscape) menuHighlight.gestureModifier else Modifier)
+                    .then(menuHighlight.gestureModifier)
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = 0.84f,

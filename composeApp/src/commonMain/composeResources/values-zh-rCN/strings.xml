@@ -231,6 +231,11 @@
     <string name="dhizuku_permission_denied">Dhizuku 权限被拒绝或超时</string>
     <string name="settings_group_privilege">权限与通道</string>
     <string name="settings_group_appearance">外观与交互</string>
+    <string name="theme_mode_title">外观</string>
+    <string name="theme_mode_description">选择应用的明暗主题显示方式</string>
+    <string name="theme_mode_system">跟随系统</string>
+    <string name="theme_mode_light">亮色模式</string>
+    <string name="theme_mode_dark">暗色模式</string>
     <string name="settings_group_advanced">高级设置</string>
     <string name="fab_action_count">操作 · %1$d</string>
     <string name="fab_unfreeze_count">解冻 · %1$d</string>

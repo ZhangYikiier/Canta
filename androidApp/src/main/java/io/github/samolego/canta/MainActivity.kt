@@ -29,10 +29,28 @@ class MainActivity : FragmentActivity() {
         app.platform.attachActivity(this)
 
         setContent {
-            CantaApp(deps = app.dependencies, closeApp = {
-                LogUtils.clear()
-                finishAndRemoveTask()
-            })
+            CantaApp(
+                deps = app.dependencies,
+                closeApp = {
+                    LogUtils.clear()
+                    finishAndRemoveTask()
+                },
+                onDarkThemeChanged = { isDark ->
+                    val barStyle = if (isDark) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    }
+                    enableEdgeToEdge(
+                        statusBarStyle = barStyle,
+                        navigationBarStyle = barStyle,
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        window.isStatusBarContrastEnforced = false
+                        window.isNavigationBarContrastEnforced = false
+                    }
+                },
+            )
         }
     }
 

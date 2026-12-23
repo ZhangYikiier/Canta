@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.viewmodel
 
+import io.github.samolego.canta.data.AppThemeMode
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.testing.MemoryStorage
 import kotlinx.coroutines.Dispatchers
@@ -53,5 +54,23 @@ class SettingsViewModelTest {
         val viewModel = SettingsViewModel(settings)
         settings.setAutoUpdateBloatList(false)
         assertEquals(false, viewModel.autoUpdateBloatList.value)
+    }
+
+    @Test
+    fun themeModePersistsAcrossReopen() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(AppThemeMode.SYSTEM, viewModel.themeMode.value)
+
+        viewModel.saveThemeMode(AppThemeMode.DARK)
+        settings.themeModeFlow.first { it == AppThemeMode.DARK }
+
+        val reopened = SettingsViewModel(CantaSettings(storage))
+        assertEquals(AppThemeMode.DARK, reopened.themeMode.value)
+
+        reopened.saveThemeMode(AppThemeMode.LIGHT)
+        settings.themeModeFlow.first { it == AppThemeMode.LIGHT }
+        assertEquals(AppThemeMode.LIGHT, reopened.themeMode.value)
     }
 }

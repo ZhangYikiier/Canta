@@ -25,8 +25,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Security
@@ -59,6 +62,7 @@ import io.github.samolego.canta.BuildInfo
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.data.AppThemeMode
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.advanced_settings
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
@@ -86,6 +90,11 @@ import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.settings_group_advanced
 import io.github.samolego.canta.generated.resources.settings_group_appearance
 import io.github.samolego.canta.generated.resources.settings_group_privilege
+import io.github.samolego.canta.generated.resources.theme_mode_dark
+import io.github.samolego.canta.generated.resources.theme_mode_description
+import io.github.samolego.canta.generated.resources.theme_mode_light
+import io.github.samolego.canta.generated.resources.theme_mode_system
+import io.github.samolego.canta.generated.resources.theme_mode_title
 import io.github.samolego.canta.ui.component.ExpandIcon
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
@@ -122,18 +131,21 @@ fun SettingsScreen(
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
     val allowUnsafe by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
     val authEnabled by settingsViewModel.authEnabled.collectAsStateWithLifecycle()
+    val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     val bloatListUrl by settingsViewModel.bloatListUrl.collectAsStateWithLifecycle()
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     var advancedSettingsExpanded by rememberSaveable { mutableStateOf(false) }
     var advancedBackProgress by remember { mutableFloatStateOf(0f) }
     var showUserMenu by remember { mutableStateOf(false) }
     var userMenuAnchor by remember { mutableStateOf(Offset.Zero) }
+    var showThemeMenu by remember { mutableStateOf(false) }
+    var themeMenuAnchor by remember { mutableStateOf(Offset.Zero) }
     val authRequiredTitle = stringResource(Res.string.auth_required)
     val authRequiredSubtitle = stringResource(Res.string.auth_required_description)
 
     // Predictive back collapses the expanded advanced section first before leaving settings.
     PlatformPredictiveBackHandler(
-        enabled = advancedSettingsExpanded,
+        enabled = advancedSettingsExpanded && !showUserMenu && !showThemeMenu,
         onProgress = { progress, _ -> advancedBackProgress = progress },
         onCancel = { advancedBackProgress = 0f },
         onBack = {
@@ -211,6 +223,15 @@ fun SettingsScreen(
 
             SaltSectionTitle(stringResource(Res.string.settings_group_appearance))
             SaltRoundedGroup {
+                ThemeModeItem(
+                    selectedMode = themeMode,
+                    onOpenMenu = { anchor ->
+                        showUserMenu = false
+                        themeMenuAnchor = anchor
+                        showThemeMenu = true
+                    },
+                )
+                SaltGroupDivider()
                 SwitchSettingsItem(
                     title = stringResource(Res.string.auto_update_bloat_list),
                     description = stringResource(Res.string.auto_update_bloat_list_description),
@@ -339,6 +360,38 @@ fun SettingsScreen(
                 backdrop = settingsBackdrop,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
+            val themeSystemLabel = stringResource(Res.string.theme_mode_system)
+            val themeLightLabel = stringResource(Res.string.theme_mode_light)
+            val themeDarkLabel = stringResource(Res.string.theme_mode_dark)
+            LiquidGlassAnchoredMenu(
+                visible = showThemeMenu,
+                anchorBottomEnd = themeMenuAnchor,
+                onDismiss = { showThemeMenu = false },
+                backdrop = settingsBackdrop,
+                width = 196.dp,
+                entries = listOf(
+                    AppThemeMode.SYSTEM to (Icons.Default.BrightnessAuto to themeSystemLabel),
+                    AppThemeMode.LIGHT to (Icons.Default.LightMode to themeLightLabel),
+                    AppThemeMode.DARK to (Icons.Default.DarkMode to themeDarkLabel),
+                ).mapIndexed { index, (mode, iconAndLabel) ->
+                    val isSelected = mode == themeMode
+                    GlassSlidingMenuEntry(
+                        key = "theme_${mode.name}",
+                        showDividerBelow = index < 2,
+                        onActivate = {
+                            showThemeMenu = false
+                            if (!isSelected) settingsViewModel.saveThemeMode(mode)
+                        },
+                    ) { isHovered ->
+                        GlassMenuActionRow(
+                            icon = iconAndLabel.first,
+                            label = iconAndLabel.second,
+                            isHovered = isHovered,
+                            trailingIcon = if (isSelected) Icons.Default.Check else null,
+                        )
+                    }
+                },
+            )
             if (deviceUsers.size > 1) {
                 LiquidGlassAnchoredMenu(
                     visible = showUserMenu,
@@ -368,6 +421,45 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun AppThemeMode.displayLabel(): String = stringResource(
+    when (this) {
+        AppThemeMode.SYSTEM -> Res.string.theme_mode_system
+        AppThemeMode.LIGHT -> Res.string.theme_mode_light
+        AppThemeMode.DARK -> Res.string.theme_mode_dark
+    }
+)
+
+/** The "appearance" row: shows the active theme mode and opens a Liquid Glass anchored menu. */
+@Composable
+private fun ThemeModeItem(
+    selectedMode: AppThemeMode,
+    onOpenMenu: (anchorBottomEnd: Offset) -> Unit,
+) {
+    var menuAnchor by remember { mutableStateOf(Offset.Zero) }
+    val icon = when (selectedMode) {
+        AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+        AppThemeMode.LIGHT -> Icons.Default.LightMode
+        AppThemeMode.DARK -> Icons.Default.DarkMode
+    }
+    SettingsItem(
+        title = stringResource(Res.string.theme_mode_title),
+        description = stringResource(Res.string.theme_mode_description),
+        icon = icon,
+        onClick = { onOpenMenu(menuAnchor) },
+        trailing = {
+            Text(
+                text = selectedMode.displayLabel(),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    val pos = coords.positionInRoot()
+                    menuAnchor = Offset(pos.x + coords.size.width, pos.y + coords.size.height)
+                },
+            )
+        },
+    )
 }
 
 /** The "device user" row: the selected user, with a Liquid Glass anchored menu to switch to another one. */

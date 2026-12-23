@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -31,6 +30,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -276,9 +279,10 @@ fun GlassSlidingMenuList(
 }
 
 /**
- * Vertically scrollable menu list used in landscape mode so tall popovers
+ * Vertically scrollable menu list used in landscape FiltersMenu so tall popovers
  * stay fully reachable without clipping against the viewport edge.
- * Padding is applied *after* [verticalScroll] so scrolled content runs edge-to-edge.
+ * Adds generous iOS-style rubber-band overscroll padding top & bottom (no text
+ * stretching) and applies padding *after* [verticalScroll] for edge-to-edge motion.
  */
 @Composable
 fun GlassScrollableMenuList(
@@ -295,28 +299,110 @@ fun GlassScrollableMenuList(
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
     }
 
-    Column(
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val maxPullPx = with(density) { 160.dp.toPx() }
+    val overscrollOffset = remember { Animatable(0f) }
+    var rawPullPx by remember { mutableFloatStateOf(0f) }
+
+    val bounceSpec = remember {
+        spring<Float>(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)
+    }
+
+    val overscrollConnection = remember(scope, maxPullPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || available.y == 0f || rawPullPx == 0f) {
+                    return Offset.Zero
+                }
+                val sameDirection = (rawPullPx > 0f && available.y > 0f) || (rawPullPx < 0f && available.y < 0f)
+                return if (sameDirection) {
+                    rawPullPx += available.y * 0.85f
+                    scope.launch { overscrollOffset.snapTo(maxPullPx * tanh(rawPullPx / maxPullPx)) }
+                    Offset(0f, available.y)
+                } else {
+                    val consumedY = if (abs(available.y) >= abs(rawPullPx)) {
+                        val back = -rawPullPx
+                        rawPullPx = 0f
+                        back
+                    } else {
+                        rawPullPx += available.y
+                        available.y
+                    }
+                    scope.launch { overscrollOffset.snapTo(maxPullPx * tanh(rawPullPx / maxPullPx)) }
+                    Offset(0f, consumedY)
+                }
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (source != NestedScrollSource.UserInput || available.y == 0f) {
+                    return Offset.Zero
+                }
+                rawPullPx += available.y * 0.85f
+                scope.launch { overscrollOffset.snapTo(maxPullPx * tanh(rawPullPx / maxPullPx)) }
+                // Consume remaining overscroll to prevent native Android stretch distortion.
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (rawPullPx != 0f || overscrollOffset.value != 0f) {
+                    rawPullPx = 0f
+                    scope.launch { overscrollOffset.animateTo(0f, bounceSpec) }
+                    return available
+                }
+                return Velocity.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (abs(available.y) > 250f && rawPullPx == 0f && overscrollOffset.value == 0f) {
+                    val impulse = (available.y * 0.04f).coerceIn(-maxPullPx * 0.45f, maxPullPx * 0.45f)
+                    scope.launch {
+                        overscrollOffset.animateTo(
+                            targetValue = impulse,
+                            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+                        )
+                        overscrollOffset.animateTo(0f, bounceSpec)
+                    }
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
-        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+            .nestedScroll(overscrollConnection),
     ) {
-        entries.forEach { entry ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = entry.onActivate),
-            ) {
-                entry.content(false)
-            }
-            if (entry.showDividerBelow) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 10.dp),
-                    thickness = 0.5.dp,
-                    color = resolvedDividerColor,
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationY = overscrollOffset.value }
+                .verticalScroll(scrollState)
+                .padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+        ) {
+            entries.forEach { entry ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = entry.onActivate),
+                ) {
+                    entry.content(false)
+                }
+                if (entry.showDividerBelow) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        thickness = 0.5.dp,
+                        color = resolvedDividerColor,
+                    )
+                }
             }
         }
     }
@@ -384,11 +470,6 @@ fun LiquidGlassAnchoredMenu(
         )
     }
 
-    val isLandscape = rootSize.width > rootSize.height && rootSize.height > 0
-    val maxMenuHeight = with(density) {
-        (rootSize.height - statusBarTopPx - navBottomPx - marginPx * 2 - gapPx).coerceAtLeast(140).toDp()
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -420,7 +501,6 @@ fun LiquidGlassAnchoredMenu(
                     IntOffset(x, y)
                 }
                 .width(width)
-                .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
                 .onSizeChanged { menuSize = it }
                 .graphicsLayer {
                     val offset = menuHighlight.offset
@@ -451,22 +531,14 @@ fun LiquidGlassAnchoredMenu(
                 )
                 .clip(shape)
                 .then(menuHighlight.modifier)
-                .then(if (!isLandscape) menuHighlight.gestureModifier else Modifier)
-                .then(if (!isLandscape) Modifier.padding(horizontal = 6.dp, vertical = 6.dp) else Modifier),
+                .then(menuHighlight.gestureModifier)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
         ) {
             Box(modifier = Modifier.alpha(effectiveAlpha)) {
-                if (isLandscape) {
-                    GlassScrollableMenuList(
-                        entries = entries,
-                        dividerColor = dividerColor,
-                        contentPadding = PaddingValues(6.dp),
-                    )
-                } else {
-                    GlassSlidingMenuList(
-                        entries = entries,
-                        dividerColor = dividerColor,
-                    )
-                }
+                GlassSlidingMenuList(
+                    entries = entries,
+                    dividerColor = dividerColor,
+                )
             }
         }
     }

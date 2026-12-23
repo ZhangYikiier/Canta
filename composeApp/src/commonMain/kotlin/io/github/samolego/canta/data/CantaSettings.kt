@@ -7,6 +7,18 @@ import io.github.samolego.canta.data.proto.ProtoBlobStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+/** User-selectable appearance mode persisted in [AppSettingsProto.themeMode]. */
+enum class AppThemeMode(val protoValue: Int) {
+    SYSTEM(0),
+    LIGHT(1),
+    DARK(2);
+
+    companion object {
+        fun fromProtoValue(value: Int): AppThemeMode =
+            entries.firstOrNull { it.protoValue == value } ?: SYSTEM
+    }
+}
+
 /** Settings used when nothing has been stored yet. */
 private val DEFAULT_SETTINGS = AppSettingsProto(
     autoUpdateBloatList = true,
@@ -35,6 +47,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val commitsUrlFlow = field { it.commitsUrl.ifEmpty { DEFAULT_BLOAT_COMMITS_URL } }
     val allowUnsafeUninstallsFlow = field { it.allowUnsafeUninstalls }
     val authEnabledFlow = field { it.authEnabled }
+    val themeModeFlow: Flow<AppThemeMode> = field { AppThemeMode.fromProtoValue(it.themeMode) }
 
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setDisableRiskDialog(disable: Boolean) = update { it.copy(disableRiskDialog = disable) }
@@ -43,4 +56,5 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setCommitsUrl(url: String) = update { it.copy(commitsUrl = url) }
     suspend fun setAllowUnsafeUninstalls(allow: Boolean) = update { it.copy(allowUnsafeUninstalls = allow) }
     suspend fun setAuthEnabled(enabled: Boolean) = update { it.copy(authEnabled = enabled) }
+    suspend fun setThemeMode(mode: AppThemeMode) = update { it.copy(themeMode = mode.protoValue) }
 }

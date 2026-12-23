@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -47,6 +49,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.samolego.canta.core.CantaAppDependencies
 import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.data.AppThemeMode
 import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
@@ -81,8 +84,22 @@ private const val SECRET_TAPS_HINT_AFTER = 3
 
 /** The app's root composable, shared by the Android, desktop and web entry points. */
 @Composable
-fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit) {
-    CantaTheme {
+fun CantaApp(
+    deps: CantaAppDependencies,
+    closeApp: () -> Unit,
+    onDarkThemeChanged: (Boolean) -> Unit = {},
+) {
+    val themeMode by deps.settings.themeModeFlow.collectAsStateWithLifecycle(initialValue = AppThemeMode.SYSTEM)
+    val systemDark = isSystemInDarkTheme()
+    val darkTheme = when (themeMode) {
+        AppThemeMode.SYSTEM -> systemDark
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
+    }
+    LaunchedEffect(darkTheme) {
+        onDarkThemeChanged(darkTheme)
+    }
+    CantaTheme(darkTheme = darkTheme) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
