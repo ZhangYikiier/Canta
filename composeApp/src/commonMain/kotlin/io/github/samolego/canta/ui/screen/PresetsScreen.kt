@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,14 +37,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,6 +85,7 @@ import io.github.samolego.canta.generated.resources.presets_description
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.generated.resources.share
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
+import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.text.IconText
@@ -94,7 +95,6 @@ import io.github.samolego.canta.ui.dialog.preset.PresetEditDialog
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PresetsScreen(
     platform: CantaPlatform,
@@ -129,92 +129,118 @@ fun PresetsScreen(
             )
         }
 
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     CompositionLocalProvider(
         LocalLiquidBackdrop provides presetsBackdrop,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Scaffold(
+        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(pageBg)
                     .layerBackdrop(presetsBackdrop),
-                containerColor = pageBg,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                topBar = {
-                    ScreenTopBar(
-                        onNavigateBack = { onNavigateBack(null) },
-                        title = { Text(stringResource(Res.string.presets)) },
-                    )
-                },
-                floatingActionButton = {
-                    if (presets.isNotEmpty()) {
-                        Box(modifier = Modifier.navigationBarsPadding()) {
-                            ExpandableFAB(
-                                onBottomClick = { currentDialog = createConfigDialog },
-                                bottomDescription = stringResource(Res.string.create_preset),
-                                topDescription = stringResource(Res.string.import_preset),
-                                expandDescription = stringResource(Res.string.more_options),
-                                onTopClick = { currentDialog = importDialog }
-                            )
-                        }
-                    }
-                }
-            ) { padding ->
-                Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    if (presets.isEmpty()) {
+            ) {
+                if (presets.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
+                    ) {
                         EmptyPresetsState(
                             onCreateClick = { currentDialog = createConfigDialog },
                             onImportClick = { currentDialog = importDialog }
                         )
-                    } else {
-                        val presetDeletedText = stringResource(Res.string.preset_deleted)
-                        val presetDeleteErrorText = stringResource(Res.string.preset_delete_error)
-                        val presetCopiedText = stringResource(Res.string.preset_copied)
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
-                                top = 12.dp,
-                                bottom = navBottom + 88.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            items(presets, key = { it.uuid }) { preset ->
-                                PresetCard(
-                                    preset = preset,
-                                    onAddApps = {
-                                        presetViewModel.editingPreset = preset
-                                        onNavigateBack(preset)
-                                    },
-                                    formatDate = ::formatPresetDate,
-                                    onEdit = {
-                                        currentDialog = {
-                                            PresetEditDialog(
-                                                platform = platform,
-                                                preset = preset,
-                                                presetViewModel = presetViewModel,
-                                                closeDialog = { currentDialog = null }
-                                            )
-                                        }
-                                    },
-                                    onApply = { onNavigateBack(preset) },
-                                    onDelete = {
-                                        presetViewModel.deletePreset(
+                    }
+                } else {
+                    val presetDeletedText = stringResource(Res.string.preset_deleted)
+                    val presetDeleteErrorText = stringResource(Res.string.preset_delete_error)
+                    val presetCopiedText = stringResource(Res.string.preset_copied)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = statusBarTop + 72.dp,
+                            bottom = navBottom + 88.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        items(presets, key = { it.uuid }) { preset ->
+                            PresetCard(
+                                preset = preset,
+                                onAddApps = {
+                                    presetViewModel.editingPreset = preset
+                                    onNavigateBack(preset)
+                                },
+                                formatDate = ::formatPresetDate,
+                                onEdit = {
+                                    currentDialog = {
+                                        PresetEditDialog(
+                                            platform = platform,
                                             preset = preset,
-                                            onSuccess = { platform.showMessage(presetDeletedText) },
-                                            onError = { platform.showMessage(presetDeleteErrorText) },
+                                            presetViewModel = presetViewModel,
+                                            closeDialog = { currentDialog = null }
                                         )
-                                    },
-                                    onExport = {
-                                        presetViewModel.exportToClipboard(preset)
-                                        platform.showMessage(presetCopiedText)
-                                    },
-                                )
-                            }
+                                    }
+                                },
+                                onApply = { onNavigateBack(preset) },
+                                onDelete = {
+                                    presetViewModel.deletePreset(
+                                        preset = preset,
+                                        onSuccess = { platform.showMessage(presetDeletedText) },
+                                        onError = { platform.showMessage(presetDeleteErrorText) },
+                                    )
+                                },
+                                onExport = {
+                                    presetViewModel.exportToClipboard(preset)
+                                    platform.showMessage(presetCopiedText)
+                                },
+                            )
                         }
                     }
+                }
+            }
+
+            ProgressiveEdgeBlur(
+                backdrop = presetsBackdrop,
+                isTop = true,
+                tintColor = pageBg,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(statusBarTop + 76.dp),
+            )
+            ProgressiveEdgeBlur(
+                backdrop = presetsBackdrop,
+                isTop = false,
+                tintColor = pageBg,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(navBottom + 44.dp),
+            )
+            ScreenTopBar(
+                onNavigateBack = { onNavigateBack(null) },
+                title = { Text(stringResource(Res.string.presets)) },
+                backdrop = presetsBackdrop,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            if (presets.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(16.dp),
+                ) {
+                    ExpandableFAB(
+                        onBottomClick = { currentDialog = createConfigDialog },
+                        bottomDescription = stringResource(Res.string.create_preset),
+                        topDescription = stringResource(Res.string.import_preset),
+                        expandDescription = stringResource(Res.string.more_options),
+                        onTopClick = { currentDialog = importDialog }
+                    )
                 }
             }
 

@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,8 +11,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,18 +23,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -50,9 +57,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -65,6 +75,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.fab_action_count
 import io.github.samolego.canta.generated.resources.fab_reinstall_count
 import io.github.samolego.canta.generated.resources.fab_unfreeze_count
+import io.github.samolego.canta.generated.resources.loading_badges
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CantaTopBar
@@ -73,6 +84,7 @@ import io.github.samolego.canta.ui.component.LiquidBottomNavBar
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
+import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.fab.PresetEditFAB
 import io.github.samolego.canta.ui.dialog.AppActionDialog
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
@@ -239,7 +251,7 @@ fun MainScreen(
                             isRefreshing = appListViewModel.isLoading,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = topClearance),
+                                .padding(top = statusBarTop + 76.dp),
                         )
                     },
                 ) {
@@ -280,7 +292,15 @@ fun MainScreen(
             )
 
             // Floating draggable Liquid Glass top bar.
-            Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+            val badgeLoadingProgress by animateFloatAsState(
+                targetValue = if (appListViewModel.isLoadingBadges) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
+                label = "badgeLoadingProgress",
+            )
+            Column(
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 CantaTopBar(
                     appListViewModel = appListViewModel,
                     onFilterClick = {
@@ -312,6 +332,44 @@ fun MainScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp),
                     )
+                }
+                if (badgeLoadingProgress > 0.005f) {
+                    val pillShape = RoundedCornerShape(percent = 50)
+                    Row(
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .graphicsLayer {
+                                val s = lerp(0.92f, 1f, badgeLoadingProgress)
+                                scaleX = s
+                                scaleY = s
+                                translationY = -10.dp.toPx() * (1f - badgeLoadingProgress)
+                            }
+                            .liquidGlassSurface(
+                                backdrop = backdrop,
+                                shape = pillShape,
+                                blurRadius = 4.dp,
+                                refractionHeight = 6.dp,
+                                refractionAmount = 10.dp,
+                                chromaticAberration = false,
+                                surfaceAlpha = badgeLoadingProgress,
+                            )
+                            .clip(pillShape)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .alpha(badgeLoadingProgress),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = stringResource(Res.string.loading_badges),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
 

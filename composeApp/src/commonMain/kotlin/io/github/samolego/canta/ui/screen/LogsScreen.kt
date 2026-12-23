@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,7 +29,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +58,7 @@ fun LogsScreen(
 ) {
     val logs = LogUtils.getLogs()
     val logsCopiedText = stringResource(Res.string.log_copied)
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
     val logsBackdrop = rememberLayerBackdrop {
@@ -64,38 +66,19 @@ fun LogsScreen(
         drawContent()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
+    Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(pageBg)
                 .layerBackdrop(logsBackdrop),
-            containerColor = pageBg,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                ScreenTopBar(onNavigateBack = onNavigateBack, title = { Text(stringResource(Res.string.logs)) })
-            },
-            floatingActionButton = {
-                FloatingActionButton(
-                    modifier = Modifier.navigationBarsPadding(),
-                    shape = RoundedCornerShape(18.dp),
-                    onClick = {
-                        platform.copyToClipboard(logs.joinToString("\n") { it.format() })
-                        platform.showMessage(logsCopiedText)
-                    }
-                ) {
-                    Icon(
-                        Icons.Default.ContentCopy,
-                        contentDescription = stringResource(Res.string.copy_logs)
-                    )
-                }
-            }
-        ) { padding ->
+        ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 12.dp,
                     end = 12.dp,
-                    top = 8.dp,
+                    top = statusBarTop + 72.dp,
                     bottom = navBottom + 88.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -106,13 +89,44 @@ fun LogsScreen(
 
         ProgressiveEdgeBlur(
             backdrop = logsBackdrop,
+            isTop = true,
+            tintColor = pageBg,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(statusBarTop + 76.dp),
+        )
+        ProgressiveEdgeBlur(
+            backdrop = logsBackdrop,
             isTop = false,
             tintColor = pageBg,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(navBottom + 28.dp),
+                .height(navBottom + 44.dp),
         )
+        ScreenTopBar(
+            onNavigateBack = onNavigateBack,
+            title = { Text(stringResource(Res.string.logs)) },
+            backdrop = logsBackdrop,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        FloatingActionButton(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(16.dp),
+            shape = RoundedCornerShape(18.dp),
+            onClick = {
+                platform.copyToClipboard(logs.joinToString("\n") { it.format() })
+                platform.showMessage(logsCopiedText)
+            }
+        ) {
+            Icon(
+                Icons.Default.ContentCopy,
+                contentDescription = stringResource(Res.string.copy_logs)
+            )
+        }
     }
 }
 

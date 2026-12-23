@@ -47,7 +47,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.clear_selected_apps
 import io.github.samolego.canta.generated.resources.loading_apps
-import io.github.samolego.canta.generated.resources.loading_badges
 import io.github.samolego.canta.generated.resources.no_apps_found
 import io.github.samolego.canta.generated.resources.num_selected_apps
 import io.github.samolego.canta.generated.resources.select_all
@@ -161,11 +160,6 @@ fun AppList(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (appListModel.isLoadingBadges) {
-                        item(key = "header_loading_badges", span = { GridItemSpan(maxLineSpan) }) {
-                            LoadingBadgesIndicator()
-                        }
-                    }
                     if (showSelectAll) {
                         item(key = "header_select_all", span = { GridItemSpan(maxLineSpan) }) {
                             val visiblePackages = appList.map { it.packageName }
@@ -275,9 +269,6 @@ fun AppList(
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (appListModel.isLoadingBadges) {
-                        LoadingBadgesIndicator()
-                    }
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center,
@@ -287,23 +278,6 @@ fun AppList(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun LoadingBadgesIndicator() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(32.dp),
-        )
-        Spacer(modifier = Modifier.size(8.dp))
-        Text(stringResource(Res.string.loading_badges))
     }
 }
 
