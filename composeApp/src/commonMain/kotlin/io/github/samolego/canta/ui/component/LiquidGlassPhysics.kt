@@ -358,12 +358,13 @@ half4 main(float2 coord) {
     val modifier: Modifier = Modifier.drawWithContent {
         val progress = pressProgressAnimation.value
         if (progress > 0f) {
-            if (shader != null) {
+            val activeShader = shader
+            if (activeShader != null) {
                 if (ambientAlpha > 0f) {
                     drawRect(Color.White.copy(alpha = ambientAlpha * progress), blendMode = BlendMode.Plus)
                 }
                 if (maxHighlightAlpha > 0f) {
-                    shader.apply {
+                    activeShader.apply {
                         val pos = position(size, startPosition + offset)
                         setFloatUniform("size", size.width, size.height)
                         setColorUniform("color", Color.White.copy(alpha = maxHighlightAlpha * progress))
@@ -374,7 +375,7 @@ half4 main(float2 coord) {
                             pos.y.fastCoerceIn(0f, size.height),
                         )
                     }
-                    drawRect(ShaderBrush(shader.asComposeShader()), blendMode = BlendMode.Plus)
+                    drawRect(ShaderBrush(activeShader.asComposeShader()), blendMode = BlendMode.Plus)
                 }
             } else {
                 val fallbackAlpha = (ambientAlpha + maxHighlightAlpha).coerceAtMost(0.22f)
