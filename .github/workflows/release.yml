@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_suffix:
-        description: "Optional release suffix (e.g. rc1, rc2). Leave empty for final release tag like v4.1.0."
+        description: "Optional release suffix (e.g. rc.1, rc.2). Leave empty for final release tag like v4.1.0."
         required: false
         default: ""
         type: string
@@ -61,10 +61,10 @@ jobs:
           suffix=$(echo "${RELEASE_SUFFIX}" | tr -d '\r' | xargs)
           if [ -n "$suffix" ]; then
             release_tag="v${version}-${suffix}"
-            release_title="Canta ${version} (${suffix})"
+            release_title="Canta v${version}-${suffix}"
           else
             release_tag="v${version}"
-            release_title="Canta ${version}"
+            release_title="Canta v${version}"
           fi
           echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"
