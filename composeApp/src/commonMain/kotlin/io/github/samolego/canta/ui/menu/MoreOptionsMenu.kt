@@ -139,9 +139,10 @@ fun MoreOptionsMenu(
                         enabled = liquidGlassEnabled,
                         shape = shape,
                         blurRadius = 4.dp,
-                        refractionHeight = 14.dp,
-                        refractionAmount = 24.dp,
+                        refractionHeight = 8.dp,
+                        refractionAmount = 12.dp,
                         tint = glassTint,
+                        chromaticAberration = false,
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

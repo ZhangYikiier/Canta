@@ -68,7 +68,9 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
@@ -171,9 +173,10 @@ fun CantaTopBar(
                                 backdrop = backdrop,
                                 enabled = liquidGlassEnabled,
                                 shape = capsuleShape,
-                                blurRadius = 2.dp,
-                                refractionHeight = 16.dp,
-                                refractionAmount = 26.dp,
+                                blurRadius = 3.dp,
+                                refractionHeight = 8.dp,
+                                refractionAmount = 12.dp,
+                                chromaticAberration = false,
                             )
                             .then(titleHighlight.modifier)
                             .then(titleHighlight.gestureModifier)
@@ -220,8 +223,9 @@ fun CantaTopBar(
                             enabled = liquidGlassEnabled,
                             shape = capsuleShape,
                             blurRadius = 3.dp,
-                            refractionHeight = 16.dp,
-                            refractionAmount = 26.dp,
+                            refractionHeight = 8.dp,
+                            refractionAmount = 12.dp,
+                            chromaticAberration = false,
                         )
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -337,12 +341,30 @@ private fun TopBarDraggableActionsPill(
         }
     }
 
-    val dropletAlpha = maxOf(drag.pressProgress, if (activeMenuIndex != null) 0.72f else 0f)
+    val actionsHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+    val dropletProgress = drag.pressProgress
+    val showStaticHighlight = activeMenuIndex != null && dropletProgress <= 0.01f
 
     Box(
         modifier = Modifier
             .width(pillWidth)
-            .height(48.dp),
+            .height(48.dp)
+            .graphicsLayer {
+                val offset = actionsHighlight.offset
+                val p = actionsHighlight.pressProgress
+                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
+                val angle = atan2(offset.y, offset.x)
+
+                translationX = dragX
+                translationY = dragY
+                scaleX = 1f + 0.04f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+                scaleY = 1f + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         // Layer 1: Clear Liquid Glass pill housing the 3 top bar icons.
@@ -353,10 +375,13 @@ private fun TopBarDraggableActionsPill(
                     backdrop = backdrop,
                     enabled = liquidGlassEnabled,
                     shape = capsuleShape,
-                    blurRadius = 2.dp,
-                    refractionHeight = 16.dp,
-                    refractionAmount = 26.dp,
+                    blurRadius = 3.dp,
+                    refractionHeight = 8.dp,
+                    refractionAmount = 12.dp,
+                    chromaticAberration = false,
                 )
+                .then(actionsHighlight.modifier)
+                .then(actionsHighlight.gestureModifier)
                 .then(drag.modifier)
                 .padding(horizontal = pad),
             verticalAlignment = Alignment.CenterVertically,
@@ -414,8 +439,30 @@ private fun TopBarDraggableActionsPill(
             }
         }
 
-        // Layer 3: Draggable liquid glass droplet lens gliding across Search / Filter / More.
-        if (dropletAlpha > 0.01f) {
+        // Layer 3a: Clean translucent highlight while a menu is open without punching a hole in the glass.
+        if (showStaticHighlight) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = pad)
+                    .width(slotWidth)
+                    .height(40.dp)
+                    .graphicsLayer {
+                        translationX = if (isLtr) {
+                            (activeMenuIndex ?: 0) * slotWidthPx
+                        } else {
+                            (count - 1 - (activeMenuIndex ?: 0)) * slotWidthPx
+                        }
+                    }
+                    .clip(capsuleShape)
+                    .background(
+                        if (isDark) Color.White.copy(alpha = 0.14f)
+                        else Color.Black.copy(alpha = 0.08f)
+                    ),
+            )
+        }
+
+        // Layer 3b: Draggable liquid glass droplet lens active only while pressing/dragging.
+        if (dropletProgress > 0.01f) {
             Box(
                 modifier = Modifier
                     .padding(horizontal = pad)
@@ -427,7 +474,7 @@ private fun TopBarDraggableActionsPill(
                         } else {
                             (count - 1 - drag.value) * slotWidthPx
                         }
-                        alpha = dropletAlpha
+                        alpha = dropletProgress
                     }
                     .then(
                         if (useRealGlass) {
@@ -435,33 +482,34 @@ private fun TopBarDraggableActionsPill(
                                 backdrop = rememberCombinedBackdrop(backdrop, actionsBackdrop),
                                 shape = { capsuleShape },
                                 effects = {
-                                    val p = drag.pressProgress
+                                    vibrancy()
+                                    blur(2.dp.toPx())
                                     lens(
-                                        refractionHeight = 10.dp.toPx() * p,
-                                        refractionAmount = 16.dp.toPx() * p,
+                                        refractionHeight = 6.dp.toPx() * dropletProgress,
+                                        refractionAmount = 9.dp.toPx() * dropletProgress,
                                         depthEffect = true,
                                         chromaticAberration = true,
                                     )
                                 },
-                                highlight = { Highlight.Default.copy(alpha = dropletAlpha) },
-                                shadow = { Shadow(alpha = drag.pressProgress) },
+                                highlight = { Highlight.Default.copy(alpha = dropletProgress * 0.9f) },
+                                shadow = { Shadow(alpha = dropletProgress * 0.6f) },
                                 innerShadow = {
                                     InnerShadow(
-                                        radius = 6.dp * drag.pressProgress,
-                                        alpha = drag.pressProgress,
+                                        radius = 5.dp * dropletProgress,
+                                        alpha = dropletProgress * 0.8f,
                                     )
                                 },
                                 layerBlock = {
                                     val v = drag.velocity / 10f
-                                    val stretch = (v * 0.75f).fastCoerceIn(-0.18f, 0.18f)
-                                    val squash = (v * 0.25f).fastCoerceIn(-0.18f, 0.18f)
+                                    val stretch = (v * 0.65f).fastCoerceIn(-0.16f, 0.16f)
+                                    val squash = (v * 0.22f).fastCoerceIn(-0.16f, 0.16f)
                                     scaleX = drag.scaleX / (1f - stretch)
                                     scaleY = drag.scaleY * (1f - squash)
                                 },
                                 onDrawSurface = {
                                     drawRect(
-                                        if (isDark) Color.White.copy(alpha = 0.14f)
-                                        else Color.Black.copy(alpha = 0.07f)
+                                        if (isDark) Color.White.copy(alpha = 0.10f * dropletProgress)
+                                        else Color.White.copy(alpha = 0.16f * dropletProgress)
                                     )
                                 },
                             )

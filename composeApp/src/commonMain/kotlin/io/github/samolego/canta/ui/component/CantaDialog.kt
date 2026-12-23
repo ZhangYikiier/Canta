@@ -185,10 +185,11 @@ fun CantaDialog(
                         backdrop = backdrop,
                         enabled = true,
                         shape = shape,
-                        blurRadius = 6.dp,
-                        refractionHeight = 16.dp,
-                        refractionAmount = 26.dp,
+                        blurRadius = 5.dp,
+                        refractionHeight = 8.dp,
+                        refractionAmount = 12.dp,
                         tint = glassTint,
+                        chromaticAberration = false,
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

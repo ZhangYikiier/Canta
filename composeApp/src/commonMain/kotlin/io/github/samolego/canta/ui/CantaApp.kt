@@ -3,7 +3,6 @@ package io.github.samolego.canta.ui
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -293,18 +292,15 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
 private fun AnimatedContentScope.PredictiveBackRoundedPage(
     content: @Composable () -> Unit,
 ) {
-    val cornerRadius by transition.animateDp(
-        transitionSpec = { tween(durationMillis = 260, easing = FastOutSlowInEasing) },
-        label = "predictiveBackPageRadius",
-    ) { state ->
-        if (state == EnterExitState.Visible) 0.dp else 32.dp
-    }
+    val isTransitioning = transition.currentState != EnterExitState.Visible ||
+        transition.targetState != EnterExitState.Visible
+    val cornerRadius = if (isTransitioning) 32.dp else 0.dp
     val shape = RoundedCornerShape(cornerRadius)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .shadow(
-                elevation = if (cornerRadius > 0.dp) 18.dp else 0.dp,
+                elevation = if (isTransitioning) 18.dp else 0.dp,
                 shape = shape,
                 clip = false,
             )
