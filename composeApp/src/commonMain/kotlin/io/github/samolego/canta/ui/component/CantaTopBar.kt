@@ -226,15 +226,27 @@ fun CantaTopBar(
 
             val direction = if (searchBackEdge == 0) 1f else -1f
             val searchAlpha = (searchProgress * (1f - 0.35f * searchBackProgress)).fastCoerceIn(0f, 1f)
+            val searchHighlight = remember(animationScope) {
+                LiquidInteractiveHighlight(animationScope = animationScope)
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .graphicsLayer {
-                        val scale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * searchBackProgress)
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = direction * 18.dp.toPx() * searchBackProgress
+                        val offset = searchHighlight.offset
+                        val p = searchHighlight.pressProgress
+                        val maxOffset = size.minDimension.coerceAtLeast(1f)
+                        val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                        val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                        val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
+                        val angle = atan2(offset.y, offset.x)
+
+                        val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * searchBackProgress)
+                        translationX = dragX + direction * 18.dp.toPx() * searchBackProgress
+                        translationY = dragY
+                        scaleX = baseScale * (1f + 0.025f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
+                        scaleY = baseScale * (1f + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
                     }
                     .liquidGlassSurface(
                         backdrop = backdrop,
@@ -246,6 +258,8 @@ fun CantaTopBar(
                         chromaticAberration = false,
                         surfaceAlpha = searchAlpha,
                     )
+                    .then(searchHighlight.modifier)
+                    .then(searchHighlight.gestureModifier)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
