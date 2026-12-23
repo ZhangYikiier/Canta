@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
@@ -57,6 +58,7 @@ fun LogsScreen(
 ) {
     val logs = LogUtils.getLogs()
     val logsCopiedText = stringResource(Res.string.log_copied)
+    val listState = rememberLazyListState()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
@@ -73,6 +75,7 @@ fun LogsScreen(
                 .layerBackdrop(logsBackdrop),
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 12.dp,
@@ -90,6 +93,7 @@ fun LogsScreen(
             backdrop = logsBackdrop,
             isTop = true,
             tintColor = pageBg,
+            visible = listState.canScrollBackward,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -99,6 +103,7 @@ fun LogsScreen(
             backdrop = logsBackdrop,
             isTop = false,
             tintColor = pageBg,
+            visible = listState.canScrollForward,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()

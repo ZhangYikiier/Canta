@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -72,6 +73,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -249,6 +251,7 @@ fun PresetsScreen(
     val addAppsLabel = stringResource(Res.string.add_apps)
     val shareLabel = stringResource(Res.string.share)
     val deleteLabel = stringResource(Res.string.delete)
+    val presetsListState = rememberLazyListState()
 
     CompositionLocalProvider(
         LocalLiquidBackdrop provides presetsBackdrop,
@@ -273,6 +276,7 @@ fun PresetsScreen(
                     }
                 } else {
                     LazyColumn(
+                        state = presetsListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp,
@@ -304,6 +308,7 @@ fun PresetsScreen(
                 backdrop = presetsBackdrop,
                 isTop = true,
                 tintColor = pageBg,
+                visible = presets.isNotEmpty() && presetsListState.canScrollBackward,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -313,6 +318,7 @@ fun PresetsScreen(
                 backdrop = presetsBackdrop,
                 isTop = false,
                 tintColor = pageBg,
+                visible = presets.isNotEmpty() && presetsListState.canScrollForward,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -452,6 +458,7 @@ fun PresetsScreen(
                     PresetOverviewDialog(
                         preset = livePreset,
                         allApps = appListViewModel.apps,
+                        iconFor = { pkg -> appListViewModel.appIcons[pkg] },
                         onDismiss = { overviewPresetUuid = null },
                         onChangeAppAction = { pkg, nextAction ->
                             presetViewModel.setPresetAppAction(
@@ -477,6 +484,7 @@ fun PresetsScreen(
                 ApplyPresetDiffDialog(
                     report = report,
                     allApps = appListViewModel.apps,
+                    iconFor = { pkg -> appListViewModel.appIcons[pkg] },
                     shizukuAuthorized = shizukuAuthorized,
                     dhizukuAuthorized = dhizukuAuthorized,
                     onDismiss = { activeDiffReport = null },
@@ -541,6 +549,7 @@ private fun DeletePresetConfirmDialog(
 private fun ApplyPresetDiffDialog(
     report: PresetDiffReport,
     allApps: List<AppInfo>,
+    iconFor: (String) -> ImageBitmap?,
     shizukuAuthorized: Boolean,
     dhizukuAuthorized: Boolean,
     onDismiss: () -> Unit,
@@ -548,6 +557,7 @@ private fun ApplyPresetDiffDialog(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
+    val diffListState = rememberLazyListState()
     val selectedPackages = remember(report.preset.uuid, report.diffs) {
         mutableStateSetOf<String>().apply { addAll(report.diffs.map { it.packageName }) }
     }
@@ -627,6 +637,7 @@ private fun ApplyPresetDiffDialog(
                     .layerBackdrop(diffListBackdrop),
             ) {
                 LazyColumn(
+                    state = diffListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -675,7 +686,7 @@ private fun ApplyPresetDiffDialog(
                                     modifier = Modifier.size(36.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    val iconBitmap = info?.icon
+                                    val iconBitmap = info?.icon ?: iconFor(diff.packageName)
                                     if (iconBitmap != null) {
                                         Image(
                                             bitmap = iconBitmap,
@@ -742,6 +753,7 @@ private fun ApplyPresetDiffDialog(
                 backdrop = diffListBackdrop,
                 isTop = true,
                 tintColor = edgeTint,
+                visible = diffListState.canScrollBackward,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -751,6 +763,7 @@ private fun ApplyPresetDiffDialog(
                 backdrop = diffListBackdrop,
                 isTop = false,
                 tintColor = edgeTint,
+                visible = diffListState.canScrollForward,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -839,12 +852,14 @@ private fun ApplyPresetDiffDialog(
 private fun PresetOverviewDialog(
     preset: CantaPresetData,
     allApps: List<AppInfo>,
+    iconFor: (String) -> ImageBitmap?,
     onDismiss: () -> Unit,
     onChangeAppAction: (String, PresetAppAction) -> Unit,
     onRemoveApps: (Set<String>) -> Unit,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val haptic = LocalHapticFeedback.current
+    val overviewListState = rememberLazyListState()
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val sortedPackages = remember(preset.apps, appsByPackage) {
         preset.apps.sortedBy { pkg -> (appsByPackage[pkg]?.name ?: pkg).lowercase() }
@@ -947,6 +962,7 @@ private fun PresetOverviewDialog(
                     }
                 } else {
                     LazyColumn(
+                        state = overviewListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp,
@@ -995,7 +1011,7 @@ private fun PresetOverviewDialog(
                                         modifier = Modifier.size(36.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        val iconBitmap = info?.icon
+                                        val iconBitmap = info?.icon ?: iconFor(pkg)
                                         if (iconBitmap != null) {
                                             Image(
                                                 bitmap = iconBitmap,
@@ -1066,6 +1082,7 @@ private fun PresetOverviewDialog(
                 backdrop = overviewListBackdrop,
                 isTop = true,
                 tintColor = edgeTint,
+                visible = filteredPackages.isNotEmpty() && overviewListState.canScrollBackward,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -1075,6 +1092,7 @@ private fun PresetOverviewDialog(
                 backdrop = overviewListBackdrop,
                 isTop = false,
                 tintColor = edgeTint,
+                visible = filteredPackages.isNotEmpty() && overviewListState.canScrollForward,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()

@@ -3,9 +3,11 @@ package io.github.samolego.canta.ui.viewmodel
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,6 +26,7 @@ import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -89,8 +92,14 @@ class AppListViewModel(
 
     private var loadJob: Job? = null
 
-    /** Icons received so far; kept across reloads, since icons rarely change. */
-    private val iconCache = mutableMapOf<String, ImageBitmap>()
+    /**
+     * Icons stored independently from [_apps] so streamed icon updates never
+     * trigger full list filtering, sorting, or pager recompositions.
+     */
+    private val _appIcons = mutableStateMapOf<String, ImageBitmap>()
+    val appIcons: Map<String, ImageBitmap> get() = _appIcons
+
+    fun iconFor(appInfo: AppInfo): ImageBitmap? = appInfo.icon ?: _appIcons[appInfo.packageName]
 
     /**
      * (Re)loads all apps, cancelling a load that is still running. The
@@ -106,26 +115,34 @@ class AppListViewModel(
         isLoadingBadges = true
         try {
             val start = currentTimeMillis()
+            val badgesStart = start
+            // Load bloat badges in parallel with package enumeration to cut startup wait time.
+            val bloatDeferred = async { bloatRepository.load() }
             val all = cantaHandler.loadApps().distinctBy { it.packageName }
             LogUtils.i(TAG, "已加载 ${all.size} 个应用（已卸载 ${all.count { it.isUninstalled }} 个），耗时 ${currentTimeMillis() - start}ms")
 
             // Show the list right away; a reload keeps the previous badges until the new ones arrive.
             val previous = _apps.associateBy { it.packageName }
-            _apps.clear()
-            _apps.addAll(
-                all.map { app ->
-                    app.copy(
-                        bloatData = app.bloatData ?: previous[app.packageName]?.bloatData,
-                        icon = app.icon ?: iconCache[app.packageName],
-                    )
+            val updatedApps = all.map { app ->
+                app.copy(
+                    bloatData = app.bloatData ?: previous[app.packageName]?.bloatData,
+                )
+            }
+            val bundledIcons = buildMap {
+                all.forEach { app -> app.icon?.let { put(app.packageName, it) } }
+            }
+            Snapshot.withMutableSnapshot {
+                if (bundledIcons.isNotEmpty()) {
+                    _appIcons.putAll(bundledIcons)
                 }
-            )
+                _apps.clear()
+                _apps.addAll(updatedApps)
+            }
             isLoading = false
 
-            // Icons and badges load in parallel.
-            if (all.any { it.icon == null && it.packageName !in iconCache }) launch { streamIcons() }
-            val badgesStart = currentTimeMillis()
-            applyBloatData(bloatRepository.load())
+            // Icons and badges finish in parallel without blocking the list.
+            if (all.any { it.icon == null && it.packageName !in _appIcons }) launch { streamIcons() }
+            applyBloatData(bloatDeferred.await())
             LogUtils.i(TAG, "已加载特殊标志，耗时 ${currentTimeMillis() - badgesStart}ms")
         } finally {
             isLoading = false
@@ -135,41 +152,35 @@ class AppListViewModel(
 
     private suspend fun applyBloatData(bloat: Map<String, BloatData>) {
         val cantaBloat = BloatData(description = getString(Res.string.canta_description, UAD_CREDIT), badgeInfo = null)
-        for (index in _apps.indices) {
-            val app = _apps[index]
-            val bloatData = if (app.packageName == CANTA_PACKAGE_NAME) cantaBloat else bloat[app.packageName]
-            if (bloatData != null && bloatData != app.bloatData) _apps[index] = app.copy(bloatData = bloatData)
+        Snapshot.withMutableSnapshot {
+            for (index in _apps.indices) {
+                val app = _apps[index]
+                val bloatData = if (app.packageName == CANTA_PACKAGE_NAME) cantaBloat else bloat[app.packageName]
+                if (bloatData != null && bloatData != app.bloatData) _apps[index] = app.copy(bloatData = bloatData)
+            }
         }
     }
 
     /**
-     * Applies icons the handler streams (ADB targets load them lazily through
-     * the on-device helper) in small chunks, so the list fills in top-down
-     * without recomposing for every single icon.
+     * Applies icons the handler streams in small batched snapshot writes directly
+     * into [_appIcons], so only the matching [AppIconImage] leaves recompose.
      */
     private suspend fun streamIcons() {
         val start = currentTimeMillis()
         val chunk = mutableMapOf<String, ImageBitmap>()
         var lastApplied = start
         cantaHandler.loadIcons().collect { (packageName, icon) ->
-            iconCache[packageName] = icon
             chunk[packageName] = icon
             if (chunk.size >= ICON_APPLY_BATCH || currentTimeMillis() - lastApplied >= ICON_APPLY_INTERVAL_MS) {
-                applyIcons(chunk)
+                Snapshot.withMutableSnapshot { _appIcons.putAll(chunk) }
                 chunk.clear()
                 lastApplied = currentTimeMillis()
             }
         }
-        applyIcons(chunk)
-        LogUtils.i(TAG, "已加载 ${iconCache.size} 个图标，耗时 ${currentTimeMillis() - start}ms")
-    }
-
-    private fun applyIcons(icons: Map<String, ImageBitmap>) {
-        if (icons.isEmpty()) return
-        for (index in _apps.indices) {
-            val app = _apps[index]
-            if (app.icon == null) icons[app.packageName]?.let { _apps[index] = app.withIcon(it) }
+        if (chunk.isNotEmpty()) {
+            Snapshot.withMutableSnapshot { _appIcons.putAll(chunk) }
         }
+        LogUtils.i(TAG, "已加载 ${_appIcons.size} 个图标，耗时 ${currentTimeMillis() - start}ms")
     }
 
     /**

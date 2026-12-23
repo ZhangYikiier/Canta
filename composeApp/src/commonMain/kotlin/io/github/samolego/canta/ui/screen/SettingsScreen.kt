@@ -149,6 +149,7 @@ fun SettingsScreen(
     }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val scrollState = rememberScrollState()
 
     CompositionLocalProvider(LocalLiquidBackdrop provides settingsBackdrop) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
@@ -161,7 +162,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
                 ) {
             if (supportsDhizuku || deviceUsers.size > 1) {
@@ -316,6 +317,7 @@ fun SettingsScreen(
                 backdrop = settingsBackdrop,
                 isTop = true,
                 tintColor = pageBg,
+                visible = scrollState.canScrollBackward,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -325,6 +327,7 @@ fun SettingsScreen(
                 backdrop = settingsBackdrop,
                 isTop = false,
                 tintColor = pageBg,
+                visible = scrollState.canScrollForward,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()

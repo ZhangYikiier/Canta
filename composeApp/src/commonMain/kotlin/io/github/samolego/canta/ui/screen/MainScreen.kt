@@ -37,6 +37,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -242,7 +243,7 @@ fun MainScreen(
             val tabBackDirection = if (tabBackEdge == 0) 1f else -1f
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = AppsType.entries.size - 1,
+                beyondViewportPageCount = 1,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -285,10 +286,19 @@ fun MainScreen(
             }
 
             // Progressive edge blur at the top & bottom (outside layerBackdrop so glass capsules stay crisp).
+            // Enabled only when the active tab can actually scroll past that edge.
+            val activeGridState = gridStates[pagerState.currentPage]
+            val showTopBlur by remember(activeGridState) {
+                derivedStateOf { activeGridState.canScrollBackward }
+            }
+            val showBottomBlur by remember(activeGridState) {
+                derivedStateOf { activeGridState.canScrollForward }
+            }
             ProgressiveEdgeBlur(
                 backdrop = backdrop,
                 isTop = true,
                 tintColor = pageBg,
+                visible = showTopBlur,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -298,6 +308,7 @@ fun MainScreen(
                 backdrop = backdrop,
                 isTop = false,
                 tintColor = pageBg,
+                visible = showBottomBlur,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -630,6 +641,7 @@ fun MainScreen(
                     platform = platform,
                     handler = handler,
                     onDismiss = { selectedAppForInfo = null },
+                    icon = appListViewModel.iconFor(info),
                 )
             }
 

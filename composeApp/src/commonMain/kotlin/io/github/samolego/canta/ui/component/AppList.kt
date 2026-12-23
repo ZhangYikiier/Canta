@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -117,6 +118,12 @@ fun AppList(
         }
     }
     val allowUnsafeUninstalls by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val allSelected by remember {
+        derivedStateOf {
+            appList.isNotEmpty() && appList.all { it.packageName in appListModel.selectedApps }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -124,11 +131,13 @@ fun AppList(
             .fillMaxHeight(),
     ) {
         if (onAppClick == null && showAppDialog != null) {
+            val info = showAppDialog!!
             AppInfoDialog(
-                appInfo = showAppDialog!!,
+                appInfo = info,
                 platform = platform,
                 handler = handler,
                 onDismiss = { showAppDialog = null },
+                icon = appListModel.iconFor(info),
             )
         }
 
@@ -160,23 +169,29 @@ fun AppList(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (showSelectAll) {
-                        item(key = "header_select_all", span = { GridItemSpan(maxLineSpan) }) {
-                            val visiblePackages = appList.map { it.packageName }
+                        item(
+                            key = "header_select_all",
+                            contentType = "header_select_all",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
                             SelectAllOption(
-                                checked = visiblePackages.isNotEmpty() &&
-                                    visiblePackages.all { it in appListModel.selectedApps },
+                                checked = allSelected,
                                 onCheckedChange = { selectAll ->
                                     if (selectAll) {
-                                        appListModel.selectedApps.addAll(visiblePackages)
+                                        appListModel.selectedApps.addAll(appList.map { it.packageName })
                                     } else {
-                                        visiblePackages.forEach { appListModel.selectedApps.remove(it) }
+                                        appList.forEach { appListModel.selectedApps.remove(it.packageName) }
                                     }
                                 }
                             )
                         }
                     }
                     if (selectedAppList.isNotEmpty()) {
-                        item(key = "header_selected_apps", span = { GridItemSpan(maxLineSpan) }) {
+                        item(
+                            key = "header_selected_apps",
+                            contentType = "header_selected_apps",
+                            span = { GridItemSpan(maxLineSpan) },
+                        ) {
                             Dropdown(
                                 title = stringResource(Res.string.selected_apps),
                                 subtitle = pluralStringResource(
@@ -208,12 +223,18 @@ fun AppList(
                                                 )
                                             }
                                         }
-                                        items(selectedAppList, key = { it.packageName }) { appInfo ->
+                                        items(
+                                            selectedAppList,
+                                            key = { it.packageName },
+                                            contentType = { "selected_app_tile" },
+                                        ) { appInfo ->
                                             Box(
                                                 modifier = Modifier.padding(vertical = 3.dp, horizontal = 12.dp)
                                             ) {
                                                 SelectedAppTile(
                                                     appInfo = appInfo,
+                                                    isDark = isDark,
+                                                    iconProvider = { appListModel.iconFor(appInfo) },
                                                     onCheckChanged = {
                                                         appListModel.selectedApps.remove(appInfo.packageName)
                                                     },
@@ -229,7 +250,11 @@ fun AppList(
                             )
                         }
                     }
-                    items(appList, key = { it.packageName }) { appInfo ->
+                    items(
+                        appList,
+                        key = { it.packageName },
+                        contentType = { "app_tile" },
+                    ) { appInfo ->
                         AppTile(
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(durationMillis = 220),
@@ -240,9 +265,10 @@ fun AppList(
                                 ),
                             ),
                             appInfo = appInfo,
-                            isSelected =
-                                appListModel.selectedApps.contains(appInfo.packageName),
+                            isSelected = appListModel.selectedApps.contains(appInfo.packageName),
                             enabled = appInfo.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls,
+                            isDark = isDark,
+                            iconProvider = { appListModel.iconFor(appInfo) },
                             onCheckChanged = { checked ->
                                 if (checked) {
                                     appListModel.selectedApps.add(appInfo.packageName)
@@ -253,7 +279,10 @@ fun AppList(
                             onShowDialog = { openAppInfo(appInfo) }
                         )
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item(
+                        contentType = "footer_spacer",
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }

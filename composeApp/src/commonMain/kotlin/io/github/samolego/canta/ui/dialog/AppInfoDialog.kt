@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
@@ -51,6 +52,7 @@ fun AppInfoDialog(
     platform: CantaPlatform,
     handler: CantaHandler,
     onDismiss: () -> Unit,
+    icon: ImageBitmap? = appInfo.icon,
 ) {
     val scope = rememberCoroutineScope()
     CantaDialog(
@@ -68,7 +70,7 @@ fun AppInfoDialog(
         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row {
                 AppIconImage(
-                    appIconImage = appInfo.icon,
+                    appIconImage = icon,
                     contentDescription = stringResource(Res.string.app_icon, appInfo.name),
                 )
                 Spacer(modifier = Modifier.size(8.dp))

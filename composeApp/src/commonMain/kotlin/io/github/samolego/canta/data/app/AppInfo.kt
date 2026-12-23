@@ -1,5 +1,6 @@
 package io.github.samolego.canta.data.app
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.samolego.canta.data.bloat.BloatData
 import io.github.samolego.canta.data.preset.PresetAppAction
@@ -10,6 +11,7 @@ import io.github.samolego.canta.packages.displayName
  * An app as shown in Canta: what the device reports about the package
  * ([details], identical on every platform) plus what Canta adds on top.
  */
+@Immutable
 data class AppInfo(
     val details: PackageDetails,
     val bloatData: BloatData? = null,

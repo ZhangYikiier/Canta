@@ -44,7 +44,7 @@ class AppListViewModelTest {
 
     private suspend fun viewModel() = AppListViewModel(handler, offlineBloatRepository())
 
-    private fun AppListViewModel.hasIcon() = apps.associate { it.packageName to (it.icon != null) }
+    private fun AppListViewModel.hasIcon() = apps.associate { it.packageName to (iconFor(it) != null) }
 
     @Test
     fun uninstallUpdatesOnlyTheAppsThatSucceeded() = runVmTest {

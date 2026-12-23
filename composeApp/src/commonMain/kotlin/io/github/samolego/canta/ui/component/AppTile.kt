@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
 import io.github.samolego.canta.data.app.AppInfo
 
+private val APP_TILE_SHAPE = RoundedCornerShape(18.dp)
+private val APP_ICON_SHAPE = RoundedCornerShape(12.dp)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppTile(
@@ -60,9 +63,9 @@ fun AppTile(
     showBorder: Boolean = isSelected,
     checkedColor: Color = MaterialTheme.colorScheme.primary,
     checkedBackgroundColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
+    isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+    iconProvider: () -> ImageBitmap? = { appInfo.icon },
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(18.dp)
     val baseColor = if (isDark) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
@@ -98,7 +101,7 @@ fun AppTile(
                 scaleX = scale
                 scaleY = scale
             },
-        shape = shape,
+        shape = APP_TILE_SHAPE,
         color = containerColor,
         border = BorderStroke(if (showBorder) 1.5.dp else 0.75.dp, borderColor),
         tonalElevation = 0.dp,
@@ -115,7 +118,10 @@ fun AppTile(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppIconImage(appInfo)
+            AppIconImage(
+                iconProvider = iconProvider,
+                contentDescription = appInfo.name,
+            )
             Spacer(modifier = Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
@@ -175,6 +181,8 @@ fun SelectedAppTile(
     appInfo: AppInfo,
     onCheckChanged: (Boolean) -> Unit,
     onShowDialog: () -> Unit,
+    isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+    iconProvider: () -> ImageBitmap? = { appInfo.icon },
 ) {
     AppTile(
         modifier = modifier,
@@ -185,6 +193,8 @@ fun SelectedAppTile(
         onShowDialog = onShowDialog,
         checkedColor = MaterialTheme.colorScheme.error,
         checkedBackgroundColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.36f),
+        isDark = isDark,
+        iconProvider = iconProvider,
     )
 }
 
@@ -201,6 +211,18 @@ fun AppIconImage(
     )
 }
 
+/** Reads [iconProvider] inside this leaf composable so streamed icons only recompose the icon itself. */
+@Composable
+fun AppIconImage(
+    iconProvider: () -> ImageBitmap?,
+    contentDescription: String,
+) {
+    AppIconImage(
+        appIconImage = iconProvider(),
+        contentDescription = contentDescription,
+    )
+}
+
 @Composable
 fun AppIconImage(
     appIconImage: ImageBitmap?,
@@ -213,7 +235,7 @@ fun AppIconImage(
             contentScale = ContentScale.Fit,
             modifier = Modifier
                 .size(APP_ICON_SIZE)
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(APP_ICON_SHAPE),
         )
     } else {
         Icon(

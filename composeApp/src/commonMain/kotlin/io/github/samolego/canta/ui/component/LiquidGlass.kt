@@ -3,6 +3,7 @@ package io.github.samolego.canta.ui.component
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -801,6 +803,8 @@ fun LiquidGlassFab(
  * Multi-stage masked progressive backdrop blur for the top and bottom screen edges.
  * Gradually transitions from full optical blur near the edge to crystal-sharp content inward
  * without hard seams, while keeping touch input 100% pass-through.
+ * When [visible] is false (e.g. list is at the edge or fits on screen), fades out and skips
+ * all offscreen blur passes completely.
  */
 @Composable
 fun ProgressiveEdgeBlur(
@@ -808,7 +812,15 @@ fun ProgressiveEdgeBlur(
     isTop: Boolean,
     tintColor: Color,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
 ) {
+    val blurAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "progressiveEdgeBlurAlpha",
+    )
+    if (blurAlpha <= 0.005f) return
+
     val wideMask = remember(isTop) {
         if (isTop) {
             Brush.verticalGradient(
@@ -865,12 +877,12 @@ fun ProgressiveEdgeBlur(
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    drawRect(brush = wideMask, blendMode = BlendMode.DstIn)
+                    drawRect(brush = wideMask, alpha = blurAlpha, blendMode = BlendMode.DstIn)
                 }
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { RectangleShape },
-                    effects = { blur(5.dp.toPx()) },
+                    effects = { blur(5.dp.toPx() * blurAlpha) },
                     highlight = { null },
                     shadow = { null },
                     innerShadow = { null },
@@ -886,12 +898,12 @@ fun ProgressiveEdgeBlur(
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    drawRect(brush = edgeMask, blendMode = BlendMode.DstIn)
+                    drawRect(brush = edgeMask, alpha = blurAlpha, blendMode = BlendMode.DstIn)
                 }
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { RectangleShape },
-                    effects = { blur(14.dp.toPx()) },
+                    effects = { blur(14.dp.toPx() * blurAlpha) },
                     highlight = { null },
                     shadow = { null },
                     innerShadow = { null },
@@ -902,7 +914,9 @@ fun ProgressiveEdgeBlur(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(tintBrush),
+                .drawBehind {
+                    drawRect(brush = tintBrush, alpha = blurAlpha)
+                },
         )
     }
 }
