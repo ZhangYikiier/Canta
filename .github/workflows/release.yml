@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_suffix:
-        description: "Optional release suffix (e.g. rc.1, rc.2). Leave empty for final release tag like v4.1.0."
+        description: "Optional release suffix (e.g. rc01, rc02). Leave empty for final release tag like v4.1.0."
         required: false
         default: ""
         type: string

@@ -72,7 +72,7 @@
 ## 版本命名规范
 
 - **应用内版本号**（系统「应用详情」与应用内「设置 (Settings)」页）：始终仅保留与上游同步的基础版本（如 `4.1.0`）。
-- **发行版与安装包文件名**：仅在 GitHub [发行版 (Releases)](https://github.com/ZhangYikiier/Canta/releases) 标签及 APK 文件名中使用 `rc.1`、`rc.2` 等标准 SemVer 点分隔后缀区分测试或迭代版本（例如 `v4.1.0-rc.1` / `canta-v4.1.0-rc.1-release.apk`），以确保 GitHub 页面按数值顺序正确排序。
+- **发行版与安装包文件名**：仅在 GitHub [发行版 (Releases)](https://github.com/ZhangYikiier/Canta/releases) 标签及 APK 文件名中使用两位补零后缀（如 `rc01`、`rc02` → `v4.1.0-rc01` / `canta-v4.1.0-rc01-release.apk`），以确保 GitHub 页面严格按版本顺序排列。
 - 每次迭代都会持续递增 `versionCode`，确保旧版本可直接覆盖升级，无需卸载重装。
 
 ## 安装包校验
@@ -111,7 +111,7 @@ Get-FileHash .\canta-v4.1.0-rcX-release.apk -Algorithm SHA256
   - `KEYSTORE_KEY_ALIAS`
   - `KEYSTORE_PASSWORD`
   - `KEYSTORE_KEY_PASSWORD`
-- **发布工作流**：手动触发 `Build & prepare draft Android release`（`.github/workflows/release.yml`）时，可填入 `release_suffix`（如 `rc.1`、`rc.2`；留空则为正式版 `v4.1.0`）以及是否标记为 `prerelease`。
+- **发布工作流**：手动触发 `Build & prepare draft Android release`（`.github/workflows/release.yml`）时，可填入 `release_suffix`（如 `rc01`、`rc02`；留空则为正式版 `v4.1.0`）以及是否标记为 `prerelease`。
 
 ## 致谢与参考
 
