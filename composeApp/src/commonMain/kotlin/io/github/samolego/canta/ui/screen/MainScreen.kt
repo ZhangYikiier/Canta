@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,6 +75,9 @@ import io.github.samolego.canta.generated.resources.fab_action_count
 import io.github.samolego.canta.generated.resources.fab_reinstall_count
 import io.github.samolego.canta.generated.resources.fab_unfreeze_count
 import io.github.samolego.canta.generated.resources.loading_badges
+import io.github.samolego.canta.generated.resources.preset_edit_added
+import io.github.samolego.canta.generated.resources.preset_edit_removed
+import io.github.samolego.canta.generated.resources.preset_edit_total
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CantaTopBar
@@ -97,6 +101,7 @@ import io.github.samolego.canta.ui.dialog.UninstallAppsDialog
 import io.github.samolego.canta.ui.menu.FiltersMenu
 import io.github.samolego.canta.ui.menu.MoreOptionsMenu
 import io.github.samolego.canta.ui.navigation.Screen
+import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
@@ -126,13 +131,14 @@ fun MainScreen(
     mainViewModel: MainViewModel,
     appListViewModel: AppListViewModel,
     settingsViewModel: SettingsViewModel,
-    presetEditMode: Boolean,
+    presetEditBaseline: Set<String>? = null,
     onPresetEditFinish: () -> Unit,
     onPresetEditCancel: () -> Unit = {},
     navigateToPage: (route: String) -> Unit,
     closeApp: () -> Unit,
     enableSelectAll: Boolean,
 ) {
+    val presetEditMode = presetEditBaseline != null
     val selectedAppsType = AppsType.entries[pagerState.currentPage]
     val coroutineScope = rememberCoroutineScope()
     var pageScrollJob by remember { mutableStateOf<Job?>(null) }
@@ -388,6 +394,81 @@ fun MainScreen(
                         )
                     }
                 }
+                val editBannerProgress by animateFloatAsState(
+                    targetValue = if (presetEditMode) 1f else 0f,
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
+                    label = "presetEditBannerProgress",
+                )
+                if (editBannerProgress > 0.005f) {
+                    val pillShape = RoundedCornerShape(percent = 50)
+                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val bannerTint = if (isDark) {
+                        Color(0xFF1E1E1E).copy(alpha = 0.58f)
+                    } else {
+                        Color(0xFFFCFCFC).copy(alpha = 0.62f)
+                    }
+                    val totalSelected = appListViewModel.selectedApps.size
+                    val baseline = presetEditBaseline.orEmpty()
+                    val addedCount = appListViewModel.selectedApps.count { it !in baseline }
+                    val removedCount = baseline.count { it !in appListViewModel.selectedApps }
+                    Row(
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .graphicsLayer {
+                                val s = lerp(0.92f, 1f, editBannerProgress)
+                                scaleX = s
+                                scaleY = s
+                                translationY = -10.dp.toPx() * (1f - editBannerProgress)
+                            }
+                            .liquidGlassSurface(
+                                backdrop = backdrop,
+                                shape = pillShape,
+                                blurRadius = 8.dp,
+                                refractionHeight = 6.dp,
+                                refractionAmount = 10.dp,
+                                tint = bannerTint,
+                                chromaticAberration = false,
+                                surfaceAlpha = editBannerProgress,
+                            )
+                            .clip(pillShape)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .alpha(editBannerProgress),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.preset_edit_total, totalSelected),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "·",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(Res.string.preset_edit_added, addedCount),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (addedCount > 0) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (addedCount > 0) GreenOk else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "·",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(Res.string.preset_edit_removed, removedCount),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (removedCount > 0) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (removedCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
 
             // Floating Liquid Glass action pill above the bottom bar.
@@ -418,7 +499,6 @@ fun MainScreen(
                     if (presetEditMode) {
                         PresetEditFAB(
                             onPresetEditFinish = onPresetEditFinish,
-                            selectedCount = currentCount,
                             backdrop = backdrop,
                             surfaceAlpha = actionPillProgress,
                         )

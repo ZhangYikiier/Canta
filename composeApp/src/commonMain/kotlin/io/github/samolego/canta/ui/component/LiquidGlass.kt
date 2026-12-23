@@ -511,6 +511,8 @@ fun LiquidActionPill(
     predictiveBackProgress: Float = 0f,
     swipeEdge: Int = 0,
     surfaceAlpha: Float = 1f,
+    height: Dp = 50.dp,
+    horizontalPadding: Dp = 18.dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -546,7 +548,7 @@ fun LiquidActionPill(
                 translationX = dragX + direction * 20.dp.toPx() * predictiveBackProgress
                 translationY = dragY + 12.dp.toPx() * predictiveBackProgress
             }
-            .height(50.dp)
+            .height(height)
             .liquidGlassSurface(
                 backdrop = backdrop,
                 shape = shape,
@@ -567,7 +569,7 @@ fun LiquidActionPill(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = horizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

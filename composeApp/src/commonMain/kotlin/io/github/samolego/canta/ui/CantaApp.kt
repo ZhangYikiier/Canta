@@ -45,8 +45,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
 import io.github.samolego.canta.generated.resources.dhizuku_permission_granted
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
-import io.github.samolego.canta.generated.resources.preset_apps_added
-import io.github.samolego.canta.generated.resources.preset_apps_already_included
+import io.github.samolego.canta.generated.resources.preset_edit_saved_summary
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.select_all_enabled
 import io.github.samolego.canta.generated.resources.select_all_tip
@@ -140,27 +139,21 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     mainViewModel = mainViewModel,
                     appListViewModel = appListViewModel,
                     settingsViewModel = settingsViewModel,
-                    presetEditMode = presetViewModel.editingPreset != null,
+                    presetEditBaseline = presetViewModel.editingPreset?.apps,
                     onPresetEditFinish = {
                         val preset = presetViewModel.editingPreset ?: return@MainScreen
-                        val selected = appListViewModel.selectedApps.toSet()
-                        if (selected.isEmpty()) {
-                            presetViewModel.editingPreset = null
-                            navController.navigate(Screen.Presets.route)
-                            return@MainScreen
-                        }
-                        val mergedApps = preset.apps + selected
-                        val addedCount = mergedApps.size - preset.apps.size
+                        val newApps = appListViewModel.selectedApps.toSet()
+                        val addedCount = newApps.count { it !in preset.apps }
+                        val removedCount = preset.apps.count { it !in newApps }
                         presetViewModel.setPresetApps(
                             preset = preset,
-                            newApps = mergedApps,
+                            newApps = newApps,
                             onSuccess = {
                                 appListViewModel.selectedApps.clear()
                                 presetViewModel.editingPreset = null
                                 coroutineScope.launch {
                                     platform.showMessage(
-                                        if (addedCount > 0) getString(Res.string.preset_apps_added, addedCount)
-                                        else getString(Res.string.preset_apps_already_included)
+                                        getString(Res.string.preset_edit_saved_summary, newApps.size, addedCount, removedCount)
                                     )
                                 }
                                 navController.navigate(Screen.Presets.route)
@@ -276,8 +269,10 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                         platform = platform,
                         presetViewModel = presetViewModel,
                         onNavigateBack = { appliedPreset ->
-                            if (presetViewModel.editingPreset != null) {
+                            val editing = presetViewModel.editingPreset
+                            if (editing != null) {
                                 appListViewModel.selectedApps.clear()
+                                appListViewModel.selectedApps.addAll(editing.apps)
                             } else {
                                 appliedPreset?.let { preset ->
                                     val byPackage = appListViewModel.apps.associateBy { it.packageName }

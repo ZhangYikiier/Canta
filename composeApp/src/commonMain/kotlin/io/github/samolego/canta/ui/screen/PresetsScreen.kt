@@ -1,8 +1,12 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,10 +28,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -35,10 +43,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,22 +58,34 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -75,6 +97,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.add_apps
 import io.github.samolego.canta.generated.resources.apply_preset
 import io.github.samolego.canta.generated.resources.cancel
+import io.github.samolego.canta.generated.resources.clear_search
 import io.github.samolego.canta.generated.resources.close
 import io.github.samolego.canta.generated.resources.create_preset
 import io.github.samolego.canta.generated.resources.delete
@@ -91,19 +114,28 @@ import io.github.samolego.canta.generated.resources.preset_delete_error
 import io.github.samolego.canta.generated.resources.preset_deleted
 import io.github.samolego.canta.generated.resources.preset_overview
 import io.github.samolego.canta.generated.resources.preset_overview_empty
+import io.github.samolego.canta.generated.resources.preset_overview_no_matches
+import io.github.samolego.canta.generated.resources.preset_overview_search_hint
 import io.github.samolego.canta.generated.resources.preset_overview_title
+import io.github.samolego.canta.generated.resources.preset_remove_apps_confirm
+import io.github.samolego.canta.generated.resources.preset_remove_apps_title
+import io.github.samolego.canta.generated.resources.preset_remove_count
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.presets
 import io.github.samolego.canta.generated.resources.presets_description
-import io.github.samolego.canta.generated.resources.remove_from_preset
+import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.generated.resources.share
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidActionPill
+import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
+import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
+import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.text.IconText
 import io.github.samolego.canta.ui.dialog.preset.ImportPresetDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetCreateDialog
@@ -369,10 +401,10 @@ fun PresetsScreen(
                         preset = livePreset,
                         allApps = appListViewModel.apps,
                         onDismiss = { overviewPresetUuid = null },
-                        onRemoveApp = { pkg ->
+                        onRemoveApps = { removedSet ->
                             presetViewModel.setPresetApps(
                                 preset = livePreset,
-                                newApps = livePreset.apps - pkg,
+                                newApps = livePreset.apps - removedSet,
                                 onSuccess = {},
                                 onError = { platform.showMessage(presetSaveErrorText) },
                             )
@@ -438,7 +470,7 @@ private fun PresetOverviewDialog(
     preset: CantaPresetData,
     allApps: List<AppInfo>,
     onDismiss: () -> Unit,
-    onRemoveApp: (String) -> Unit,
+    onRemoveApps: (Set<String>) -> Unit,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
@@ -446,125 +478,175 @@ private fun PresetOverviewDialog(
         preset.apps.sortedBy { pkg -> (appsByPackage[pkg]?.name ?: pkg).lowercase() }
     }
 
+    var searchActive by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val selectedForRemoval = remember(preset.uuid) { mutableStateSetOf<String>() }
+    var lastRemoveCount by remember { mutableIntStateOf(0) }
+    var showRemoveConfirm by remember { mutableStateOf(false) }
+
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(preset.apps) {
+        selectedForRemoval.retainAll(preset.apps)
+    }
+    if (selectedForRemoval.isNotEmpty()) {
+        lastRemoveCount = selectedForRemoval.size
+    }
+
+    PlatformPredictiveBackHandler(
+        enabled = searchActive && !showRemoveConfirm,
+        onProgress = { _, _ -> },
+        onCancel = {},
+        onBack = {
+            keyboardController?.hide()
+            searchActive = false
+            searchQuery = ""
+        },
+    )
+
+    val trimmedQuery = searchQuery.trim()
+    val filteredPackages = remember(sortedPackages, appsByPackage, trimmedQuery) {
+        if (trimmedQuery.isEmpty()) {
+            sortedPackages
+        } else {
+            sortedPackages.filter { pkg ->
+                pkg.contains(trimmedQuery, ignoreCase = true) ||
+                    appsByPackage[pkg]?.name?.contains(trimmedQuery, ignoreCase = true) == true
+            }
+        }
+    }
+
+    val edgeTint = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFAF9FC)
+    val overviewListBackdrop = rememberLayerBackdrop {
+        drawRect(edgeTint)
+        drawContent()
+    }
+
     CantaDialog(
         onDismissRequest = onDismiss,
-        title = stringResource(Res.string.preset_overview_title),
         widthFraction = WIDE_DIALOG_WIDTH,
-        buttons = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.close))
-            }
-        },
+        dismissible = !searchActive && !showRemoveConfirm,
+        contentPadding = 0.dp,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "${preset.name} · ${pluralStringResource(Res.plurals.num_selected_apps, preset.apps.size, preset.apps.size)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                if (preset.description.isNotBlank()) {
-                    Text(
-                        text = preset.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            if (sortedPackages.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 28.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.preset_overview_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(sortedPackages, key = { it }) { pkg ->
-                        val info = appsByPackage[pkg]
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isDark) {
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f)
-                            },
-                            border = BorderStroke(
-                                0.5.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.40f),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 320.dp, max = 560.dp),
+        ) {
+            // Scrollable app list layer captured into nested backdrop for progressive blur & glass controls.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(540.dp)
+                    .layerBackdrop(overviewListBackdrop),
+            ) {
+                if (filteredPackages.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 96.dp, bottom = 80.dp, start = 24.dp, end = 24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (preset.apps.isEmpty()) Res.string.preset_overview_empty
+                                else Res.string.preset_overview_no_matches
                             ),
-                        ) {
-                            Row(
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 96.dp,
+                            bottom = 82.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(filteredPackages, key = { it }) { pkg ->
+                            val info = appsByPackage[pkg]
+                            val isSelected = pkg in selectedForRemoval
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(36.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    val iconBitmap = info?.icon
-                                    if (iconBitmap != null) {
-                                        Image(
-                                            bitmap = iconBitmap,
-                                            contentDescription = info.name,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(RoundedCornerShape(9.dp)),
-                                        )
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        if (isSelected) selectedForRemoval.remove(pkg)
+                                        else selectedForRemoval.add(pkg)
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                color = when {
+                                    isSelected -> MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.42f else 0.55f)
+                                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+                                    else -> MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.80f)
+                                },
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.dp else 0.5.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
                                     } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Android,
-                                            contentDescription = pkg,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                                            modifier = Modifier.size(32.dp),
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.40f)
+                                    },
+                                ),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(36.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        val iconBitmap = info?.icon
+                                        if (iconBitmap != null) {
+                                            Image(
+                                                bitmap = iconBitmap,
+                                                contentDescription = info.name,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .clip(RoundedCornerShape(9.dp)),
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Default.Android,
+                                                contentDescription = pkg,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                                modifier = Modifier.size(32.dp),
+                                            )
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = info?.name ?: pkg,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = pkg,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = info?.name ?: pkg,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = pkg,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { onRemoveApp(pkg) },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = stringResource(Res.string.remove_from_preset),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
+                                    Checkbox(
+                                        checked = isSelected,
+                                        onCheckedChange = { checked ->
+                                            if (checked) selectedForRemoval.add(pkg)
+                                            else selectedForRemoval.remove(pkg)
+                                        },
                                     )
                                 }
                             }
@@ -572,6 +654,234 @@ private fun PresetOverviewDialog(
                     }
                 }
             }
+
+            // Multi-stage progressive edge blur at top and bottom of the overview list.
+            ProgressiveEdgeBlur(
+                backdrop = overviewListBackdrop,
+                isTop = true,
+                tintColor = edgeTint,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(98.dp),
+            )
+            ProgressiveEdgeBlur(
+                backdrop = overviewListBackdrop,
+                isTop = false,
+                tintColor = edgeTint,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(82.dp),
+            )
+
+            // Floating header with title + Liquid Glass search toggle / expanded search pill.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+            ) {
+                if (!searchActive) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(Res.string.preset_overview_title),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${preset.name} · ${pluralStringResource(Res.plurals.num_selected_apps, preset.apps.size, preset.apps.size)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        LiquidGlassFab(
+                            icon = Icons.Default.Search,
+                            contentDescription = stringResource(Res.string.search),
+                            backdrop = overviewListBackdrop,
+                            size = 42.dp,
+                            onClick = { searchActive = true },
+                        )
+                    }
+                } else {
+                    LaunchedEffect(Unit) {
+                        withFrameNanos { }
+                        focusRequester.requestFocus()
+                        keyboardController?.show()
+                    }
+                    val pillShape = RoundedCornerShape(percent = 50)
+                    val searchTint = if (isDark) {
+                        Color(0xFF1E1E1E).copy(alpha = 0.62f)
+                    } else {
+                        Color(0xFFFFFFFF).copy(alpha = 0.66f)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .liquidGlassSurface(
+                                backdrop = overviewListBackdrop,
+                                shape = pillShape,
+                                blurRadius = 6.dp,
+                                refractionHeight = 8.dp,
+                                refractionAmount = 12.dp,
+                                tint = searchTint,
+                                chromaticAberration = false,
+                            )
+                            .clip(pillShape)
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                keyboardController?.hide()
+                                searchActive = false
+                                searchQuery = ""
+                            },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(Res.string.close),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = stringResource(Res.string.preset_overview_search_hint),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(focusRequester),
+                            )
+                        }
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { searchQuery = "" },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = stringResource(Res.string.clear_search),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Floating bottom Liquid Glass actions: bottom-left Delete (N) and bottom-right Close.
+            val deleteProgress by animateFloatAsState(
+                targetValue = if (selectedForRemoval.isNotEmpty()) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+                label = "overviewDeleteProgress",
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                if (deleteProgress > 0.005f) {
+                    val displayCount = if (selectedForRemoval.isNotEmpty()) selectedForRemoval.size else lastRemoveCount
+                    LiquidActionPill(
+                        label = stringResource(Res.string.preset_remove_count, displayCount),
+                        icon = Icons.Default.Delete,
+                        isOperating = false,
+                        tint = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        backdrop = overviewListBackdrop,
+                        surfaceAlpha = deleteProgress,
+                        height = 44.dp,
+                        horizontalPadding = 16.dp,
+                        onClick = { showRemoveConfirm = true },
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .graphicsLayer {
+                                val s = lerp(0.86f, 1f, deleteProgress)
+                                scaleX = s
+                                scaleY = s
+                                translationY = 12.dp.toPx() * (1f - deleteProgress)
+                            },
+                    )
+                }
+
+                LiquidActionPill(
+                    label = stringResource(Res.string.close),
+                    icon = Icons.Default.Close,
+                    isOperating = false,
+                    tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    backdrop = overviewListBackdrop,
+                    height = 44.dp,
+                    horizontalPadding = 16.dp,
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
+        }
+    }
+
+    if (showRemoveConfirm) {
+        val confirmCount = selectedForRemoval.size
+        CantaDialog(
+            onDismissRequest = { showRemoveConfirm = false },
+            title = stringResource(Res.string.preset_remove_apps_title),
+            buttons = {
+                TextButton(onClick = { showRemoveConfirm = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+                Button(
+                    onClick = {
+                        val toRemove = selectedForRemoval.toSet()
+                        showRemoveConfirm = false
+                        selectedForRemoval.clear()
+                        onRemoveApps(toRemove)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Text(stringResource(Res.string.delete))
+                }
+            },
+        ) {
+            Text(
+                text = stringResource(Res.string.preset_remove_apps_confirm, preset.name, confirmCount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

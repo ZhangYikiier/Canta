@@ -44,10 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
@@ -69,6 +71,7 @@ fun CantaDialog(
     widthFraction: Float? = null,
     dismissible: Boolean = true,
     scrollable: Boolean = false,
+    contentPadding: Dp = 24.dp,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -194,6 +197,7 @@ fun CantaDialog(
                         chromaticAberration = false,
                         surfaceAlpha = cardAlpha,
                     )
+                    .clip(shape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -209,7 +213,7 @@ fun CantaDialog(
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         )
-                        .padding(24.dp)
+                        .padding(contentPadding)
                         .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                     content = cardBody,
                 )
@@ -242,7 +246,7 @@ fun CantaDialog(
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         )
-                        .padding(24.dp)
+                        .padding(contentPadding)
                         .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                     content = cardBody,
                 )

@@ -15,14 +15,12 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun PresetEditFAB(
     onPresetEditFinish: () -> Unit,
-    selectedCount: Int = 0,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
     surfaceAlpha: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
-    val saveLabel = stringResource(Res.string.save)
     LiquidActionPill(
-        label = if (selectedCount > 0) "$saveLabel (+$selectedCount)" else saveLabel,
+        label = stringResource(Res.string.save),
         icon = Icons.Default.Save,
         isOperating = false,
         tint = MaterialTheme.colorScheme.tertiaryContainer,
