@@ -60,14 +60,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -88,6 +91,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceAtMost
+import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -155,6 +160,7 @@ import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LiquidGlassFab
+import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
@@ -174,6 +180,11 @@ import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tanh
 
 @Composable
 private fun PresetAppAction.label(): String = stringResource(
@@ -866,6 +877,8 @@ private fun PresetOverviewDialog(
     }
 
     var searchActive by remember { mutableStateOf(false) }
+    var searchBackProgress by remember { mutableFloatStateOf(0f) }
+    var searchBackEdge by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     val selectedForRemoval = remember(preset.uuid) { mutableStateSetOf<String>() }
     var lastRemoveCount by remember { mutableIntStateOf(0) }
@@ -873,6 +886,7 @@ private fun PresetOverviewDialog(
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val animationScope = rememberCoroutineScope()
 
     val modeLabels = mapOf(
         PresetAppAction.UNINSTALL to stringResource(Res.string.preset_mode_uninstall),
@@ -890,13 +904,23 @@ private fun PresetOverviewDialog(
 
     PlatformPredictiveBackHandler(
         enabled = searchActive && !showRemoveConfirm,
-        onProgress = { _, _ -> },
-        onCancel = {},
+        onProgress = { progress, edge ->
+            searchBackProgress = progress
+            searchBackEdge = edge
+        },
+        onCancel = { searchBackProgress = 0f },
         onBack = {
+            searchBackProgress = 0f
             keyboardController?.hide()
             searchActive = false
             searchQuery = ""
         },
+    )
+
+    val searchProgress by animateFloatAsState(
+        targetValue = if (searchActive) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
+        label = "presetOverviewSearchProgress",
     )
 
     val trimmedQuery = searchQuery.trim()
@@ -1105,14 +1129,27 @@ private fun PresetOverviewDialog(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
             ) {
-                if (!searchActive) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val headerAlpha = (1f - searchProgress * (1f - 0.35f * searchBackProgress)).fastCoerceIn(0f, 1f)
+                if (headerAlpha > 0.005f) {
+                    Column(
+                        modifier = Modifier.graphicsLayer {
+                            val s = lerp(1f, 0.96f, searchProgress * (1f - 0.5f * searchBackProgress))
+                            scaleX = s
+                            scaleY = s
+                        },
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp)
+                                    .alpha(headerAlpha),
+                            ) {
                                 Text(
                                     text = stringResource(Res.string.preset_overview_title),
                                     style = MaterialTheme.typography.headlineSmall,
@@ -1132,7 +1169,8 @@ private fun PresetOverviewDialog(
                                 contentDescription = stringResource(Res.string.search),
                                 backdrop = overviewListBackdrop,
                                 size = 42.dp,
-                                onClick = { searchActive = true },
+                                surfaceAlpha = headerAlpha,
+                                onClick = { if (!searchActive) searchActive = true },
                             )
                         }
                         Text(
@@ -1141,13 +1179,19 @@ private fun PresetOverviewDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.alpha(headerAlpha),
                         )
                     }
-                } else {
-                    LaunchedEffect(Unit) {
-                        withFrameNanos { }
-                        focusRequester.requestFocus()
-                        keyboardController?.show()
+                }
+                if (searchProgress > 0.005f) {
+                    LaunchedEffect(searchActive) {
+                        if (searchActive) {
+                            withFrameNanos { }
+                            runCatching { focusRequester.requestFocus() }
+                            keyboardController?.show()
+                        } else {
+                            keyboardController?.hide()
+                        }
                     }
                     val pillShape = RoundedCornerShape(percent = 50)
                     val searchTint = if (isDark) {
@@ -1155,10 +1199,30 @@ private fun PresetOverviewDialog(
                     } else {
                         Color(0xFFFFFFFF).copy(alpha = 0.66f)
                     }
+                    val direction = if (searchBackEdge == 0) 1f else -1f
+                    val searchAlpha = (searchProgress * (1f - 0.35f * searchBackProgress)).fastCoerceIn(0f, 1f)
+                    val searchHighlight = remember(animationScope) {
+                        LiquidInteractiveHighlight(animationScope = animationScope)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
+                            .graphicsLayer {
+                                val offset = searchHighlight.offset
+                                val p = searchHighlight.pressProgress
+                                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
+                                val angle = atan2(offset.y, offset.x)
+
+                                val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * searchBackProgress)
+                                translationX = dragX + direction * 18.dp.toPx() * searchBackProgress
+                                translationY = dragY
+                                scaleX = baseScale * (1f + 0.025f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
+                                scaleY = baseScale * (1f + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
+                            }
                             .liquidGlassSurface(
                                 backdrop = overviewListBackdrop,
                                 shape = pillShape,
@@ -1167,19 +1231,25 @@ private fun PresetOverviewDialog(
                                 refractionAmount = 12.dp,
                                 tint = searchTint,
                                 chromaticAberration = false,
+                                surfaceAlpha = searchAlpha,
                             )
                             .clip(pillShape)
+                            .then(searchHighlight.modifier)
+                            .then(searchHighlight.gestureModifier)
                             .padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         IconButton(
                             onClick = {
+                                searchBackProgress = 0f
                                 keyboardController?.hide()
                                 searchActive = false
                                 searchQuery = ""
                             },
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .alpha(searchAlpha),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -1189,7 +1259,9 @@ private fun PresetOverviewDialog(
                             )
                         }
                         Box(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .alpha(searchAlpha),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             if (searchQuery.isEmpty()) {
@@ -1218,7 +1290,9 @@ private fun PresetOverviewDialog(
                         if (searchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = { searchQuery = "" },
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .alpha(searchAlpha),
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Clear,

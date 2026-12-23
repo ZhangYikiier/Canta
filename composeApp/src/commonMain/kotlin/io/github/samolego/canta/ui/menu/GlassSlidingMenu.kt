@@ -144,18 +144,27 @@ fun GlassSlidingMenuList(
 
     val slideSpring = remember { spring<Float>(dampingRatio = 0.82f, stiffness = 540f) }
     val alphaSpring = remember { spring<Float>(dampingRatio = 0.90f, stiffness = 600f) }
+    val edgeMarginPx = with(density) { 8.dp.toPx() }
 
-    fun hitTest(y: Float, count: Int): Int? {
+    fun hitTest(pos: Offset, boxSize: IntSize, count: Int): Int? {
         if (count <= 0 || itemBounds.isEmpty()) return null
+        if (
+            pos.x < -edgeMarginPx ||
+            pos.x > boxSize.width + edgeMarginPx ||
+            pos.y < -edgeMarginPx ||
+            pos.y > boxSize.height + edgeMarginPx
+        ) {
+            return null
+        }
         var nearestIdx: Int? = null
         var nearestDist = Float.MAX_VALUE
         for (i in 0 until count) {
             val bounds = itemBounds[i] ?: continue
             val top = bounds.first
             val bottom = top + bounds.second
-            if (y in top..bottom) return i
+            if (pos.y in top..bottom) return i
             val center = top + bounds.second * 0.5f
-            val dist = abs(y - center)
+            val dist = abs(pos.y - center)
             if (dist < nearestDist) {
                 nearestDist = dist
                 nearestIdx = i
@@ -170,7 +179,7 @@ fun GlassSlidingMenuList(
                 val down = awaitFirstDown(requireUnconsumed = false)
                 down.consume()
                 val downPos = down.position
-                val startIdx = hitTest(downPos.y, currentEntries.size)
+                val startIdx = hitTest(downPos, size, currentEntries.size)
                 hoveredIndex = startIdx
 
                 if (startIdx != null) {
@@ -195,27 +204,38 @@ fun GlassSlidingMenuList(
                             pillJob = coroutineScope.launch {
                                 pillAlphaAnim.animateTo(0f, alphaSpring)
                             }
+                            change.consume()
                             if (finalIdx != null && finalIdx in currentEntries.indices) {
-                                change.consume()
                                 currentEntries[finalIdx].onActivate()
                             }
                             return@awaitEachGesture
                         }
 
-                        // Keep sliding highlight tracking across the entire screen regardless of horizontal drift.
-                        val nextIdx = hitTest(change.position.y, currentEntries.size)
+                        val nextIdx = hitTest(change.position, size, currentEntries.size)
+                        val prevIdx = hoveredIndex
 
-                        if (nextIdx != hoveredIndex) {
+                        if (nextIdx != prevIdx) {
                             hoveredIndex = nextIdx
                             if (nextIdx != null) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 itemBounds[nextIdx]?.let { (top, height) ->
                                     pillJob?.cancel()
                                     pillJob = coroutineScope.launch {
-                                        launch { pillTopAnim.animateTo(top, slideSpring) }
-                                        launch { pillHeightAnim.animateTo(height, slideSpring) }
-                                        launch { pillAlphaAnim.animateTo(1f, alphaSpring) }
+                                        if (prevIdx == null) {
+                                            pillTopAnim.snapTo(top)
+                                            pillHeightAnim.snapTo(height)
+                                            pillAlphaAnim.animateTo(1f, alphaSpring)
+                                        } else {
+                                            launch { pillTopAnim.animateTo(top, slideSpring) }
+                                            launch { pillHeightAnim.animateTo(height, slideSpring) }
+                                            launch { pillAlphaAnim.animateTo(1f, alphaSpring) }
+                                        }
                                     }
+                                }
+                            } else {
+                                pillJob?.cancel()
+                                pillJob = coroutineScope.launch {
+                                    pillAlphaAnim.animateTo(0f, alphaSpring)
                                 }
                             }
                         }
@@ -411,7 +431,7 @@ fun GlassScrollableMenuList(
 /**
  * In-window Liquid Glass popover menu anchored below an arbitrary root coordinate
  * (`anchorBottomEnd`), matching `MoreOptionsMenu` / `FiltersMenu` with elastic 2D drag,
- * full-screen vertical sliding highlight, spring expansion, and predictive back.
+ * vertical sliding highlight (clears selection when dragged outside), spring expansion, and predictive back.
  */
 @Composable
 fun LiquidGlassAnchoredMenu(

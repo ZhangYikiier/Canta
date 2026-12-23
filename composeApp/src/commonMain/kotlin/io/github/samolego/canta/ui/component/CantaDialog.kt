@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -153,6 +154,8 @@ fun CantaDialog(
     val motionModifier = baseMotionModifier.graphicsLayer {
         this.alpha = cardAlpha
     }
+    val scrollState = rememberScrollState()
+    val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
 
     if (backdrop != null) {
         val glassTint = if (isDark) {
@@ -217,7 +220,7 @@ fun CantaDialog(
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         )
-                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        .then(if (scrollable) Modifier.verticalScroll(scrollState, enabled = canScroll) else Modifier)
                         .padding(contentPadding),
                     content = cardBody,
                 )
@@ -250,7 +253,7 @@ fun CantaDialog(
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         )
-                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        .then(if (scrollable) Modifier.verticalScroll(scrollState, enabled = canScroll) else Modifier)
                         .padding(contentPadding),
                     content = cardBody,
                 )
