@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.kyant.backdrop.isRuntimeShaderSupported
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -318,15 +320,20 @@ class LiquidInteractiveHighlight(
     private val ambientAlpha: Float = 0.08f,
     private val maxHighlightAlpha: Float = 0.16f,
 ) {
-    private val pressProgressAnimationSpec = spring(0.55f, 320f, 0.001f)
-    private val positionAnimationSpec = spring(0.55f, 320f, Offset.VisibilityThreshold)
+    private val pressProgressAnimationSpec = spring(0.65f, 480f, 0.001f)
+    private val releaseOffsetAnimationSpec = spring(0.66f, 420f, Offset.VisibilityThreshold)
 
     private val pressProgressAnimation = Animatable(0f, 0.001f)
-    private val positionAnimation = Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
+    private val springOffsetAnimation = Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
 
     private var startPosition = Offset.Zero
+    private var activeDragOffset by mutableStateOf(Offset.Zero)
+    private var isPointerActive by mutableStateOf(false)
+    private var pressJob: Job? = null
+    private var releaseJob: Job? = null
+
     val pressProgress: Float get() = pressProgressAnimation.value
-    val offset: Offset get() = positionAnimation.value - startPosition
+    val offset: Offset get() = if (isPointerActive) activeDragOffset else springOffsetAnimation.value
 
     private val shader = if (isRuntimeShaderSupported()) {
         RuntimeShader(
@@ -355,7 +362,7 @@ half4 main(float2 coord) {
                 }
                 if (maxHighlightAlpha > 0f) {
                     shader.apply {
-                        val pos = position(size, positionAnimation.value)
+                        val pos = position(size, startPosition + offset)
                         setFloatUniform("size", size.width, size.height)
                         setColorUniform("color", Color.White.copy(alpha = maxHighlightAlpha * progress))
                         setFloatUniform("radius", size.minDimension * 1.45f)
@@ -380,26 +387,44 @@ half4 main(float2 coord) {
     val gestureModifier: Modifier = Modifier.pointerInput(animationScope) {
         inspectDragGestures(
             onDragStart = { down ->
-                startPosition = down.position
-                animationScope.launch {
-                    launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
-                    launch { positionAnimation.snapTo(startPosition) }
+                val existingOffset = if (isPointerActive) activeDragOffset else springOffsetAnimation.value
+                releaseJob?.cancel()
+                pressJob?.cancel()
+                startPosition = down.position - existingOffset
+                activeDragOffset = existingOffset
+                isPointerActive = true
+                pressJob = animationScope.launch {
+                    pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec)
                 }
             },
             onDragEnd = { _, _ ->
-                animationScope.launch {
-                    launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-                    launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
+                val releaseStart = activeDragOffset
+                releaseJob?.cancel()
+                pressJob?.cancel()
+                releaseJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    springOffsetAnimation.snapTo(releaseStart)
+                    isPointerActive = false
+                    springOffsetAnimation.animateTo(Offset.Zero, releaseOffsetAnimationSpec)
+                }
+                pressJob = animationScope.launch {
+                    pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec)
                 }
             },
             onDragCancel = {
-                animationScope.launch {
-                    launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-                    launch { positionAnimation.animateTo(startPosition, positionAnimationSpec) }
+                val releaseStart = activeDragOffset
+                releaseJob?.cancel()
+                pressJob?.cancel()
+                releaseJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    springOffsetAnimation.snapTo(releaseStart)
+                    isPointerActive = false
+                    springOffsetAnimation.animateTo(Offset.Zero, releaseOffsetAnimationSpec)
+                }
+                pressJob = animationScope.launch {
+                    pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec)
                 }
             },
         ) { change, _ ->
-            animationScope.launch { positionAnimation.snapTo(change.position) }
+            activeDragOffset = change.position - startPosition
         }
     }
 }

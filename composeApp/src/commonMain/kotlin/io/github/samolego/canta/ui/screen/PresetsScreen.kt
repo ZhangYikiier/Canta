@@ -1208,6 +1208,7 @@ private fun PresetOverviewDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
+                            .then(searchHighlight.gestureModifier)
                             .graphicsLayer {
                                 val offset = searchHighlight.offset
                                 val p = searchHighlight.pressProgress
@@ -1235,7 +1236,6 @@ private fun PresetOverviewDialog(
                             )
                             .clip(pillShape)
                             .then(searchHighlight.modifier)
-                            .then(searchHighlight.gestureModifier)
                             .padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),

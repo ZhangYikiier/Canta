@@ -71,7 +71,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
@@ -82,11 +81,43 @@ import io.github.samolego.canta.ui.component.liquidGlassSurface
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.tanh
+
+/**
+ * Shared responsive 2D elastic drag transform for Liquid Glass popover menus.
+ * Keeps [LiquidInteractiveHighlight.gestureModifier] outside [graphicsLayer] so
+ * card displacement never feeds back into pointer coordinates.
+ */
+internal fun Modifier.liquidMenuDragTransform(
+    highlight: LiquidInteractiveHighlight,
+    enterScale: Float,
+    backProgress: Float,
+    restTransformOrigin: TransformOrigin,
+): Modifier = this
+    .then(highlight.gestureModifier)
+    .graphicsLayer {
+        val offset = highlight.offset
+        val p = highlight.pressProgress
+        val maxOffset = 34.dp.toPx().coerceAtLeast(1f)
+        val dragX = maxOffset * tanh(0.22f * offset.x / maxOffset)
+        val dragY = maxOffset * tanh(0.22f * offset.y / maxOffset)
+        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+        val stretchX = 0.022f * normX - 0.008f * normY
+        val stretchY = 0.022f * normY - 0.008f * normX
+
+        val baseScale = enterScale * (1f - 0.12f * backProgress)
+        translationX = dragX
+        translationY = dragY
+        scaleX = baseScale * (1f + 0.018f * p + stretchX)
+        scaleY = baseScale * (1f + 0.018f * p + stretchY)
+        transformOrigin = if (enterScale < 0.999f || backProgress > 0.001f) {
+            restTransformOrigin
+        } else {
+            TransformOrigin.Center
+        }
+    }
 
 /**
  * Entry rendered inside [GlassSlidingMenuList], supporting both instant taps and
@@ -142,17 +173,19 @@ fun GlassSlidingMenuList(
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
     }
 
-    val slideSpring = remember { spring<Float>(dampingRatio = 0.82f, stiffness = 540f) }
-    val alphaSpring = remember { spring<Float>(dampingRatio = 0.90f, stiffness = 600f) }
-    val edgeMarginPx = with(density) { 8.dp.toPx() }
+    val slideSpring = remember { spring<Float>(dampingRatio = 0.86f, stiffness = 1100f) }
+    val alphaSpring = remember { spring<Float>(dampingRatio = 0.90f, stiffness = 900f) }
+    val enterMarginPx = with(density) { 6.dp.toPx() }
+    val exitMarginPx = with(density) { 14.dp.toPx() }
 
-    fun hitTest(pos: Offset, boxSize: IntSize, count: Int): Int? {
+    fun hitTest(pos: Offset, boxSize: IntSize, count: Int, isCurrentlyInside: Boolean): Int? {
         if (count <= 0 || itemBounds.isEmpty()) return null
+        val margin = if (isCurrentlyInside) exitMarginPx else enterMarginPx
         if (
-            pos.x < -edgeMarginPx ||
-            pos.x > boxSize.width + edgeMarginPx ||
-            pos.y < -edgeMarginPx ||
-            pos.y > boxSize.height + edgeMarginPx
+            pos.x < -margin ||
+            pos.x > boxSize.width + margin ||
+            pos.y < -margin ||
+            pos.y > boxSize.height + margin
         ) {
             return null
         }
@@ -179,7 +212,7 @@ fun GlassSlidingMenuList(
                 val down = awaitFirstDown(requireUnconsumed = false)
                 down.consume()
                 val downPos = down.position
-                val startIdx = hitTest(downPos, size, currentEntries.size)
+                val startIdx = hitTest(downPos, size, currentEntries.size, isCurrentlyInside = false)
                 hoveredIndex = startIdx
 
                 if (startIdx != null) {
@@ -211,8 +244,13 @@ fun GlassSlidingMenuList(
                             return@awaitEachGesture
                         }
 
-                        val nextIdx = hitTest(change.position, size, currentEntries.size)
                         val prevIdx = hoveredIndex
+                        val nextIdx = hitTest(
+                            change.position,
+                            size,
+                            currentEntries.size,
+                            isCurrentlyInside = prevIdx != null,
+                        )
 
                         if (nextIdx != prevIdx) {
                             hoveredIndex = nextIdx
@@ -220,8 +258,9 @@ fun GlassSlidingMenuList(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 itemBounds[nextIdx]?.let { (top, height) ->
                                     pillJob?.cancel()
+                                    val shouldSnap = prevIdx == null && pillAlphaAnim.value < 0.08f
                                     pillJob = coroutineScope.launch {
-                                        if (prevIdx == null) {
+                                        if (shouldSnap) {
                                             pillTopAnim.snapTo(top)
                                             pillHeightAnim.snapTo(height)
                                             pillAlphaAnim.animateTo(1f, alphaSpring)
@@ -264,7 +303,10 @@ fun GlassSlidingMenuList(
                     .fillMaxWidth()
                     .height(with(density) { pillHeightAnim.value.coerceAtLeast(0f).toDp() })
                     .graphicsLayer {
+                        val pillScale = lerp(0.95f, 1f, pillAlphaAnim.value)
                         translationY = pillTopAnim.value
+                        scaleX = pillScale
+                        scaleY = pillScale
                         alpha = pillAlphaAnim.value
                     }
                     .background(pillFillColor, pillShape)
@@ -522,23 +564,12 @@ fun LiquidGlassAnchoredMenu(
                 }
                 .width(width)
                 .onSizeChanged { menuSize = it }
-                .graphicsLayer {
-                    val offset = menuHighlight.offset
-                    val p = menuHighlight.pressProgress
-                    val maxOffset = 72.dp.toPx().coerceAtLeast(1f)
-                    val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                    val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                    val maxDragScale = 4.dp.toPx() / size.minDimension.coerceAtLeast(1f)
-                    val angle = atan2(offset.y, offset.x)
-
-                    val enterScale = lerp(0.76f, 1f, menuProgress)
-                    val backScale = 1f - 0.12f * backProgress
-                    translationX = dragX
-                    translationY = dragY
-                    scaleX = enterScale * backScale * (1f + 0.02f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
-                    scaleY = enterScale * backScale * (1f + 0.02f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
-                    transformOrigin = TransformOrigin(0.92f, 0f)
-                }
+                .liquidMenuDragTransform(
+                    highlight = menuHighlight,
+                    enterScale = lerp(0.76f, 1f, menuProgress),
+                    backProgress = backProgress,
+                    restTransformOrigin = TransformOrigin(0.92f, 0f),
+                )
                 .liquidGlassSurface(
                     backdrop = backdrop,
                     shape = shape,
@@ -551,7 +582,6 @@ fun LiquidGlassAnchoredMenu(
                 )
                 .clip(shape)
                 .then(menuHighlight.modifier)
-                .then(menuHighlight.gestureModifier)
                 .padding(horizontal = 6.dp, vertical = 6.dp),
         ) {
             Box(modifier = Modifier.alpha(effectiveAlpha)) {
@@ -578,7 +608,7 @@ fun GlassMenuActionRow(
 ) {
     val itemScale by animateFloatAsState(
         targetValue = if (isHovered) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 850f),
         label = "anchoredMenuItemHoverScale",
     )
     val accentColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary

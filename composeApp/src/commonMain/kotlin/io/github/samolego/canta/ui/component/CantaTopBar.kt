@@ -161,6 +161,7 @@ fun CantaTopBar(
                 Box(
                     modifier = Modifier
                         .height(48.dp)
+                        .then(titleHighlight.gestureModifier)
                         .graphicsLayer {
                             val offset = titleHighlight.offset
                             val p = titleHighlight.pressProgress
@@ -186,7 +187,6 @@ fun CantaTopBar(
                         )
                         .clip(capsuleShape)
                         .then(titleHighlight.modifier)
-                        .then(titleHighlight.gestureModifier)
                         .pointerInput(onTitleDoubleTap) {
                             detectTapGestures(
                                 onTap = {},
@@ -246,6 +246,7 @@ fun CantaTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
+                    .then(searchHighlight.gestureModifier)
                     .graphicsLayer {
                         val offset = searchHighlight.offset
                         val p = searchHighlight.pressProgress
@@ -272,7 +273,6 @@ fun CantaTopBar(
                     )
                     .clip(capsuleShape)
                     .then(searchHighlight.modifier)
-                    .then(searchHighlight.gestureModifier)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

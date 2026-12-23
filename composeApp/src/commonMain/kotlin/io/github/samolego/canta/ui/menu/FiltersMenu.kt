@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
@@ -61,11 +60,6 @@ import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.tanh
 
 /**
  * In-window Liquid Glass filter popover anchored below the top-right action pill.
@@ -229,22 +223,12 @@ fun FiltersMenu(
                 modifier = Modifier
                     .width(216.dp)
                     .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
-                    .graphicsLayer {
-                        val offset = menuHighlight.offset
-                        val p = menuHighlight.pressProgress
-                        val maxOffset = 72.dp.toPx().coerceAtLeast(1f)
-                        val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                        val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                        val maxDragScale = 4.dp.toPx() / size.minDimension.coerceAtLeast(1f)
-                        val angle = atan2(offset.y, offset.x)
-
-                        val backScale = (1f - 0.12f * backProgress) * appearScale
-                        translationX = dragX
-                        translationY = dragY
-                        scaleX = backScale * (1f + 0.02f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
-                        scaleY = backScale * (1f + 0.02f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
-                        transformOrigin = TransformOrigin(0.82f, 0f)
-                    }
+                    .liquidMenuDragTransform(
+                        highlight = menuHighlight,
+                        enterScale = appearScale,
+                        backProgress = backProgress,
+                        restTransformOrigin = TransformOrigin(0.82f, 0f),
+                    )
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = shape,
@@ -257,7 +241,6 @@ fun FiltersMenu(
                     )
                     .clip(shape)
                     .then(menuHighlight.modifier)
-                    .then(menuHighlight.gestureModifier)
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = 0.84f,
@@ -301,7 +284,7 @@ private fun GlassFilterChipContent(
     }
     val itemScale by animateFloatAsState(
         targetValue = if (isHovered) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 850f),
         label = "filterItemHoverScale",
     )
     Row(
