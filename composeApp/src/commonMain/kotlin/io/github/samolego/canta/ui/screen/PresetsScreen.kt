@@ -1015,7 +1015,7 @@ private fun PresetOverviewDialog(
                                         if (iconBitmap != null) {
                                             Image(
                                                 bitmap = iconBitmap,
-                                                contentDescription = info.name,
+                                                contentDescription = info?.name ?: pkg,
                                                 contentScale = ContentScale.Fit,
                                                 modifier = Modifier
                                                     .size(36.dp)
