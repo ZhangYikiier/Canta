@@ -510,6 +510,7 @@ fun LiquidActionPill(
     backdrop: Backdrop?,
     predictiveBackProgress: Float = 0f,
     swipeEdge: Int = 0,
+    surfaceAlpha: Float = 1f,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -526,6 +527,7 @@ fun LiquidActionPill(
     )
     val shape = RoundedCornerShape(percent = 50)
     val direction = if (swipeEdge == 0) 1f else -1f
+    val effectiveAlpha = (surfaceAlpha * (1f - 0.45f * predictiveBackProgress)).fastCoerceIn(0f, 1f)
 
     Row(
         modifier = modifier
@@ -541,7 +543,6 @@ fun LiquidActionPill(
 
                 scaleX = (pressScale + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p) * backScale
                 scaleY = (pressScale + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p) * backScale
-                alpha = 1f - 0.45f * predictiveBackProgress
                 translationX = dragX + direction * 20.dp.toPx() * predictiveBackProgress
                 translationY = dragY + 12.dp.toPx() * predictiveBackProgress
             }
@@ -554,6 +555,7 @@ fun LiquidActionPill(
                 refractionAmount = 12.dp,
                 tint = tint.copy(alpha = 0.48f),
                 chromaticAberration = false,
+                surfaceAlpha = effectiveAlpha,
             )
             .clip(shape)
             .then(interactiveHighlight.modifier)
@@ -571,7 +573,7 @@ fun LiquidActionPill(
     ) {
         if (isOperating) {
             CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(18.dp).alpha(effectiveAlpha),
                 strokeWidth = 2.2.dp,
                 color = contentColor,
             )
@@ -580,7 +582,7 @@ fun LiquidActionPill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(19.dp).alpha(effectiveAlpha),
             )
         }
         Text(
@@ -589,6 +591,7 @@ fun LiquidActionPill(
             fontWeight = FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
+            modifier = Modifier.alpha(effectiveAlpha),
         )
     }
 }
@@ -606,8 +609,11 @@ fun LiquidGlassFab(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    surfaceAlpha: Float = 1f,
+    iconRotation: Float = 0f,
 ) {
     val shape = RoundedCornerShape(percent = 50)
+    val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val animationScope = rememberCoroutineScope()
     val interactiveHighlight = remember(animationScope) {
         LiquidInteractiveHighlight(animationScope = animationScope)
@@ -644,6 +650,7 @@ fun LiquidGlassFab(
                 refractionHeight = 9.dp,
                 refractionAmount = 14.dp,
                 chromaticAberration = false,
+                surfaceAlpha = clampedAlpha,
             )
             .clip(shape)
             .then(interactiveHighlight.modifier)
@@ -660,7 +667,10 @@ fun LiquidGlassFab(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = contentColor,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier
+                .size(24.dp)
+                .alpha(clampedAlpha)
+                .graphicsLayer { rotationZ = iconRotation },
         )
     }
 }
@@ -677,46 +687,52 @@ fun ProgressiveEdgeBlur(
     tintColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val wideMask = if (isTop) {
-        Brush.verticalGradient(
-            0.0f to Color.Black,
-            0.48f to Color.Black.copy(alpha = 0.75f),
-            0.80f to Color.Black.copy(alpha = 0.22f),
-            1.0f to Color.Transparent,
-        )
-    } else {
-        Brush.verticalGradient(
-            0.0f to Color.Transparent,
-            0.20f to Color.Black.copy(alpha = 0.22f),
-            0.52f to Color.Black.copy(alpha = 0.75f),
-            1.0f to Color.Black,
-        )
+    val wideMask = remember(isTop) {
+        if (isTop) {
+            Brush.verticalGradient(
+                0.0f to Color.Black,
+                0.48f to Color.Black.copy(alpha = 0.75f),
+                0.80f to Color.Black.copy(alpha = 0.22f),
+                1.0f to Color.Transparent,
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.20f to Color.Black.copy(alpha = 0.22f),
+                0.52f to Color.Black.copy(alpha = 0.75f),
+                1.0f to Color.Black,
+            )
+        }
     }
-    val edgeMask = if (isTop) {
-        Brush.verticalGradient(
-            0.0f to Color.Black,
-            0.65f to Color.Black.copy(alpha = 0.55f),
-            1.0f to Color.Transparent,
-        )
-    } else {
-        Brush.verticalGradient(
-            0.0f to Color.Transparent,
-            0.35f to Color.Black.copy(alpha = 0.55f),
-            1.0f to Color.Black,
-        )
+    val edgeMask = remember(isTop) {
+        if (isTop) {
+            Brush.verticalGradient(
+                0.0f to Color.Black,
+                0.65f to Color.Black.copy(alpha = 0.55f),
+                1.0f to Color.Transparent,
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.35f to Color.Black.copy(alpha = 0.55f),
+                1.0f to Color.Black,
+            )
+        }
     }
-    val tintBrush = if (isTop) {
-        Brush.verticalGradient(
-            0.0f to tintColor.copy(alpha = 0.45f),
-            0.55f to tintColor.copy(alpha = 0.14f),
-            1.0f to Color.Transparent,
-        )
-    } else {
-        Brush.verticalGradient(
-            0.0f to Color.Transparent,
-            0.45f to tintColor.copy(alpha = 0.14f),
-            1.0f to tintColor.copy(alpha = 0.45f),
-        )
+    val tintBrush = remember(isTop, tintColor) {
+        if (isTop) {
+            Brush.verticalGradient(
+                0.0f to tintColor.copy(alpha = 0.45f),
+                0.55f to tintColor.copy(alpha = 0.14f),
+                1.0f to Color.Transparent,
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to Color.Transparent,
+                0.45f to tintColor.copy(alpha = 0.14f),
+                1.0f to tintColor.copy(alpha = 0.45f),
+            )
+        }
     }
 
     Box(modifier = modifier) {

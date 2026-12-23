@@ -1,35 +1,33 @@
 package io.github.samolego.canta.ui.component.fab
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import io.github.samolego.canta.ui.component.IconClickButton
-
-/** Duration of the expand/collapse animations. */
-private const val ANIMATION_MS = 300
+import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.Backdrop
+import io.github.samolego.canta.ui.component.LiquidGlassFab
+import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
+import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 
 /**
- * A FAB that first expands to reveal a secondary (top) action; tapping it
- * again while expanded runs the primary (bottom) action.
- *
- * @param expandDescription accessibility label of the FAB while collapsed.
+ * Liquid Glass expandable FAB that first reveals a secondary (top) import action;
+ * tapping the primary button again while expanded runs the primary (bottom) create action.
+ * Predictive back smoothly collapses the expanded state before leaving the screen.
  */
 @Composable
 fun ExpandableFAB(
@@ -38,71 +36,65 @@ fun ExpandableFAB(
     onTopClick: () -> Unit,
     topDescription: String,
     expandDescription: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backdrop: Backdrop? = LocalLiquidBackdrop.current,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
+    var collapseBackProgress by remember { mutableFloatStateOf(0f) }
 
-    val rotation by
-            animateFloatAsState(
-                    targetValue = if (isExpanded) 90f else 0f,
-                    animationSpec = tween(ANIMATION_MS, easing = FastOutSlowInEasing),
-                    label = "rotation"
+    PlatformPredictiveBackHandler(
+        enabled = isExpanded,
+        onProgress = { progress, _ -> collapseBackProgress = progress },
+        onCancel = { collapseBackProgress = 0f },
+        onBack = {
+            collapseBackProgress = 0f
+            isExpanded = false
+        },
+    )
+
+    val expandProgress by animateFloatAsState(
+        targetValue = if (isExpanded) (1f - collapseBackProgress).coerceIn(0f, 1f) else 0f,
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
+        label = "expandFabProgress",
+    )
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (expandProgress > 0.005f) {
+            LiquidGlassFab(
+                icon = Icons.Default.Download,
+                contentDescription = topDescription,
+                backdrop = backdrop,
+                size = 48.dp,
+                surfaceAlpha = expandProgress,
+                onClick = {
+                    onTopClick()
+                    isExpanded = false
+                },
+                modifier = Modifier.graphicsLayer {
+                    val s = lerp(0.75f, 1f, expandProgress)
+                    scaleX = s
+                    scaleY = s
+                    translationY = 18.dp.toPx() * (1f - expandProgress)
+                },
             )
-
-    val spacingAnimation by
-            animateDpAsState(
-                    targetValue = if (isExpanded) 8.dp else 0.dp,
-                    animationSpec = tween(ANIMATION_MS, easing = FastOutSlowInEasing),
-                    label = "spacing"
-            )
-
-    val actionButtonScale by
-            animateFloatAsState(
-                    targetValue = if (isExpanded) 1f else 0f,
-                    animationSpec = tween(ANIMATION_MS, easing = FastOutSlowInEasing),
-                    label = "actionButtonScale"
-            )
-
-    Box(
-        modifier = modifier.clip(
-            shape = RoundedCornerShape(16.dp),
-        ),
-        contentAlignment = Alignment.BottomEnd,
-        ) {
-        Column(
-                modifier = Modifier.background(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(spacingAnimation)
-        ) {
-            // Import button
-            if (isExpanded) {
-                IconClickButton(
-                    onClick = {
-                        onTopClick()
-                        isExpanded = false
-                    },
-                    icon = Icons.Default.Download,
-                    contentDescription = topDescription,
-                    scale = actionButtonScale
-                )
-            }
-            // Main FAB
-            FloatingActionButton(
-                modifier = Modifier.rotate(rotation),
-                    onClick = {
-                        if (isExpanded) {
-                            onBottomClick()
-                        }
-                        isExpanded = !isExpanded
-                    },
-            ) {
-                Icon(
-                        Icons.Default.Add,
-                        contentDescription = if (isExpanded) bottomDescription else expandDescription,
-                )
-            }
         }
+
+        LiquidGlassFab(
+            icon = Icons.Default.Add,
+            contentDescription = if (isExpanded) bottomDescription else expandDescription,
+            backdrop = backdrop,
+            size = 56.dp,
+            iconRotation = 45f * expandProgress,
+            onClick = {
+                if (isExpanded) {
+                    onBottomClick()
+                }
+                isExpanded = !isExpanded
+            },
+        )
     }
 }

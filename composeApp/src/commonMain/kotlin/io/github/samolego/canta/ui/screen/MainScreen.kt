@@ -6,10 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +57,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -335,6 +332,12 @@ fun MainScreen(
                 }
                 if (badgeLoadingProgress > 0.005f) {
                     val pillShape = RoundedCornerShape(percent = 50)
+                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val badgeTint = if (isDark) {
+                        Color(0xFF1E1E1E).copy(alpha = 0.58f)
+                    } else {
+                        Color(0xFFFCFCFC).copy(alpha = 0.62f)
+                    }
                     Row(
                         modifier = Modifier
                             .padding(top = 6.dp)
@@ -347,9 +350,10 @@ fun MainScreen(
                             .liquidGlassSurface(
                                 backdrop = backdrop,
                                 shape = pillShape,
-                                blurRadius = 4.dp,
+                                blurRadius = 8.dp,
                                 refractionHeight = 6.dp,
                                 refractionAmount = 10.dp,
+                                tint = badgeTint,
                                 chromaticAberration = false,
                                 surfaceAlpha = badgeLoadingProgress,
                             )
@@ -374,56 +378,71 @@ fun MainScreen(
             }
 
             // Floating Liquid Glass action pill above the bottom bar.
-            AnimatedVisibility(
-                visible = appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating,
-                enter = fadeIn() + scaleIn(
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
-                    initialScale = 0.86f,
-                ) + slideInVertically(
-                    animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
-                    initialOffsetY = { it / 3 },
-                ),
-                exit = fadeOut() + scaleOut(targetScale = 0.88f) + slideOutVertically(targetOffsetY = { it / 3 }),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 16.dp, bottom = 86.dp),
-            ) {
-                if (presetEditMode) {
-                    PresetEditFAB(onPresetEditFinish = onPresetEditFinish)
-                } else {
-                    val count = appListViewModel.selectedApps.size
-                    val (label, icon, tint, contentColor) = when (selectedAppsType) {
-                        AppsType.INSTALLED -> PillStyle(
-                            label = stringResource(Res.string.fab_action_count, count),
-                            icon = if (handler.supportsAppControlModes) Icons.Default.Tune else Icons.Default.Delete,
-                            tint = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            val currentCount = appListViewModel.selectedApps.size
+            var lastActionCount by remember { mutableIntStateOf(currentCount) }
+            if (currentCount > 0) {
+                lastActionCount = currentCount
+            }
+            val actionPillVisible = currentCount > 0 || appListViewModel.isOperating
+            val actionPillProgress by animateFloatAsState(
+                targetValue = if (actionPillVisible) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+                label = "actionPillProgress",
+            )
+            if (actionPillProgress > 0.005f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 16.dp, bottom = 86.dp)
+                        .graphicsLayer {
+                            val s = lerp(0.86f, 1f, actionPillProgress)
+                            scaleX = s
+                            scaleY = s
+                            translationY = 20.dp.toPx() * (1f - actionPillProgress)
+                        },
+                ) {
+                    if (presetEditMode) {
+                        PresetEditFAB(
+                            onPresetEditFinish = onPresetEditFinish,
+                            backdrop = backdrop,
+                            surfaceAlpha = actionPillProgress,
                         )
-                        AppsType.RESTRICTED -> PillStyle(
-                            label = stringResource(Res.string.fab_unfreeze_count, count),
-                            icon = Icons.Default.Restore,
-                            tint = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                        AppsType.UNINSTALLED -> PillStyle(
-                            label = stringResource(Res.string.fab_reinstall_count, count),
-                            icon = Icons.Default.InstallMobile,
-                            tint = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    } else {
+                        val displayCount = if (currentCount > 0) currentCount else lastActionCount
+                        val (label, icon, tint, contentColor) = when (selectedAppsType) {
+                            AppsType.INSTALLED -> PillStyle(
+                                label = stringResource(Res.string.fab_action_count, displayCount),
+                                icon = if (handler.supportsAppControlModes) Icons.Default.Tune else Icons.Default.Delete,
+                                tint = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            AppsType.RESTRICTED -> PillStyle(
+                                label = stringResource(Res.string.fab_unfreeze_count, displayCount),
+                                icon = Icons.Default.Restore,
+                                tint = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            AppsType.UNINSTALLED -> PillStyle(
+                                label = stringResource(Res.string.fab_reinstall_count, displayCount),
+                                icon = Icons.Default.InstallMobile,
+                                tint = MaterialTheme.colorScheme.tertiaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            )
+                        }
+                        LiquidActionPill(
+                            label = label,
+                            icon = icon,
+                            isOperating = appListViewModel.isOperating,
+                            tint = tint,
+                            contentColor = contentColor,
+                            backdrop = backdrop,
+                            predictiveBackProgress = selectionBackProgress,
+                            swipeEdge = selectionBackEdge,
+                            surfaceAlpha = actionPillProgress,
+                            onClick = { mainViewModel.onFabClicked(selectedAppsType) },
                         )
                     }
-                    LiquidActionPill(
-                        label = label,
-                        icon = icon,
-                        isOperating = appListViewModel.isOperating,
-                        tint = tint,
-                        contentColor = contentColor,
-                        backdrop = backdrop,
-                        predictiveBackProgress = selectionBackProgress,
-                        swipeEdge = selectionBackEdge,
-                        onClick = { mainViewModel.onFabClicked(selectedAppsType) },
-                    )
                 }
             }
 

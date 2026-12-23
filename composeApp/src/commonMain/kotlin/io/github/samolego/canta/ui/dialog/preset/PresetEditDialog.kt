@@ -3,7 +3,6 @@ package io.github.samolego.canta.ui.dialog.preset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -15,10 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.preset.CantaPresetData
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.create_preset
@@ -32,9 +30,10 @@ import io.github.samolego.canta.generated.resources.preset_name_missing_error
 import io.github.samolego.canta.generated.resources.preset_name_placeholder
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.save
+import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
-import io.github.samolego.canta.data.preset.CantaPresetData
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 private fun PresetDialog(
@@ -49,62 +48,56 @@ private fun PresetDialog(
     var presetDescription by remember { mutableStateOf(initialDescription) }
     var nameError by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    CantaDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = {
-                        name = it
-                        nameError = it.isBlank()
-                    },
-                    label = { Text(stringResource(Res.string.preset_name)) },
-                    placeholder = { Text(stringResource(Res.string.preset_name_placeholder)) },
-                    isError = nameError,
-                    supportingText =
-                    if (nameError) {
-                        { Text(stringResource(Res.string.preset_name_missing_error)) }
-                    } else null,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = presetDescription,
-                    onValueChange = { presetDescription = it },
-                    label = { Text(stringResource(Res.string.optional_description)) },
-                    placeholder = { Text(stringResource(Res.string.preset_description_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 3
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(name.trim(), presetDescription.trim()) },
-                enabled = name.isNotBlank()
-            ) { Text(stringResource(Res.string.save)) }
-        },
-        dismissButton = {
+        title = title,
+        scrollable = true,
+        buttons = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(Res.string.cancel))
             }
+            Button(
+                onClick = { onConfirm(name.trim(), presetDescription.trim()) },
+                enabled = name.isNotBlank()
+            ) {
+                Text(stringResource(Res.string.save))
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    nameError = it.isBlank()
+                },
+                label = { Text(stringResource(Res.string.preset_name)) },
+                placeholder = { Text(stringResource(Res.string.preset_name_placeholder)) },
+                isError = nameError,
+                supportingText =
+                if (nameError) {
+                    { Text(stringResource(Res.string.preset_name_missing_error)) }
+                } else null,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            OutlinedTextField(
+                value = presetDescription,
+                onValueChange = { presetDescription = it },
+                label = { Text(stringResource(Res.string.optional_description)) },
+                placeholder = { Text(stringResource(Res.string.preset_description_placeholder)) },
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 3
+            )
         }
-    )
+    }
 }
 
 @Composable
