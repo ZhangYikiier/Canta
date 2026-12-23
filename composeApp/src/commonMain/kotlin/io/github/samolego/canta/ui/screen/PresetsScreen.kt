@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +37,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -76,9 +80,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -92,6 +98,10 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.preset.CantaPresetData
+import io.github.samolego.canta.data.preset.PresetAppAction
+import io.github.samolego.canta.data.preset.PresetDiffItem
+import io.github.samolego.canta.data.preset.PresetDiffReport
+import io.github.samolego.canta.data.preset.computePresetDiff
 import io.github.samolego.canta.data.preset.formatPresetDate
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.add_apps
@@ -109,9 +119,20 @@ import io.github.samolego.canta.generated.resources.import_preset
 import io.github.samolego.canta.generated.resources.more_options
 import io.github.samolego.canta.generated.resources.no_presets
 import io.github.samolego.canta.generated.resources.num_selected_apps
+import io.github.samolego.canta.generated.resources.preset_apply_diff_summary
+import io.github.samolego.canta.generated.resources.preset_apply_diff_title
+import io.github.samolego.canta.generated.resources.preset_apply_missing_note
+import io.github.samolego.canta.generated.resources.preset_apply_need_dhizuku
+import io.github.samolego.canta.generated.resources.preset_apply_need_shizuku
+import io.github.samolego.canta.generated.resources.preset_apply_no_diff
+import io.github.samolego.canta.generated.resources.preset_apply_now_count
 import io.github.samolego.canta.generated.resources.preset_copied
 import io.github.samolego.canta.generated.resources.preset_delete_error
 import io.github.samolego.canta.generated.resources.preset_deleted
+import io.github.samolego.canta.generated.resources.preset_mode_disable
+import io.github.samolego.canta.generated.resources.preset_mode_hide
+import io.github.samolego.canta.generated.resources.preset_mode_suspend
+import io.github.samolego.canta.generated.resources.preset_mode_uninstall
 import io.github.samolego.canta.generated.resources.preset_overview
 import io.github.samolego.canta.generated.resources.preset_overview_empty
 import io.github.samolego.canta.generated.resources.preset_overview_no_matches
@@ -121,6 +142,12 @@ import io.github.samolego.canta.generated.resources.preset_remove_apps_confirm
 import io.github.samolego.canta.generated.resources.preset_remove_apps_title
 import io.github.samolego.canta.generated.resources.preset_remove_count
 import io.github.samolego.canta.generated.resources.preset_save_error
+import io.github.samolego.canta.generated.resources.preset_state_disabled
+import io.github.samolego.canta.generated.resources.preset_state_hidden
+import io.github.samolego.canta.generated.resources.preset_state_normal
+import io.github.samolego.canta.generated.resources.preset_state_suspended
+import io.github.samolego.canta.generated.resources.preset_state_uninstalled
+import io.github.samolego.canta.generated.resources.preset_tap_mode_hint
 import io.github.samolego.canta.generated.resources.presets
 import io.github.samolego.canta.generated.resources.presets_description
 import io.github.samolego.canta.generated.resources.search
@@ -143,10 +170,54 @@ import io.github.samolego.canta.ui.dialog.preset.PresetEditDialog
 import io.github.samolego.canta.ui.menu.GlassMenuActionRow
 import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
 import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
+import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+@Composable
+private fun PresetAppAction.label(): String = stringResource(
+    when (this) {
+        PresetAppAction.UNINSTALL -> Res.string.preset_mode_uninstall
+        PresetAppAction.HIDE -> Res.string.preset_mode_hide
+        PresetAppAction.DISABLE -> Res.string.preset_mode_disable
+        PresetAppAction.SUSPEND -> Res.string.preset_mode_suspend
+    },
+)
+
+@Composable
+private fun PresetAppAction?.stateLabel(): String = stringResource(
+    when (this) {
+        null -> Res.string.preset_state_normal
+        PresetAppAction.UNINSTALL -> Res.string.preset_state_uninstalled
+        PresetAppAction.HIDE -> Res.string.preset_state_hidden
+        PresetAppAction.DISABLE -> Res.string.preset_state_disabled
+        PresetAppAction.SUSPEND -> Res.string.preset_state_suspended
+    },
+)
+
+private data class ModeBadgeStyle(val bg: Color, val fg: Color)
+
+@Composable
+private fun PresetAppAction.badgeStyle(isDark: Boolean): ModeBadgeStyle = when (this) {
+    PresetAppAction.UNINSTALL -> ModeBadgeStyle(
+        bg = MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.55f else 0.78f),
+        fg = MaterialTheme.colorScheme.onErrorContainer,
+    )
+    PresetAppAction.HIDE -> ModeBadgeStyle(
+        bg = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = if (isDark) 0.55f else 0.78f),
+        fg = MaterialTheme.colorScheme.onTertiaryContainer,
+    )
+    PresetAppAction.DISABLE -> ModeBadgeStyle(
+        bg = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.65f else 0.85f),
+        fg = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+    PresetAppAction.SUSPEND -> ModeBadgeStyle(
+        bg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.70f else 0.90f),
+        fg = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
 
 @Composable
 fun PresetsScreen(
@@ -154,12 +225,16 @@ fun PresetsScreen(
     presetViewModel: PresetsViewModel,
     onNavigateBack: (appliedPreset: CantaPresetData?) -> Unit,
     appListViewModel: AppListViewModel,
+    shizukuAuthorized: Boolean = false,
+    dhizukuAuthorized: Boolean = false,
+    onApplyPresetDiffs: (List<PresetDiffItem>) -> Unit = {},
 ) {
     var currentDialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     var activeMenuPreset by remember { mutableStateOf<CantaPresetData?>(null) }
     var activeMenuAnchor by remember { mutableStateOf(Offset.Zero) }
     var lastMenuPreset by remember { mutableStateOf<CantaPresetData?>(null) }
     var overviewPresetUuid by remember { mutableStateOf<String?>(null) }
+    var activeDiffReport by remember { mutableStateOf<PresetDiffReport?>(null) }
 
     val presets by presetViewModel.presets.collectAsStateWithLifecycle()
     val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
@@ -236,7 +311,9 @@ fun PresetsScreen(
                             PresetCard(
                                 preset = preset,
                                 formatDate = ::formatPresetDate,
-                                onApply = { onNavigateBack(preset) },
+                                onApply = {
+                                    activeDiffReport = computePresetDiff(preset, appListViewModel.apps)
+                                },
                                 onMenuClick = { anchor ->
                                     activeMenuAnchor = anchor
                                     activeMenuPreset = preset
@@ -401,6 +478,14 @@ fun PresetsScreen(
                         preset = livePreset,
                         allApps = appListViewModel.apps,
                         onDismiss = { overviewPresetUuid = null },
+                        onChangeAppAction = { pkg, nextAction ->
+                            presetViewModel.setPresetAppAction(
+                                preset = livePreset,
+                                packageName = pkg,
+                                action = nextAction,
+                                onError = { platform.showMessage(presetSaveErrorText) },
+                            )
+                        },
                         onRemoveApps = { removedSet ->
                             presetViewModel.setPresetApps(
                                 preset = livePreset,
@@ -411,6 +496,20 @@ fun PresetsScreen(
                         },
                     )
                 }
+            }
+
+            activeDiffReport?.let { report ->
+                ApplyPresetDiffDialog(
+                    report = report,
+                    allApps = appListViewModel.apps,
+                    shizukuAuthorized = shizukuAuthorized,
+                    dhizukuAuthorized = dhizukuAuthorized,
+                    onDismiss = { activeDiffReport = null },
+                    onApply = { selectedDiffs ->
+                        activeDiffReport = null
+                        onApplyPresetDiffs(selectedDiffs)
+                    },
+                )
             }
 
             currentDialog?.let { it() }
@@ -466,13 +565,316 @@ private fun DeletePresetConfirmDialog(
 }
 
 @Composable
+private fun ApplyPresetDiffDialog(
+    report: PresetDiffReport,
+    allApps: List<AppInfo>,
+    shizukuAuthorized: Boolean,
+    dhizukuAuthorized: Boolean,
+    onDismiss: () -> Unit,
+    onApply: (List<PresetDiffItem>) -> Unit,
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
+    val selectedPackages = remember(report.preset.uuid, report.diffs) {
+        mutableStateSetOf<String>().apply { addAll(report.diffs.map { it.packageName }) }
+    }
+
+    if (report.diffs.isEmpty()) {
+        CantaDialog(
+            onDismissRequest = onDismiss,
+            title = stringResource(Res.string.preset_apply_diff_title),
+            buttons = {
+                LiquidActionPill(
+                    label = stringResource(Res.string.close),
+                    icon = Icons.Default.Close,
+                    isOperating = false,
+                    tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    backdrop = LocalLiquidBackdrop.current,
+                    height = 44.dp,
+                    horizontalPadding = 16.dp,
+                    onClick = onDismiss,
+                )
+            },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = GreenOk,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        text = stringResource(
+                            Res.string.preset_apply_no_diff,
+                            report.preset.name,
+                            report.alreadyMatchedCount,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                if (report.missingOnDeviceCount > 0) {
+                    Text(
+                        text = stringResource(Res.string.preset_apply_missing_note, report.missingOnDeviceCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    val checkedDiffs = report.diffs.filter { it.packageName in selectedPackages }
+    val needsDhizuku = checkedDiffs.any { it.targetAction == PresetAppAction.HIDE } && !dhizukuAuthorized
+    val needsShizuku = checkedDiffs.any { it.targetAction == PresetAppAction.DISABLE } && !shizukuAuthorized
+    val edgeTint = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFAF9FC)
+    val diffListBackdrop = rememberLayerBackdrop {
+        drawRect(edgeTint)
+        drawContent()
+    }
+    val topHeaderHeight = if (needsDhizuku || needsShizuku || report.missingOnDeviceCount > 0) 114.dp else 94.dp
+
+    CantaDialog(
+        onDismissRequest = onDismiss,
+        widthFraction = WIDE_DIALOG_WIDTH,
+        contentPadding = 0.dp,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 340.dp, max = 560.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(540.dp)
+                    .layerBackdrop(diffListBackdrop),
+            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = topHeaderHeight,
+                        bottom = 82.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(report.diffs, key = { it.packageName }) { diff ->
+                        val info = appsByPackage[diff.packageName]
+                        val isChecked = diff.packageName in selectedPackages
+                        val targetStyle = diff.targetAction.badgeStyle(isDark)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    if (isChecked) selectedPackages.remove(diff.packageName)
+                                    else selectedPackages.add(diff.packageName)
+                                },
+                            shape = RoundedCornerShape(14.dp),
+                            color = when {
+                                isChecked && isDark -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
+                                isChecked -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
+                                isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.80f)
+                            },
+                            border = BorderStroke(
+                                width = if (isChecked) 1.dp else 0.5.dp,
+                                color = if (isChecked) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.40f)
+                                },
+                            ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(36.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    val iconBitmap = info?.icon
+                                    if (iconBitmap != null) {
+                                        Image(
+                                            bitmap = iconBitmap,
+                                            contentDescription = diff.appName,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(RoundedCornerShape(9.dp)),
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Android,
+                                            contentDescription = diff.packageName,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(32.dp),
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Text(
+                                        text = diff.appName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = diff.packageName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = targetStyle.bg,
+                                    ) {
+                                        Text(
+                                            text = "${diff.currentState.stateLabel()} → ${diff.targetAction.label()}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = targetStyle.fg,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = { checked ->
+                                        if (checked) selectedPackages.add(diff.packageName)
+                                        else selectedPackages.remove(diff.packageName)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            ProgressiveEdgeBlur(
+                backdrop = diffListBackdrop,
+                isTop = true,
+                tintColor = edgeTint,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(topHeaderHeight + 2.dp),
+            )
+            ProgressiveEdgeBlur(
+                backdrop = diffListBackdrop,
+                isTop = false,
+                tintColor = edgeTint,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(82.dp),
+            )
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.preset_apply_diff_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(
+                        Res.string.preset_apply_diff_summary,
+                        report.diffs.size,
+                        report.alreadyMatchedCount,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                when {
+                    needsDhizuku -> Text(
+                        text = stringResource(Res.string.preset_apply_need_dhizuku),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    needsShizuku -> Text(
+                        text = stringResource(Res.string.preset_apply_need_shizuku),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    report.missingOnDeviceCount > 0 -> Text(
+                        text = stringResource(Res.string.preset_apply_missing_note, report.missingOnDeviceCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                LiquidActionPill(
+                    label = stringResource(Res.string.cancel),
+                    icon = Icons.Default.Close,
+                    isOperating = false,
+                    tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    backdrop = diffListBackdrop,
+                    height = 44.dp,
+                    horizontalPadding = 16.dp,
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+
+                LiquidActionPill(
+                    label = stringResource(Res.string.preset_apply_now_count, checkedDiffs.size),
+                    icon = Icons.Default.Check,
+                    isOperating = checkedDiffs.isEmpty(),
+                    tint = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    backdrop = diffListBackdrop,
+                    surfaceAlpha = if (checkedDiffs.isNotEmpty()) 1f else 0.45f,
+                    height = 44.dp,
+                    horizontalPadding = 16.dp,
+                    onClick = { if (checkedDiffs.isNotEmpty()) onApply(checkedDiffs) },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PresetOverviewDialog(
     preset: CantaPresetData,
     allApps: List<AppInfo>,
     onDismiss: () -> Unit,
+    onChangeAppAction: (String, PresetAppAction) -> Unit,
     onRemoveApps: (Set<String>) -> Unit,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val haptic = LocalHapticFeedback.current
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val sortedPackages = remember(preset.apps, appsByPackage) {
         preset.apps.sortedBy { pkg -> (appsByPackage[pkg]?.name ?: pkg).lowercase() }
@@ -486,6 +888,13 @@ private fun PresetOverviewDialog(
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+
+    val modeLabels = mapOf(
+        PresetAppAction.UNINSTALL to stringResource(Res.string.preset_mode_uninstall),
+        PresetAppAction.HIDE to stringResource(Res.string.preset_mode_hide),
+        PresetAppAction.DISABLE to stringResource(Res.string.preset_mode_disable),
+        PresetAppAction.SUSPEND to stringResource(Res.string.preset_mode_suspend),
+    )
 
     LaunchedEffect(preset.apps) {
         selectedForRemoval.retainAll(preset.apps)
@@ -506,13 +915,15 @@ private fun PresetOverviewDialog(
     )
 
     val trimmedQuery = searchQuery.trim()
-    val filteredPackages = remember(sortedPackages, appsByPackage, trimmedQuery) {
+    val filteredPackages = remember(sortedPackages, appsByPackage, preset.appActions, modeLabels, trimmedQuery) {
         if (trimmedQuery.isEmpty()) {
             sortedPackages
         } else {
             sortedPackages.filter { pkg ->
+                val modeText = modeLabels[preset.actionFor(pkg)].orEmpty()
                 pkg.contains(trimmedQuery, ignoreCase = true) ||
-                    appsByPackage[pkg]?.name?.contains(trimmedQuery, ignoreCase = true) == true
+                    appsByPackage[pkg]?.name?.contains(trimmedQuery, ignoreCase = true) == true ||
+                    modeText.contains(trimmedQuery, ignoreCase = true)
             }
         }
     }
@@ -534,7 +945,6 @@ private fun PresetOverviewDialog(
                 .fillMaxWidth()
                 .heightIn(min = 320.dp, max = 560.dp),
         ) {
-            // Scrollable app list layer captured into nested backdrop for progressive blur & glass controls.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -545,7 +955,7 @@ private fun PresetOverviewDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = 96.dp, bottom = 80.dp, start = 24.dp, end = 24.dp),
+                            .padding(top = 108.dp, bottom = 80.dp, start = 24.dp, end = 24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -564,7 +974,7 @@ private fun PresetOverviewDialog(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 96.dp,
+                            top = 108.dp,
                             bottom = 82.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -572,6 +982,8 @@ private fun PresetOverviewDialog(
                         items(filteredPackages, key = { it }) { pkg ->
                             val info = appsByPackage[pkg]
                             val isSelected = pkg in selectedForRemoval
+                            val targetAction = preset.actionFor(pkg)
+                            val modeStyle = targetAction.badgeStyle(isDark)
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -598,9 +1010,9 @@ private fun PresetOverviewDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                        .padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Box(
                                         modifier = Modifier.size(36.dp),
@@ -641,6 +1053,24 @@ private fun PresetOverviewDialog(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
+                                    Surface(
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = modeStyle.bg,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onChangeAppAction(pkg, targetAction.next())
+                                            },
+                                    ) {
+                                        Text(
+                                            text = targetAction.label(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = modeStyle.fg,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        )
+                                    }
                                     Checkbox(
                                         checked = isSelected,
                                         onCheckedChange = { checked ->
@@ -655,7 +1085,6 @@ private fun PresetOverviewDialog(
                 }
             }
 
-            // Multi-stage progressive edge blur at top and bottom of the overview list.
             ProgressiveEdgeBlur(
                 backdrop = overviewListBackdrop,
                 isTop = true,
@@ -663,7 +1092,7 @@ private fun PresetOverviewDialog(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(98.dp),
+                    .height(110.dp),
             )
             ProgressiveEdgeBlur(
                 backdrop = overviewListBackdrop,
@@ -675,40 +1104,48 @@ private fun PresetOverviewDialog(
                     .height(82.dp),
             )
 
-            // Floating header with title + Liquid Glass search toggle / expanded search pill.
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                    .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
             ) {
                 if (!searchActive) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = stringResource(Res.string.preset_overview_title),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "${preset.name} · ${pluralStringResource(Res.plurals.num_selected_apps, preset.apps.size, preset.apps.size)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = stringResource(Res.string.preset_overview_title),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "${preset.name} · ${pluralStringResource(Res.plurals.num_selected_apps, preset.apps.size, preset.apps.size)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            LiquidGlassFab(
+                                icon = Icons.Default.Search,
+                                contentDescription = stringResource(Res.string.search),
+                                backdrop = overviewListBackdrop,
+                                size = 42.dp,
+                                onClick = { searchActive = true },
                             )
                         }
-                        LiquidGlassFab(
-                            icon = Icons.Default.Search,
-                            contentDescription = stringResource(Res.string.search),
-                            backdrop = overviewListBackdrop,
-                            size = 42.dp,
-                            onClick = { searchActive = true },
+                        Text(
+                            text = stringResource(Res.string.preset_tap_mode_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 } else {
@@ -800,7 +1237,6 @@ private fun PresetOverviewDialog(
                 }
             }
 
-            // Floating bottom Liquid Glass actions: bottom-left Delete (N) and bottom-right Close.
             val deleteProgress by animateFloatAsState(
                 targetValue = if (selectedForRemoval.isNotEmpty()) 1f else 0f,
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
@@ -939,6 +1375,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PresetCard(
     preset: CantaPresetData,
@@ -948,6 +1385,12 @@ private fun PresetCard(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var menuAnchor by remember { mutableStateOf(Offset.Zero) }
+    val modeCounts = remember(preset.apps, preset.appActions) {
+        val counts = preset.resolvedActions().values.groupingBy { it }.eachCount()
+        PresetAppAction.entries.mapNotNull { action ->
+            counts[action]?.takeIf { it > 0 }?.let { action to it }
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1012,6 +1455,30 @@ private fun PresetCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+
+                    if (modeCounts.isNotEmpty()) {
+                        FlowRow(
+                            modifier = Modifier.padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            modeCounts.forEach { (action, count) ->
+                                val style = action.badgeStyle(isDark)
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = style.bg,
+                                ) {
+                                    Text(
+                                        text = "${action.label()} $count",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = style.fg,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 

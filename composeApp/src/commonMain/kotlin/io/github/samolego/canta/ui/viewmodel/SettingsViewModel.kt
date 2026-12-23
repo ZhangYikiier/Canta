@@ -27,11 +27,9 @@ class SettingsViewModel(
     }
 
     val autoUpdateBloatList = settingsStore.autoUpdateBloatListFlow.state(true)
-    val confirmBeforeUninstall = settingsStore.confirmBeforeUninstallFlow.state(true)
     val bloatListUrl = settingsStore.bloatListUrlFlow.state("")
     val commitsUrl = settingsStore.commitsUrlFlow.state("")
     val allowUnsafeUninstalls = settingsStore.allowUnsafeUninstallsFlow.state(false)
-    val hideSuccessDialog = settingsStore.hideSuccessDialogFlow.state(false)
     val authEnabled = settingsStore.authEnabledFlow.state(false)
 
     /** Set once the user accepted the disclaimer without "never show again". */
@@ -52,11 +50,9 @@ class SettingsViewModel(
     }
 
     fun saveAutoUpdateBloatList(autoUpdate: Boolean) = save { setAutoUpdateBloatList(autoUpdate) }
-    fun saveConfirmBeforeUninstall(confirm: Boolean) = save { setConfirmBeforeUninstall(confirm) }
     fun saveBloatListUrl(url: String) = save { setBloatListUrl(url) }
     fun saveCommitsUrl(url: String) = save { setCommitsUrl(url) }
     fun saveAllowUnsafeUninstalls(allow: Boolean) = save { setAllowUnsafeUninstalls(allow) }
-    fun saveHideSuccessDialog(hide: Boolean) = save { setHideSuccessDialog(hide) }
     fun saveAuthEnabled(enabled: Boolean) = save { setAuthEnabled(enabled) }
 
 }

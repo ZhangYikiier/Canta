@@ -24,11 +24,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Security
@@ -75,8 +73,6 @@ import io.github.samolego.canta.generated.resources.bloat_list_url_description
 import io.github.samolego.canta.generated.resources.click_to_expand
 import io.github.samolego.canta.generated.resources.commits_url
 import io.github.samolego.canta.generated.resources.commits_url_description
-import io.github.samolego.canta.generated.resources.confirm_uninstall
-import io.github.samolego.canta.generated.resources.confirm_uninstall_description
 import io.github.samolego.canta.generated.resources.device_user
 import io.github.samolego.canta.generated.resources.device_user_description
 import io.github.samolego.canta.generated.resources.dhizuku_setting_title
@@ -84,8 +80,6 @@ import io.github.samolego.canta.generated.resources.dhizuku_status_active
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_authorized
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_available
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
-import io.github.samolego.canta.generated.resources.hide_success_dialog
-import io.github.samolego.canta.generated.resources.hide_success_dialog_description
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
 import io.github.samolego.canta.generated.resources.settings
@@ -126,9 +120,7 @@ fun SettingsScreen(
     onDhizukuClick: () -> Unit = {},
 ) {
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
-    val confirmBeforeUninstall by settingsViewModel.confirmBeforeUninstall.collectAsStateWithLifecycle()
     val allowUnsafe by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
-    val hideSuccessDialog by settingsViewModel.hideSuccessDialog.collectAsStateWithLifecycle()
     val authEnabled by settingsViewModel.authEnabled.collectAsStateWithLifecycle()
     val bloatListUrl by settingsViewModel.bloatListUrl.collectAsStateWithLifecycle()
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
@@ -224,22 +216,6 @@ fun SettingsScreen(
                     icon = Icons.Default.Update,
                     checked = autoUpdateBloatList,
                     onCheckedChange = settingsViewModel::saveAutoUpdateBloatList,
-                )
-                SaltGroupDivider()
-                SwitchSettingsItem(
-                    title = stringResource(Res.string.confirm_uninstall),
-                    description = stringResource(Res.string.confirm_uninstall_description),
-                    icon = Icons.Default.Delete,
-                    checked = confirmBeforeUninstall,
-                    onCheckedChange = settingsViewModel::saveConfirmBeforeUninstall,
-                )
-                SaltGroupDivider()
-                SwitchSettingsItem(
-                    title = stringResource(Res.string.hide_success_dialog),
-                    description = stringResource(Res.string.hide_success_dialog_description),
-                    icon = Icons.AutoMirrored.Default.Message,
-                    checked = hideSuccessDialog,
-                    onCheckedChange = settingsViewModel::saveHideSuccessDialog,
                 )
                 SaltGroupDivider()
                 SwitchSettingsItem(

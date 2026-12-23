@@ -24,6 +24,7 @@ import org.jetbrains.compose.resources.stringResource
 fun SuccessDialog(
     count: Int,
     action: AppAction = AppAction.UNINSTALL,
+    customMessage: String? = null,
     onDismissRequest: () -> Unit,
 ) {
     val messagePlural = when (action) {
@@ -47,7 +48,7 @@ fun SuccessDialog(
         },
     ) {
         Text(
-            text = pluralStringResource(messagePlural, count, count),
+            text = customMessage ?: pluralStringResource(messagePlural, count, count),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
         )

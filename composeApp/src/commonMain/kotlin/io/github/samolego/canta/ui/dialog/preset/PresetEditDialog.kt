@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.preset.CantaPresetData
+import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.create_preset
@@ -24,7 +25,13 @@ import io.github.samolego.canta.generated.resources.create_preset_description
 import io.github.samolego.canta.generated.resources.edit_preset
 import io.github.samolego.canta.generated.resources.edit_preset_description
 import io.github.samolego.canta.generated.resources.optional_description
+import io.github.samolego.canta.generated.resources.preset_create_snapshot_empty
+import io.github.samolego.canta.generated.resources.preset_create_snapshot_summary
 import io.github.samolego.canta.generated.resources.preset_description_placeholder
+import io.github.samolego.canta.generated.resources.preset_mode_disable
+import io.github.samolego.canta.generated.resources.preset_mode_hide
+import io.github.samolego.canta.generated.resources.preset_mode_suspend
+import io.github.samolego.canta.generated.resources.preset_mode_uninstall
 import io.github.samolego.canta.generated.resources.preset_name
 import io.github.samolego.canta.generated.resources.preset_name_missing_error
 import io.github.samolego.canta.generated.resources.preset_name_placeholder
@@ -41,6 +48,7 @@ private fun PresetDialog(
     description: String,
     initialName: String,
     initialDescription: String,
+    snapshotNote: String? = null,
     onDismiss: () -> Unit,
     onConfirm: (name: String, description: String) -> Unit
 ) {
@@ -70,6 +78,14 @@ private fun PresetDialog(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            if (snapshotNote != null) {
+                Text(
+                    text = snapshotNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
 
             OutlinedTextField(
                 value = name,
@@ -108,18 +124,49 @@ fun PresetCreateDialog(
     closeDialog: () -> Unit,
 ) {
     val presetSaveErrorText = stringResource(Res.string.preset_save_error)
+    // Snapshot every currently uninstalled or restricted app with its exact control mode.
+    val currentStates = remember(appListViewModel.apps) {
+        appListViewModel.apps
+            .mapNotNull { app -> app.currentControlState?.let { app.packageName to it } }
+            .toMap()
+    }
+    val modeUninstall = stringResource(Res.string.preset_mode_uninstall)
+    val modeHide = stringResource(Res.string.preset_mode_hide)
+    val modeDisable = stringResource(Res.string.preset_mode_disable)
+    val modeSuspend = stringResource(Res.string.preset_mode_suspend)
+    val snapshotParts = buildList {
+        PresetAppAction.entries.forEach { action ->
+            val count = currentStates.values.count { it == action }
+            if (count > 0) {
+                val label = when (action) {
+                    PresetAppAction.UNINSTALL -> modeUninstall
+                    PresetAppAction.HIDE -> modeHide
+                    PresetAppAction.DISABLE -> modeDisable
+                    PresetAppAction.SUSPEND -> modeSuspend
+                }
+                add("$label $count")
+            }
+        }
+    }
+    val snapshotNote = if (snapshotParts.isEmpty()) {
+        stringResource(Res.string.preset_create_snapshot_empty)
+    } else {
+        stringResource(Res.string.preset_create_snapshot_summary, snapshotParts.joinToString(" · "))
+    }
+
     PresetDialog(
         title = stringResource(Res.string.create_preset),
         description = stringResource(Res.string.create_preset_description),
         initialName = "",
         initialDescription = "",
+        snapshotNote = snapshotNote,
         onDismiss = closeDialog,
         onConfirm = { name, description ->
             presetViewModel.savePreset(
                 name = name,
                 description = description,
-                // All uninstalled apps, not just the ones the current search/filter shows.
-                apps = appListViewModel.apps.filter { it.isUninstalled }.mapTo(mutableSetOf()) { it.packageName },
+                apps = currentStates.keys,
+                appActions = currentStates,
                 onSuccess = { closeDialog() },
                 onError = { platform.showMessage(presetSaveErrorText) },
             )

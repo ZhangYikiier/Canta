@@ -2,6 +2,7 @@ package io.github.samolego.canta.data.app
 
 import androidx.compose.ui.graphics.ImageBitmap
 import io.github.samolego.canta.data.bloat.BloatData
+import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.packages.PackageDetails
 import io.github.samolego.canta.packages.displayName
 
@@ -47,6 +48,19 @@ data class AppInfo(
     /** True when the app is under any non-uninstall control mode (hidden, disabled, or suspended). */
     val isRestricted: Boolean
         get() = isHidden || isDisabled || isSuspended
+
+    /**
+     * Current device control state mapped to [PresetAppAction], or null if the app
+     * is installed and unrestricted (normal).
+     */
+    val currentControlState: PresetAppAction?
+        get() = when {
+            isUninstalled -> PresetAppAction.UNINSTALL
+            isHidden -> PresetAppAction.HIDE
+            isDisabled -> PresetAppAction.DISABLE
+            isSuspended -> PresetAppAction.SUSPEND
+            else -> null
+        }
 
     /**
      * Cleanliness/thoroughness sort rank for restricted apps (lowest = cleanest/strongest):

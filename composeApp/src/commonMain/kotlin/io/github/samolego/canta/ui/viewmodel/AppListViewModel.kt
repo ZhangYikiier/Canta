@@ -15,6 +15,8 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.data.bloat.BloatData
 import io.github.samolego.canta.data.bloat.BloatRepository
+import io.github.samolego.canta.data.preset.PresetAppAction
+import io.github.samolego.canta.data.preset.PresetDiffItem
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.canta_description
 import io.github.samolego.canta.ui.AppAction
@@ -207,6 +209,106 @@ class AppListViewModel(
         return AppOperationSummary(
             succeeded = packageNames.size - unconfirmedPackages.size,
             unconfirmedPackages = unconfirmedPackages.toList(),
+            failureReasons = failureReasons,
+        )
+    }
+
+    /**
+     * Applies multi-mode [diffs] to bring the device in sync with a preset:
+     * 1a. Reinstall apps that are currently uninstalled when target != UNINSTALL.
+     * 1b. Unfreeze apps that are currently in a different restricted mode when target != UNINSTALL.
+     * 2.  Execute target actions strictly ordered by cleanliness: UNINSTALL -> HIDE -> DISABLE -> SUSPEND.
+     */
+    suspend fun applyPresetDiffs(diffs: List<PresetDiffItem>): AppOperationSummary {
+        if (isOperating || diffs.isEmpty()) return AppOperationSummary(0, emptyList())
+        val remaining = diffs.associateBy { it.packageName }.toMutableMap()
+        val failedPackages = mutableSetOf<String>()
+        val failureReasons = mutableMapOf<String, String>()
+        isOperating = true
+        try {
+            // Phase 1a: Reinstall apps currently uninstalled whose target mode is non-uninstall.
+            val toReinstall = remaining.values
+                .filter { it.targetAction != PresetAppAction.UNINSTALL && it.currentState == PresetAppAction.UNINSTALL }
+                .map { it.packageName }
+            if (toReinstall.isNotEmpty()) {
+                val reinstallFailed = toReinstall.toMutableSet()
+                cantaHandler.reinstallApps(toReinstall).collect { result ->
+                    if (result.success) {
+                        reinstallFailed.remove(result.packageName)
+                        updateAppAfterAction(result.packageName, AppAction.REINSTALL)
+                    } else {
+                        LogUtils.w(TAG, "预设恢复安装「${result.packageName}」失败：${result.message}（状态码 ${result.status}）")
+                        if (result.message.isNotBlank()) failureReasons[result.packageName] = result.message
+                    }
+                }
+                for (pkg in reinstallFailed) {
+                    failedPackages.add(pkg)
+                    remaining.remove(pkg)
+                }
+            }
+
+            // Phase 1b: Unfreeze apps currently in a different restricted mode before applying target mode.
+            val toUnfreeze = remaining.values
+                .filter {
+                    it.targetAction != PresetAppAction.UNINSTALL &&
+                        it.currentState != null &&
+                        it.currentState != PresetAppAction.UNINSTALL &&
+                        it.currentState != it.targetAction
+                }
+                .map { it.packageName }
+            if (toUnfreeze.isNotEmpty()) {
+                val unfreezeFailed = toUnfreeze.toMutableSet()
+                cantaHandler.unfreezeApps(toUnfreeze).collect { result ->
+                    if (result.success) {
+                        unfreezeFailed.remove(result.packageName)
+                        updateAppAfterAction(result.packageName, AppAction.UNFREEZE)
+                    } else {
+                        LogUtils.w(TAG, "预设解冻切换「${result.packageName}」失败：${result.message}（状态码 ${result.status}）")
+                        if (result.message.isNotBlank()) failureReasons[result.packageName] = result.message
+                    }
+                }
+                for (pkg in unfreezeFailed) {
+                    failedPackages.add(pkg)
+                    remaining.remove(pkg)
+                }
+            }
+
+            // Phase 2: Execute each target control mode strictly ordered by cleanliness.
+            for (target in PresetAppAction.entries.sortedBy { it.cleanlinessRank }) {
+                val group = remaining.values.filter { it.targetAction == target }.map { it.packageName }
+                if (group.isEmpty()) continue
+                val mappedAction = when (target) {
+                    PresetAppAction.UNINSTALL -> AppAction.UNINSTALL
+                    PresetAppAction.HIDE -> AppAction.HIDE
+                    PresetAppAction.DISABLE -> AppAction.DISABLE
+                    PresetAppAction.SUSPEND -> AppAction.SUSPEND
+                }
+                val groupFailed = group.toMutableSet()
+                val results = when (target) {
+                    PresetAppAction.UNINSTALL -> cantaHandler.uninstallApps(group, resetToFactory = false)
+                    PresetAppAction.HIDE -> cantaHandler.hideApps(group, hidden = true)
+                    PresetAppAction.DISABLE -> cantaHandler.disableApps(group, disabled = true)
+                    PresetAppAction.SUSPEND -> cantaHandler.suspendApps(group, suspended = true)
+                }
+                results.collect { result ->
+                    if (result.success) {
+                        if (groupFailed.remove(result.packageName)) {
+                            updateAppAfterAction(result.packageName, mappedAction)
+                            selectedApps.remove(result.packageName)
+                        }
+                    } else {
+                        LogUtils.w(TAG, "预设应用 ${target.key}「${result.packageName}」失败：${result.message}（状态码 ${result.status}）")
+                        if (result.message.isNotBlank()) failureReasons[result.packageName] = result.message
+                    }
+                }
+                failedPackages.addAll(groupFailed)
+            }
+        } finally {
+            isOperating = false
+        }
+        return AppOperationSummary(
+            succeeded = diffs.size - failedPackages.size,
+            unconfirmedPackages = failedPackages.toList(),
             failureReasons = failureReasons,
         )
     }

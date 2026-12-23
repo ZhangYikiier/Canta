@@ -40,6 +40,7 @@ data class CantaPresetProto(
     @ProtoNumber(4) val apps: List<String> = emptyList(),
     @ProtoNumber(5) val version: String = "",
     @ProtoNumber(6) val uuid: String = "",
+    @ProtoNumber(7) val appActions: Map<String, String> = emptyMap(),
 )
 
 @Serializable

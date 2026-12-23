@@ -39,6 +39,8 @@ fun OperationIncompleteDialog(
     unconfirmedPackages: List<String>,
     action: AppAction,
     failureReasons: Map<String, String> = emptyMap(),
+    customTitle: String? = null,
+    customSuccessMessage: String? = null,
     onViewLogs: (() -> Unit)? = null,
     onDismissRequest: () -> Unit,
 ) {
@@ -62,7 +64,7 @@ fun OperationIncompleteDialog(
     }
     CantaDialog(
         onDismissRequest = onDismissRequest,
-        title = stringResource(titleRes),
+        title = customTitle ?: stringResource(titleRes),
         scrollable = true,
         buttons = {
             if (onViewLogs != null) {
@@ -73,7 +75,7 @@ fun OperationIncompleteDialog(
     ) {
         if (succeeded > 0) {
             Text(
-                text = pluralStringResource(successPlural, succeeded, succeeded),
+                text = customSuccessMessage ?: pluralStringResource(successPlural, succeeded, succeeded),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(modifier = Modifier.height(16.dp))

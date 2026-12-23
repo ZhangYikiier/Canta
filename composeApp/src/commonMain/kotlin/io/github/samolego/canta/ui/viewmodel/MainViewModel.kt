@@ -13,6 +13,7 @@ import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceDiscovery
 import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.CantaSettings
+import io.github.samolego.canta.data.preset.PresetDiffItem
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.action_disable_requires_shizuku
 import io.github.samolego.canta.generated.resources.action_hide_requires_dhizuku
@@ -21,6 +22,8 @@ import io.github.samolego.canta.generated.resources.auth_required_description
 import io.github.samolego.canta.generated.resources.cannot_restrict_privilege_app
 import io.github.samolego.canta.generated.resources.cannot_uninstall_canta
 import io.github.samolego.canta.generated.resources.device_unreachable
+import io.github.samolego.canta.generated.resources.preset_apply_incomplete_title
+import io.github.samolego.canta.generated.resources.preset_apply_success_msg
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.dialog.message
@@ -33,12 +36,18 @@ sealed interface MainDialog {
     data class ChooseAction(val appsType: AppsType, val appCount: Int) : MainDialog
     data class ConfirmUninstall(val appCount: Int, val canResetToFactory: Boolean) : MainDialog
     data class ConfirmReinstall(val appCount: Int) : MainDialog
-    data class Success(val count: Int, val action: AppAction = AppAction.UNINSTALL) : MainDialog
+    data class Success(
+        val count: Int,
+        val action: AppAction = AppAction.UNINSTALL,
+        val customMessage: String? = null,
+    ) : MainDialog
     data class OperationIncomplete(
         val succeeded: Int,
         val unconfirmedPackages: List<String>,
         val action: AppAction = AppAction.UNINSTALL,
         val failureReasons: Map<String, String> = emptyMap(),
+        val customTitle: String? = null,
+        val customSuccessMessage: String? = null,
     ) : MainDialog
     data object ShizukuSetup : MainDialog
     data object ExplainBadges : MainDialog
@@ -140,6 +149,51 @@ class MainViewModel(
         }
     }
 
+    /** Executes multi-mode preset [diffs] with authorization, safety filtering, and biometric checks. */
+    fun applyPresetDiffs(diffs: List<PresetDiffItem>) {
+        viewModelScope.launch {
+            if (appList.isOperating) return@launch
+            val safeDiffs = diffs.filterNot {
+                it.packageName == CANTA_PACKAGE_NAME || it.packageName in PRIVILEGE_APP_PACKAGES
+            }
+            if (safeDiffs.isEmpty()) return@launch
+            whenAuthorized {
+                if (settings.authEnabledFlow.first()) {
+                    platform.requireBiometric(
+                        title = getString(Res.string.auth_required),
+                        subtitle = getString(Res.string.auth_required_description),
+                    ) { viewModelScope.launch { runPresetDiffs(safeDiffs) } }
+                } else {
+                    runPresetDiffs(safeDiffs)
+                }
+            }
+        }
+    }
+
+    private suspend fun runPresetDiffs(diffs: List<PresetDiffItem>) {
+        val summary = appList.applyPresetDiffs(diffs)
+        val successMsg = getString(Res.string.preset_apply_success_msg, summary.succeeded)
+        when {
+            summary.unconfirmedPackages.isNotEmpty() -> {
+                dialog = MainDialog.OperationIncomplete(
+                    succeeded = summary.succeeded,
+                    unconfirmedPackages = summary.unconfirmedPackages,
+                    action = AppAction.UNINSTALL,
+                    failureReasons = summary.failureReasons,
+                    customTitle = getString(Res.string.preset_apply_incomplete_title),
+                    customSuccessMessage = if (summary.succeeded > 0) successMsg else null,
+                )
+            }
+            summary.succeeded > 0 -> {
+                dialog = MainDialog.Success(
+                    count = summary.succeeded,
+                    action = AppAction.UNINSTALL,
+                    customMessage = successMsg,
+                )
+            }
+        }
+    }
+
     private suspend fun checkProtectedSelection(type: AppsType): Boolean {
         if (CANTA_PACKAGE_NAME in appList.selectedApps) {
             platform.showMessage(getString(Res.string.cannot_uninstall_canta))
@@ -179,15 +233,14 @@ class MainViewModel(
     private suspend fun confirmAndApply(action: AppAction) {
         val selected = appList.selectedApps.toList()
         if (selected.isEmpty()) return
-        val confirmEnabled = settings.confirmBeforeUninstallFlow.first()
-        when {
-            action == AppAction.UNINSTALL && confirmEnabled -> {
+        when (action) {
+            AppAction.UNINSTALL -> {
                 dialog = MainDialog.ConfirmUninstall(
                     appCount = selected.size,
                     canResetToFactory = selected.any { handler.canResetToFactory(it) },
                 )
             }
-            action == AppAction.REINSTALL && confirmEnabled -> {
+            AppAction.REINSTALL -> {
                 dialog = MainDialog.ConfirmReinstall(appCount = selected.size)
             }
             else -> authenticateAndApply(action, resetToFactory = false)
@@ -226,7 +279,7 @@ class MainViewModel(
                     failureReasons = summary.failureReasons,
                 )
             }
-            summary.succeeded > 0 && !settings.hideSuccessDialogFlow.first() -> {
+            summary.succeeded > 0 -> {
                 dialog = MainDialog.Success(count = summary.succeeded, action = action)
             }
         }

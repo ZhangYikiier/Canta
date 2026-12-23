@@ -662,6 +662,7 @@ private fun MainDialogs(
         is MainDialog.Success -> SuccessDialog(
             count = dialog.count,
             action = dialog.action,
+            customMessage = dialog.customMessage,
             onDismissRequest = mainViewModel::dismissDialog,
         )
         is MainDialog.OperationIncomplete -> OperationIncompleteDialog(
@@ -669,6 +670,8 @@ private fun MainDialogs(
             unconfirmedPackages = dialog.unconfirmedPackages,
             action = dialog.action,
             failureReasons = dialog.failureReasons,
+            customTitle = dialog.customTitle,
+            customSuccessMessage = dialog.customSuccessMessage,
             onViewLogs = {
                 mainViewModel.dismissDialog()
                 onNavigateToLogs()

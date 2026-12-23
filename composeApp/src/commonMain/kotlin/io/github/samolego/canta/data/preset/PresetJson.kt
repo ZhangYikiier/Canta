@@ -20,16 +20,25 @@ import kotlin.time.Instant
 private val presetJson = Json { prettyPrint = true }
 
 fun exportPresetToJson(preset: CantaPresetData): String {
+    val sortedApps = preset.apps.sorted()
     val json =
         buildJsonObject {
             put("name", preset.name)
             put("description", preset.description)
             put("createdDate", preset.createdDate)
-            put("version", preset.version)
+            put("version", "2.0")
             put(
                 "apps",
                 buildJsonArray {
-                    preset.apps.sorted().forEach { add(JsonPrimitive(it)) }
+                    sortedApps.forEach { add(JsonPrimitive(it)) }
+                }
+            )
+            put(
+                "appActions",
+                buildJsonObject {
+                    sortedApps.forEach { pkg ->
+                        put(pkg, preset.actionFor(pkg).key)
+                    }
                 }
             )
         }
@@ -38,8 +47,9 @@ fun exportPresetToJson(preset: CantaPresetData): String {
 
 /**
  * Import a preset from a JSON string. Supports:
- *  - New format: `{ "apps": ["pkg1", "pkg2"] }`
- *  - Legacy format: `{ "apps": [ { "packageName": "pkg1" } ] }`
+ *  - v2.0 format: `{ "apps": ["pkg1"], "appActions": { "pkg1": "hide" } }`
+ *  - v1.0 format: `{ "apps": ["pkg1", "pkg2"] }` (defaults to [PresetAppAction.UNINSTALL])
+ *  - Legacy object format: `{ "apps": [ { "packageName": "pkg1", "action": "disable" } ] }`
  * Package names that do not pass [packageExists] are dropped.
  */
 suspend fun importPresetFromJson(
@@ -49,21 +59,30 @@ suspend fun importPresetFromJson(
     return try {
         val root = presetJson.parseToJsonElement(jsonString).jsonObject
         val apps = mutableSetOf<String>()
+        val actions = mutableMapOf<String, PresetAppAction>()
         val appsElement = root["apps"] ?: return null
         val appsArray = appsElement.jsonArray
+        val appActionsObj = (root["appActions"] as? JsonObject)
 
         for (element in appsArray) {
+            var legacyActionKey: String? = null
             val packageName =
                 try {
-                    // New format: array of package-name strings
+                    // Standard format: array of package-name strings
                     element.jsonPrimitive.content
-                } catch (e: Exception) {
-                    // Legacy format: array of { "packageName": "..." } objects
-                    element.jsonObject["packageName"]?.jsonPrimitive?.content
+                } catch (_: Exception) {
+                    // Legacy format: array of { "packageName": "...", "action": "..." } objects
+                    val obj = element.jsonObject
+                    legacyActionKey = obj["action"]?.jsonPrimitive?.content
+                    obj["packageName"]?.jsonPrimitive?.content
                 }
             // Imported presets are untrusted: package names end up in shell commands.
             if (packageName == null || !isValidPackageName(packageName) || !packageExists(packageName)) continue
             apps.add(packageName)
+            val actionKey = appActionsObj?.get(packageName)?.jsonPrimitive?.content ?: legacyActionKey
+            if (actionKey != null) {
+                actions[packageName] = PresetAppAction.fromKey(actionKey)
+            }
         }
 
         CantaPresetData(
@@ -71,8 +90,9 @@ suspend fun importPresetFromJson(
             description = root["description"]?.jsonPrimitive?.content ?: "",
             createdDate = root["createdDate"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L,
             apps = apps,
-            version = root["version"]?.jsonPrimitive?.content ?: "1.0",
-            uuid = generateUuid()
+            version = root["version"]?.jsonPrimitive?.content ?: "2.0",
+            uuid = generateUuid(),
+            appActions = actions.filterKeys { it in apps },
         )
     } catch (_: Exception) {
         null

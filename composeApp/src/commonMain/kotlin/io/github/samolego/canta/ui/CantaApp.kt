@@ -41,6 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.samolego.canta.core.CantaAppDependencies
 import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
 import io.github.samolego.canta.generated.resources.dhizuku_permission_granted
@@ -143,11 +144,20 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     onPresetEditFinish = {
                         val preset = presetViewModel.editingPreset ?: return@MainScreen
                         val newApps = appListViewModel.selectedApps.toSet()
+                        val byPackage = appListViewModel.apps.associateBy { it.packageName }
+                        val mergedActions = newApps.associateWith { pkg ->
+                            if (pkg in preset.apps) {
+                                preset.actionFor(pkg)
+                            } else {
+                                byPackage[pkg]?.currentControlState ?: PresetAppAction.UNINSTALL
+                            }
+                        }
                         val addedCount = newApps.count { it !in preset.apps }
                         val removedCount = preset.apps.count { it !in newApps }
                         presetViewModel.setPresetApps(
                             preset = preset,
                             newApps = newApps,
+                            newAppActions = mergedActions,
                             onSuccess = {
                                 appListViewModel.selectedApps.clear()
                                 presetViewModel.editingPreset = null
@@ -264,10 +274,29 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                 }
             }
             composable(route = Screen.Presets.route) {
+                var shizukuAuthorized by remember { mutableStateOf(false) }
+                var dhizukuAuthorized by remember { mutableStateOf(false) }
+                LifecycleResumeEffect(handler) {
+                    coroutineScope.launch {
+                        val statuses = withContext(Dispatchers.IO) {
+                            (handler.privilegeStatus == PrivilegeStatus.ACTIVE) to
+                                (handler.dhizukuStatus == PrivilegeStatus.ACTIVE)
+                        }
+                        shizukuAuthorized = statuses.first
+                        dhizukuAuthorized = statuses.second
+                    }
+                    onPauseOrDispose {}
+                }
                 PredictiveBackRoundedPage {
                     PresetsScreen(
                         platform = platform,
                         presetViewModel = presetViewModel,
+                        shizukuAuthorized = shizukuAuthorized,
+                        dhizukuAuthorized = dhizukuAuthorized,
+                        onApplyPresetDiffs = { diffs ->
+                            navController.navigateUp()
+                            mainViewModel.applyPresetDiffs(diffs)
+                        },
                         onNavigateBack = { appliedPreset ->
                             val editing = presetViewModel.editingPreset
                             if (editing != null) {

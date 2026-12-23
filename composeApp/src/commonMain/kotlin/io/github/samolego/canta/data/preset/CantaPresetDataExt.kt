@@ -7,14 +7,21 @@ import kotlin.uuid.Uuid
 @OptIn(ExperimentalUuidApi::class)
 fun generateUuid(): String = Uuid.random().toString()
 
-/** A new preset of [apps], created now. */
-fun newPreset(name: String, description: String, apps: Set<String>): CantaPresetData =
+/** A new preset of [apps] with optional per-package [appActions], created now. */
+fun newPreset(
+    name: String,
+    description: String,
+    apps: Set<String>,
+    appActions: Map<String, PresetAppAction> = emptyMap(),
+): CantaPresetData =
     CantaPresetData(
         name = name,
         description = description,
         createdDate = currentTimeMillis(),
         apps = apps,
+        version = "2.0",
         uuid = generateUuid(),
+        appActions = appActions.filterKeys { it in apps },
     )
 
 /*

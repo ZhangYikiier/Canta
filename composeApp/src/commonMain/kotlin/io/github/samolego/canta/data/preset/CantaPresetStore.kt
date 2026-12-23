@@ -44,18 +44,35 @@ class CantaPresetStore(storage: AppBlobStorage) {
     suspend fun updatePreset(oldPreset: CantaPresetData, newPreset: CantaPresetData): Boolean =
         update { presets -> presets.map { if (it.matches(oldPreset)) newPreset.ensureUuid() else it } }
 
-    suspend fun setPresetApps(preset: CantaPresetData, newApps: Set<String>): Boolean =
-        updatePreset(preset, preset.copy(apps = newApps))
+    suspend fun setPresetApps(
+        preset: CantaPresetData,
+        newApps: Set<String>,
+        newAppActions: Map<String, PresetAppAction> = preset.appActions,
+    ): Boolean =
+        updatePreset(
+            preset,
+            preset.copy(
+                apps = newApps,
+                appActions = newAppActions.filterKeys { it in newApps },
+            ),
+        )
 }
 
-private fun CantaPresetProto.toPresetData(): CantaPresetData = CantaPresetData(
-    name = name,
-    description = description,
-    createdDate = createdDate,
-    apps = apps.toSet(),
-    version = version.ifEmpty { "1.0" },
-    uuid = uuid,
-)
+private fun CantaPresetProto.toPresetData(): CantaPresetData {
+    val appSet = apps.toSet()
+    val decodedActions = appActions
+        .filterKeys { it in appSet }
+        .mapValues { (_, key) -> PresetAppAction.fromKey(key) }
+    return CantaPresetData(
+        name = name,
+        description = description,
+        createdDate = createdDate,
+        apps = appSet,
+        version = version.ifEmpty { "1.0" },
+        uuid = uuid,
+        appActions = decodedActions,
+    )
+}
 
 private fun CantaPresetData.toProto(): CantaPresetProto = CantaPresetProto(
     name = name,
@@ -64,4 +81,7 @@ private fun CantaPresetData.toProto(): CantaPresetProto = CantaPresetProto(
     apps = apps.toList(),
     version = version,
     uuid = uuid,
+    appActions = appActions
+        .filterKeys { it in apps }
+        .mapValues { (_, action) -> action.key },
 )
