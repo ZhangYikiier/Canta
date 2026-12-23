@@ -19,9 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.APP_NAME
@@ -78,7 +79,7 @@ fun CantaBadge() {
     AppBadgeContent(
         label = APP_NAME.uppercase(),
         icon = Icons.Default.RestoreFromTrash,
-        color = Color.Red.copy(alpha = 0.7f),
+        color = Color(0xFFD32F2F),
     )
 }
 
@@ -88,37 +89,36 @@ private fun AppBadgeContent(
     icon: ImageVector,
     color: Color,
 ) {
-    val contrastColor = color.getContrastColor()
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val containerColor = color.copy(alpha = if (isDark) 0.22f else 0.12f)
+    val contentColor = if (isDark) {
+        lerp(color, Color.White, 0.42f)
+    } else {
+        lerp(color, Color.Black, 0.20f)
+    }
+
     Row(
         modifier = Modifier
-            .padding(all = 4.dp)
             .background(
-                color,
-                shape = RoundedCornerShape(16.dp)
+                color = containerColor,
+                shape = RoundedCornerShape(10.dp),
             )
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            icon,
-            tint = contrastColor,
-            modifier = Modifier
-                .padding(start = 4.dp)
-                .padding(vertical = 2.dp)
-                .size(16.dp)
-                .align(alignment = Alignment.CenterVertically),
+            imageVector = icon,
+            tint = contentColor,
+            modifier = Modifier.size(13.dp),
             contentDescription = label,
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = label,
-            modifier = Modifier
-                .padding(end = 8.dp)
-                .align(alignment = Alignment.CenterVertically),
-            style = TextStyle(
-                fontSize = 8.sp,
-                color = contrastColor,
-            )
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = contentColor,
+            maxLines = 1,
         )
     }
 }
-
-private fun Color.getContrastColor(): Color = if (luminance() > 0.5f) Color.Black else Color.White

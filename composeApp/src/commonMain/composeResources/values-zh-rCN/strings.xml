@@ -197,4 +197,12 @@
     <string name="dhizuku_status_not_available">可选 — 安装 Dhizuku 以卸载更多系统限制应用。</string>
     <string name="dhizuku_permission_granted">已获得 Dhizuku 权限</string>
     <string name="dhizuku_permission_denied">Dhizuku 权限被拒绝或超时</string>
+    <string name="settings_group_privilege">权限与通道</string>
+    <string name="settings_group_appearance">外观与交互</string>
+    <string name="settings_group_advanced">高级设置</string>
+    <string name="liquid_glass_effect">液态玻璃效果</string>
+    <string name="liquid_glass_effect_description">为顶栏、底部导航栏与悬浮操作按钮启用实时液态玻璃折射，关闭后使用极简磨砂样式。</string>
+    <string name="fab_action_count">操作 · %1$d</string>
+    <string name="fab_unfreeze_count">解冻 · %1$d</string>
+    <string name="fab_reinstall_count">重装 · %1$d</string>
 </resources>

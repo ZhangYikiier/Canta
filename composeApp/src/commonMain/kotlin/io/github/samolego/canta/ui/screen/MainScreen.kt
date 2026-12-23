@@ -1,58 +1,69 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
-import io.github.samolego.canta.generated.resources.action_unfreeze
-import io.github.samolego.canta.generated.resources.choose_action_title
-import io.github.samolego.canta.generated.resources.reinstall
-import io.github.samolego.canta.generated.resources.uninstall
+import io.github.samolego.canta.generated.resources.fab_action_count
+import io.github.samolego.canta.generated.resources.fab_reinstall_count
+import io.github.samolego.canta.generated.resources.fab_unfreeze_count
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CantaTopBar
+import io.github.samolego.canta.ui.component.LiquidActionPill
+import io.github.samolego.canta.ui.component.LiquidBottomNavBar
+import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.fab.PresetEditFAB
 import io.github.samolego.canta.ui.dialog.AppActionDialog
 import io.github.samolego.canta.ui.dialog.DeviceChooserDialog
@@ -74,7 +85,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
-/** The app list screen: installed/uninstalled tabs, the action FAB and its dialogs. */
+private val FLOATING_TOP_BAR_HEIGHT = 64.dp
+private val FLOATING_BOTTOM_NAV_CLEARANCE = 96.dp
+
+/**
+ * Full-bleed edge-to-edge main screen with scrolling app cards passing behind
+ * floating Liquid Glass top bar, bottom capsule navigation, and action pill.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     handler: CantaHandler,
@@ -89,65 +107,200 @@ fun MainScreen(
     closeApp: () -> Unit,
     enableSelectAll: Boolean,
 ) {
-    // Pager state is hoisted to CantaNavigation so preset-applying knows the tab.
     val selectedAppsType = AppsType.entries[pagerState.currentPage]
+    val liquidGlassEnabled by settingsViewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+
+    val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val backdrop = rememberLayerBackdrop {
+        drawRect(pageBg)
+        drawContent()
+    }
+
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val topClearance = statusBarTop + FLOATING_TOP_BAR_HEIGHT
+    val bottomClearance = navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE +
+        if (appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating) 64.dp else 0.dp
+
+    var selectionBackProgress by remember { mutableFloatStateOf(0f) }
+    var selectionBackEdge by remember { mutableIntStateOf(0) }
+    var tabBackProgress by remember { mutableFloatStateOf(0f) }
+    var tabBackEdge by remember { mutableIntStateOf(0) }
+
+    // Predictive back clears multi-selection cleanly without blocking system back when idle.
+    PlatformPredictiveBackHandler(
+        enabled = appListViewModel.selectedApps.isNotEmpty() &&
+            !appListViewModel.isOperating &&
+            !presetEditMode &&
+            mainViewModel.dialog == null,
+        onProgress = { progress, edge ->
+            selectionBackProgress = progress
+            selectionBackEdge = edge
+        },
+        onCancel = { selectionBackProgress = 0f },
+        onBack = {
+            selectionBackProgress = 0f
+            appListViewModel.selectedApps.clear()
+        },
+    )
+
+    // On secondary tabs with no active selection/dialog, predictive back returns to the first tab.
+    PlatformPredictiveBackHandler(
+        enabled = pagerState.currentPage > 0 &&
+            appListViewModel.selectedApps.isEmpty() &&
+            !appListViewModel.isOperating &&
+            !presetEditMode &&
+            mainViewModel.dialog == null,
+        onProgress = { progress, edge ->
+            tabBackProgress = progress
+            tabBackEdge = edge
+        },
+        onCancel = { tabBackProgress = 0f },
+        onBack = {
+            tabBackProgress = 0f
+            coroutineScope.launch { pagerState.animateScrollToPage(0) }
+        },
+    )
 
     LaunchedEffect(pagerState) {
-        // Filters and selection are per tab: reset them when the user switches
-        // tabs. The first emission is skipped: returning from the Presets screen
-        // recomposes MainScreen, and an applied preset populates the selection
-        // just before that navigation.
         snapshotFlow { pagerState.currentPage }.drop(1).collect {
             appListViewModel.selectedFilter = Filter.any
             appListViewModel.selectedApps.clear()
         }
     }
 
-    Scaffold(
-        topBar = {
+    Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
+        // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
+        val tabBackDirection = if (tabBackEdge == 0) 1f else -1f
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val scale = 1f - 0.04f * tabBackProgress
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = tabBackDirection * 22.dp.toPx() * tabBackProgress
+                }
+                .then(if (liquidGlassEnabled) Modifier.layerBackdrop(backdrop) else Modifier),
+        ) { page ->
+            val refreshState = rememberPullToRefreshState()
+            PullToRefreshBox(
+                isRefreshing = appListViewModel.isLoading,
+                onRefresh = appListViewModel::loadApps,
+                state = refreshState,
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = refreshState,
+                        isRefreshing = appListViewModel.isLoading,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = topClearance),
+                    )
+                },
+            ) {
+                AppList(
+                    appType = AppsType.entries[page],
+                    appListModel = appListViewModel,
+                    settingsViewModel = settingsViewModel,
+                    platform = platform,
+                    handler = handler,
+                    enableSelectAll = enableSelectAll,
+                    topContentPadding = topClearance,
+                    bottomContentPadding = bottomClearance,
+                )
+            }
+        }
+
+        // Floating Liquid Glass top bar.
+        Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
             CantaTopBar(
                 openBadgesInfoDialog = mainViewModel::showBadgesExplanation,
                 navigateToPage = navigateToPage,
                 appListViewModel = appListViewModel,
+                backdrop = backdrop,
+                liquidGlassEnabled = liquidGlassEnabled,
             )
-        },
-        floatingActionButton = {
-            MainFab(
-                visible = appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating,
-                presetEditMode = presetEditMode,
-                appsType = selectedAppsType,
-                supportsAppControlModes = handler.supportsAppControlModes,
-                isOperating = appListViewModel.isOperating,
-                onPresetEditFinish = onPresetEditFinish,
-                onClick = { mainViewModel.onFabClicked(selectedAppsType) },
-            )
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            AppsTabs(pagerState)
-            if (appListViewModel.isOperating) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) { page ->
-                PullToRefreshBox(
-                    isRefreshing = appListViewModel.isLoading,
-                    onRefresh = appListViewModel::loadApps,
-                ) {
-                    AppList(
-                        appType = AppsType.entries[page],
-                        appListModel = appListViewModel,
-                        settingsViewModel = settingsViewModel,
-                        platform = platform,
-                        handler = handler,
-                        enableSelectAll = enableSelectAll,
-                    )
-                }
+            AnimatedVisibility(
+                visible = appListViewModel.isOperating,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                )
             }
         }
+
+        // Floating action pill above the bottom bar.
+        AnimatedVisibility(
+            visible = appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating,
+            enter = fadeIn() + scaleIn(
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+                initialScale = 0.86f,
+            ) + slideInVertically(
+                animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+                initialOffsetY = { it / 3 },
+            ),
+            exit = fadeOut() + scaleOut(targetScale = 0.88f) + slideOutVertically(targetOffsetY = { it / 3 }),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 16.dp, bottom = 86.dp),
+        ) {
+            if (presetEditMode) {
+                PresetEditFAB(onPresetEditFinish = onPresetEditFinish)
+            } else {
+                val count = appListViewModel.selectedApps.size
+                val (label, icon, tint, contentColor) = when (selectedAppsType) {
+                    AppsType.INSTALLED -> PillStyle(
+                        label = stringResource(Res.string.fab_action_count, count),
+                        icon = if (handler.supportsAppControlModes) Icons.Default.Tune else Icons.Default.Delete,
+                        tint = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                    AppsType.RESTRICTED -> PillStyle(
+                        label = stringResource(Res.string.fab_unfreeze_count, count),
+                        icon = Icons.Default.Restore,
+                        tint = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    AppsType.UNINSTALLED -> PillStyle(
+                        label = stringResource(Res.string.fab_reinstall_count, count),
+                        icon = Icons.Default.InstallMobile,
+                        tint = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    )
+                }
+                LiquidActionPill(
+                    label = label,
+                    icon = icon,
+                    isOperating = appListViewModel.isOperating,
+                    tint = tint,
+                    contentColor = contentColor,
+                    backdrop = backdrop,
+                    liquidGlassEnabled = liquidGlassEnabled,
+                    predictiveBackProgress = selectionBackProgress,
+                    swipeEdge = selectionBackEdge,
+                    onClick = { mainViewModel.onFabClicked(selectedAppsType) },
+                )
+            }
+        }
+
+        // Floating Liquid Glass bottom capsule navigation.
+        LiquidBottomNavBar(
+            selectedIndex = pagerState.currentPage,
+            onSelect = { index -> coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+            backdrop = backdrop,
+            liquidGlassEnabled = liquidGlassEnabled,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+        )
     }
 
     MainDialogs(
@@ -160,73 +313,12 @@ fun MainScreen(
     )
 }
 
-@Composable
-private fun MainFab(
-    visible: Boolean,
-    presetEditMode: Boolean,
-    appsType: AppsType,
-    supportsAppControlModes: Boolean,
-    isOperating: Boolean,
-    onPresetEditFinish: () -> Unit,
-    onClick: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + scaleIn(),
-        exit = fadeOut() + scaleOut()
-    ) {
-        if (presetEditMode) {
-            PresetEditFAB(onPresetEditFinish = onPresetEditFinish)
-            return@AnimatedVisibility
-        }
-        FloatingActionButton(
-            containerColor = when (appsType) {
-                AppsType.INSTALLED -> MaterialTheme.colorScheme.errorContainer
-                AppsType.RESTRICTED -> MaterialTheme.colorScheme.secondaryContainer
-                AppsType.UNINSTALLED -> MaterialTheme.colorScheme.tertiaryContainer
-            },
-            shape = RoundedCornerShape(32.dp),
-            modifier = Modifier.padding(16.dp).navigationBarsPadding(),
-            onClick = { if (!isOperating) onClick() },
-        ) {
-            if (isOperating) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                return@FloatingActionButton
-            }
-            when (appsType) {
-                AppsType.INSTALLED -> {
-                    if (supportsAppControlModes) {
-                        Icon(Icons.Default.Tune, stringResource(Res.string.choose_action_title, 0))
-                    } else {
-                        Icon(Icons.Default.Delete, stringResource(Res.string.uninstall))
-                    }
-                }
-                AppsType.RESTRICTED -> Icon(Icons.Default.Restore, stringResource(Res.string.action_unfreeze))
-                AppsType.UNINSTALLED -> Icon(Icons.Default.InstallMobile, stringResource(Res.string.reinstall))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AppsTabs(pagerState: PagerState) {
-    val coroutineScope = rememberCoroutineScope()
-    PrimaryTabRow(
-        selectedTabIndex = pagerState.currentPage,
-        contentColor = MaterialTheme.colorScheme.primary,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-    ) {
-        AppsType.entries.forEach { tab ->
-            Tab(
-                selected = pagerState.currentPage == tab.ordinal,
-                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(tab.ordinal) } },
-                icon = { Icon(tab.icon, contentDescription = null) },
-                text = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            )
-        }
-    }
-}
+private data class PillStyle(
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val tint: androidx.compose.ui.graphics.Color,
+    val contentColor: androidx.compose.ui.graphics.Color,
+)
 
 /** Renders [MainViewModel.dialog] (once, outside the pager) and the startup disclaimer. */
 @Composable

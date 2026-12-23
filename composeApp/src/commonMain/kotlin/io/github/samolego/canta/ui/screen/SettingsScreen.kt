@@ -1,19 +1,28 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -24,20 +33,20 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,16 +80,26 @@ import io.github.samolego.canta.generated.resources.dhizuku_status_not_available
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
 import io.github.samolego.canta.generated.resources.hide_success_dialog
 import io.github.samolego.canta.generated.resources.hide_success_dialog_description
+import io.github.samolego.canta.generated.resources.liquid_glass_effect
+import io.github.samolego.canta.generated.resources.liquid_glass_effect_description
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
 import io.github.samolego.canta.generated.resources.settings
-import io.github.samolego.canta.ui.component.SettingsItem
-import io.github.samolego.canta.ui.component.SwitchSettingsItem
-import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.generated.resources.settings_group_advanced
+import io.github.samolego.canta.generated.resources.settings_group_appearance
+import io.github.samolego.canta.generated.resources.settings_group_privilege
 import io.github.samolego.canta.ui.component.ExpandIcon
+import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.SaltGroupDivider
+import io.github.samolego.canta.ui.component.SaltRoundedGroup
+import io.github.samolego.canta.ui.component.SaltSectionTitle
+import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.SettingsTextItem
+import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.stringResource
 
 private const val CANTA_WEBSITE = "https://github.com/ZhangYikiier/Canta"
 
@@ -97,6 +116,7 @@ fun SettingsScreen(
     dhizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
     onDhizukuClick: () -> Unit = {},
 ) {
+    val liquidGlassEnabled by settingsViewModel.liquidGlassEnabled.collectAsStateWithLifecycle()
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
     val confirmBeforeUninstall by settingsViewModel.confirmBeforeUninstall.collectAsStateWithLifecycle()
     val allowUnsafe by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
@@ -105,10 +125,24 @@ fun SettingsScreen(
     val bloatListUrl by settingsViewModel.bloatListUrl.collectAsStateWithLifecycle()
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     var advancedSettingsExpanded by rememberSaveable { mutableStateOf(false) }
+    var advancedBackProgress by remember { mutableFloatStateOf(0f) }
     val authRequiredTitle = stringResource(Res.string.auth_required)
     val authRequiredSubtitle = stringResource(Res.string.auth_required_description)
 
+    // Predictive back collapses the expanded advanced section first before leaving settings.
+    PlatformPredictiveBackHandler(
+        enabled = advancedSettingsExpanded,
+        onProgress = { progress, _ -> advancedBackProgress = progress },
+        onCancel = { advancedBackProgress = 0f },
+        onBack = {
+            advancedBackProgress = 0f
+            advancedSettingsExpanded = false
+        },
+    )
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ScreenTopBar(onNavigateBack = onNavigateBack, title = { Text(stringResource(Res.string.settings)) })
         }
@@ -118,129 +152,170 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp),
         ) {
-            if (deviceUsers.size > 1) {
-                DeviceUserItem(deviceUsers, selectedUserId, onUserSelected)
-            }
-            if (supportsDhizuku) {
-                val dhizukuDescription = stringResource(
-                    when (dhizukuStatus) {
-                        PrivilegeStatus.ACTIVE -> Res.string.dhizuku_status_active
-                        PrivilegeStatus.NOT_AUTHORIZED -> Res.string.dhizuku_status_not_authorized
-                        PrivilegeStatus.NOT_RUNNING -> Res.string.dhizuku_status_not_running
-                        PrivilegeStatus.NOT_AVAILABLE -> Res.string.dhizuku_status_not_available
+            if (supportsDhizuku || deviceUsers.size > 1) {
+                SaltSectionTitle(stringResource(Res.string.settings_group_privilege))
+                SaltRoundedGroup {
+                    if (deviceUsers.size > 1) {
+                        DeviceUserItem(deviceUsers, selectedUserId, onUserSelected)
+                        if (supportsDhizuku) {
+                            SaltGroupDivider()
+                        }
                     }
+                    if (supportsDhizuku) {
+                        val dhizukuDescription = stringResource(
+                            when (dhizukuStatus) {
+                                PrivilegeStatus.ACTIVE -> Res.string.dhizuku_status_active
+                                PrivilegeStatus.NOT_AUTHORIZED -> Res.string.dhizuku_status_not_authorized
+                                PrivilegeStatus.NOT_RUNNING -> Res.string.dhizuku_status_not_running
+                                PrivilegeStatus.NOT_AVAILABLE -> Res.string.dhizuku_status_not_available
+                            }
+                        )
+                        SettingsItem(
+                            title = stringResource(Res.string.dhizuku_setting_title),
+                            description = dhizukuDescription,
+                            icon = Icons.Default.Security,
+                            onClick = onDhizukuClick,
+                            trailing = {
+                                if (dhizukuStatus == PrivilegeStatus.ACTIVE) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = GreenOk,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+
+            SaltSectionTitle(stringResource(Res.string.settings_group_appearance))
+            SaltRoundedGroup {
+                SwitchSettingsItem(
+                    title = stringResource(Res.string.liquid_glass_effect),
+                    description = stringResource(Res.string.liquid_glass_effect_description),
+                    icon = Icons.Default.AutoAwesome,
+                    checked = liquidGlassEnabled,
+                    onCheckedChange = settingsViewModel::saveLiquidGlassEnabled,
                 )
-                SettingsItem(
-                    title = stringResource(Res.string.dhizuku_setting_title),
-                    description = dhizukuDescription,
-                    icon = Icons.Default.Security,
-                    onClick = onDhizukuClick,
-                    trailing = {
-                        if (dhizukuStatus == PrivilegeStatus.ACTIVE) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = GreenOk,
-                            )
+                SaltGroupDivider()
+                SwitchSettingsItem(
+                    title = stringResource(Res.string.auto_update_bloat_list),
+                    description = stringResource(Res.string.auto_update_bloat_list_description),
+                    icon = Icons.Default.Update,
+                    checked = autoUpdateBloatList,
+                    onCheckedChange = settingsViewModel::saveAutoUpdateBloatList,
+                )
+                SaltGroupDivider()
+                SwitchSettingsItem(
+                    title = stringResource(Res.string.confirm_uninstall),
+                    description = stringResource(Res.string.confirm_uninstall_description),
+                    icon = Icons.Default.Delete,
+                    checked = confirmBeforeUninstall,
+                    onCheckedChange = settingsViewModel::saveConfirmBeforeUninstall,
+                )
+                SaltGroupDivider()
+                SwitchSettingsItem(
+                    title = stringResource(Res.string.hide_success_dialog),
+                    description = stringResource(Res.string.hide_success_dialog_description),
+                    icon = Icons.AutoMirrored.Default.Message,
+                    checked = hideSuccessDialog,
+                    onCheckedChange = settingsViewModel::saveHideSuccessDialog,
+                )
+                SaltGroupDivider()
+                SwitchSettingsItem(
+                    title = stringResource(Res.string.require_auth_setting),
+                    description = stringResource(Res.string.require_auth_setting_desc),
+                    icon = Icons.Default.Lock,
+                    checked = authEnabled,
+                    onCheckedChange = { enabled ->
+                        platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
+                            settingsViewModel.saveAuthEnabled(enabled)
                         }
                     },
                 )
             }
-            SwitchSettingsItem(
-                title = stringResource(Res.string.auto_update_bloat_list),
-                description = stringResource(Res.string.auto_update_bloat_list_description),
-                icon = Icons.Default.Update,
-                checked = autoUpdateBloatList,
-                onCheckedChange = settingsViewModel::saveAutoUpdateBloatList,
-            )
-            SwitchSettingsItem(
-                title = stringResource(Res.string.confirm_uninstall),
-                description = stringResource(Res.string.confirm_uninstall_description),
-                icon = Icons.Default.Delete,
-                checked = confirmBeforeUninstall,
-                onCheckedChange = settingsViewModel::saveConfirmBeforeUninstall,
-            )
-            SwitchSettingsItem(
-                title = stringResource(Res.string.hide_success_dialog),
-                description = stringResource(Res.string.hide_success_dialog_description),
-                icon = Icons.AutoMirrored.Default.Message,
-                checked = hideSuccessDialog,
-                onCheckedChange = settingsViewModel::saveHideSuccessDialog,
-            )
-            SwitchSettingsItem(
-                title = stringResource(Res.string.require_auth_setting),
-                description = stringResource(Res.string.require_auth_setting_desc),
-                icon = Icons.Default.Lock,
-                checked = authEnabled,
-                onCheckedChange = { enabled ->
-                    platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
-                        settingsViewModel.saveAuthEnabled(enabled)
-                    }
+
+            SaltSectionTitle(stringResource(Res.string.settings_group_advanced))
+            SaltRoundedGroup(
+                modifier = Modifier.graphicsLayer {
+                    val scale = 1f - 0.03f * advancedBackProgress
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 1f - 0.25f * advancedBackProgress
                 },
-            )
-            HorizontalDivider(modifier = Modifier.padding(16.dp))
-
-            SettingsItem(
-                title = stringResource(Res.string.advanced_settings),
-                description = stringResource(Res.string.click_to_expand),
-                icon = Icons.Default.Settings,
-                onClick = { advancedSettingsExpanded = !advancedSettingsExpanded },
-                trailing = { ExpandIcon(advancedSettingsExpanded) },
-            )
-
-            AnimatedVisibility(
-                visible = advancedSettingsExpanded,
-                enter = expandVertically(),
-                exit = shrinkVertically()
             ) {
-                Column {
-                    SwitchSettingsItem(
-                        title = stringResource(Res.string.allow_unsafe_selections),
-                        description = stringResource(Res.string.allow_unsafe_uninstalls_description),
-                        icon = Icons.Default.Close,
-                        checked = allowUnsafe,
-                        onCheckedChange = settingsViewModel::saveAllowUnsafeUninstalls,
-                    )
-                    SettingsTextItem(
-                        title = stringResource(Res.string.bloat_list_url),
-                        description = stringResource(Res.string.bloat_list_url_description),
-                        icon = Icons.Default.Link,
-                        keyboardType = KeyboardType.Uri,
-                        storedValue = bloatListUrl,
-                        onCommit = settingsViewModel::saveBloatListUrl,
-                    )
-                    SettingsTextItem(
-                        title = stringResource(Res.string.commits_url),
-                        description = stringResource(Res.string.commits_url_description),
-                        icon = Icons.Default.Link,
-                        keyboardType = KeyboardType.Uri,
-                        storedValue = commitsUrl,
-                        onCommit = settingsViewModel::saveCommitsUrl,
-                    )
+                SettingsItem(
+                    title = stringResource(Res.string.advanced_settings),
+                    description = stringResource(Res.string.click_to_expand),
+                    icon = Icons.Default.Settings,
+                    onClick = { advancedSettingsExpanded = !advancedSettingsExpanded },
+                    trailing = { ExpandIcon(advancedSettingsExpanded) },
+                )
+
+                AnimatedVisibility(
+                    visible = advancedSettingsExpanded,
+                    enter = expandVertically(
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                    ) + fadeIn(),
+                    exit = shrinkVertically(
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium),
+                    ) + fadeOut(),
+                ) {
+                    Column {
+                        SaltGroupDivider()
+                        SwitchSettingsItem(
+                            title = stringResource(Res.string.allow_unsafe_selections),
+                            description = stringResource(Res.string.allow_unsafe_uninstalls_description),
+                            icon = Icons.Default.Close,
+                            checked = allowUnsafe,
+                            onCheckedChange = settingsViewModel::saveAllowUnsafeUninstalls,
+                        )
+                        SaltGroupDivider()
+                        SettingsTextItem(
+                            title = stringResource(Res.string.bloat_list_url),
+                            description = stringResource(Res.string.bloat_list_url_description),
+                            icon = Icons.Default.Link,
+                            keyboardType = KeyboardType.Uri,
+                            storedValue = bloatListUrl,
+                            onCommit = settingsViewModel::saveBloatListUrl,
+                        )
+                        SaltGroupDivider()
+                        SettingsTextItem(
+                            title = stringResource(Res.string.commits_url),
+                            description = stringResource(Res.string.commits_url_description),
+                            icon = Icons.Default.Link,
+                            keyboardType = KeyboardType.Uri,
+                            storedValue = commitsUrl,
+                            onCommit = settingsViewModel::saveCommitsUrl,
+                        )
+                    }
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = stringResource(Res.string.app_version, BuildInfo.VERSION_NAME),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = onVersionTap)
+                    modifier = Modifier.clickable(onClick = onVersionTap),
                 )
                 Text(
                     text = CANTA_WEBSITE,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.clickable { platform.openUrl(CANTA_WEBSITE) }
+                    modifier = Modifier.clickable { platform.openUrl(CANTA_WEBSITE) },
                 )
             }
         }

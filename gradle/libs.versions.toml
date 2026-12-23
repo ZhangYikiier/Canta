@@ -25,6 +25,7 @@ hiddenapibypass = "6.2"
 shizuku = "13.1.5"
 dhizuku = "2.8.0"
 dadb = "2.0.0"
+backdrop = "2.0.1"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -49,6 +50,7 @@ shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizu
 dhizuku-api = { module = "io.github.iamr0s:Dhizuku-API", version.ref = "dhizuku" }
 hiddenapibypass = { module = "org.lsposed.hiddenapibypass:hiddenapibypass", version.ref = "hiddenapibypass" }
 dadb = { module = "dev.mobile:dadb", version.ref = "dadb" }
+kyant-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }

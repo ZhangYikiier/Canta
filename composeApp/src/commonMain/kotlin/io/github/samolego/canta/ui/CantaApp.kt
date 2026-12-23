@@ -1,5 +1,13 @@
 package io.github.samolego.canta.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -7,6 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,7 +70,10 @@ private const val SECRET_TAPS_HINT_AFTER = 3
 @Composable
 fun CantaApp(deps: CantaAppDependencies, closeApp: () -> Unit) {
     CantaTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
             CantaNavigation(deps, closeApp)
         }
     }
@@ -89,7 +104,27 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        NavHost(navController = navController, startDestination = Screen.Main.route) {
+        NavHost(
+            navController = navController,
+            startDestination = Screen.Main.route,
+            enterTransition = {
+                slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { (it * 0.16f).roundToInt() } +
+                    fadeIn(tween(240, easing = FastOutSlowInEasing))
+            },
+            exitTransition = {
+                scaleOut(tween(320, easing = FastOutSlowInEasing), targetScale = 0.94f) +
+                    fadeOut(tween(220, easing = FastOutSlowInEasing))
+            },
+            popEnterTransition = {
+                scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.92f) +
+                    fadeIn(tween(260, easing = FastOutSlowInEasing))
+            },
+            popExitTransition = {
+                scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.86f) +
+                    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { (it * 0.16f).roundToInt() } +
+                    fadeOut(tween(220, easing = FastOutSlowInEasing))
+            },
+        ) {
             composable(Screen.Main.route) {
                 MainScreen(
                     handler = handler,
@@ -232,7 +267,10 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 84.dp),
         )
     }
 }

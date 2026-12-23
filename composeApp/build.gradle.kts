@@ -192,6 +192,7 @@ kotlin {
                 implementation(libs.androidx.lifecycle.viewmodel.compose)
                 implementation(libs.androidx.lifecycle.runtime.compose)
                 implementation(libs.androidx.navigation.compose)
+                implementation(libs.kyant.backdrop)
 
                 implementation(project(":packages"))
                 implementation(libs.kotlinx.serialization.json)
@@ -213,6 +214,7 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
         }
         androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.biometric)
             implementation(libs.shizuku.api)

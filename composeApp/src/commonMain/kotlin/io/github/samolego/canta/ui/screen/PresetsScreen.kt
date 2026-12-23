@@ -1,14 +1,19 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,8 +33,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -116,7 +120,11 @@ fun PresetsScreen(
             )
         }
 
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ScreenTopBar(
                 onNavigateBack = { onNavigateBack(null) },
@@ -125,13 +133,15 @@ fun PresetsScreen(
         },
         floatingActionButton = {
             if (presets.isNotEmpty()) {
-                ExpandableFAB(
-                    onBottomClick = { currentDialog = createConfigDialog },
-                    bottomDescription = stringResource(Res.string.create_preset),
-                    topDescription = stringResource(Res.string.import_preset),
-                    expandDescription = stringResource(Res.string.more_options),
-                    onTopClick = { currentDialog = importDialog }
-                )
+                Box(modifier = Modifier.navigationBarsPadding()) {
+                    ExpandableFAB(
+                        onBottomClick = { currentDialog = createConfigDialog },
+                        bottomDescription = stringResource(Res.string.create_preset),
+                        topDescription = stringResource(Res.string.import_preset),
+                        expandDescription = stringResource(Res.string.more_options),
+                        onTopClick = { currentDialog = importDialog }
+                    )
+                }
             }
         }
     ) { padding ->
@@ -147,7 +157,12 @@ fun PresetsScreen(
                 val presetCopiedText = stringResource(Res.string.preset_copied)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = navBottom + 88.dp,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(presets, key = { it.uuid }) { preset ->
@@ -268,9 +283,14 @@ private fun PresetCard(
     onApply: () -> Unit,
     formatDate: (Long) -> String
 ) {
-    Card(
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(20.dp),
+        color = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.42f)),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(

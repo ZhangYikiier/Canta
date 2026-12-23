@@ -1,17 +1,20 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,29 +24,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** A card with a [title]/[subtitle] header that expands to show [content]. */
+/** A modern rounded card with a [title]/[subtitle] header that expands smoothly to show [content]. */
 @Composable
 fun Dropdown(
     title: String,
     subtitle: String? = null,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = MaterialTheme.colorScheme.background,
+    backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val colors = CardDefaults.cardColors(containerColor = backgroundColor)
+    val shape = RoundedCornerShape(18.dp)
+    val border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
     Column(modifier = modifier) {
-        Card(modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded }, colors = colors) {
-            SettingsItem(title = title, description = subtitle, trailing = { ExpandIcon(expanded) })
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            color = backgroundColor,
+            border = border,
+        ) {
+            SettingsItem(
+                title = title,
+                description = subtitle,
+                onClick = { expanded = !expanded },
+                trailing = { ExpandIcon(expanded) },
+            )
         }
 
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
+            enter = expandVertically(
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+            ) + fadeIn(),
+            exit = shrinkVertically(
+                animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium),
+            ) + fadeOut(),
         ) {
-            Card(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = colors) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                shape = shape,
+                color = backgroundColor,
+                border = border,
+            ) {
                 Column { content() }
             }
         }

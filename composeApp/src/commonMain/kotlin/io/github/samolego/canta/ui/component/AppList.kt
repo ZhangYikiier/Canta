@@ -1,19 +1,20 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -26,7 +27,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,11 +34,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import io.github.samolego.canta.data.app.AppBadgeInfo
-import io.github.samolego.canta.data.app.AppInfo
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.clear_selected_apps
 import io.github.samolego.canta.generated.resources.loading_apps
@@ -50,9 +48,13 @@ import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.app.AppBadgeInfo
+import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Space below the last row so the FAB never covers it. */
 private val FAB_CLEARANCE = 64.dp
@@ -69,6 +71,8 @@ fun AppList(
     platform: CantaPlatform,
     handler: CantaHandler,
     enableSelectAll: Boolean = false,
+    topContentPadding: Dp = 0.dp,
+    bottomContentPadding: Dp = FAB_CLEARANCE,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
 
@@ -110,84 +114,94 @@ fun AppList(
         }
 
         if (appListModel.isLoading) {
-            LoadingAppsInfo()
+            Box(modifier = Modifier.fillMaxSize().padding(top = topContentPadding, bottom = bottomContentPadding)) {
+                LoadingAppsInfo()
+            }
         } else {
-            if (appListModel.isLoadingBadges) {
-                LoadingBadgesIndicator()
-            }
-            if (appType == AppsType.RESTRICTED ||
+            val showHeader = appListModel.isLoadingBadges ||
+                appType == AppsType.RESTRICTED ||
                 appType == AppsType.UNINSTALLED ||
-                enableSelectAll &&
-                appListModel.selectedFilter.badgeInfo ==
-                AppBadgeInfo.RECOMMENDED
-            ) {
-                // Derived from the selection, and scoped to the visible apps, so it
-                // stays in sync and never clears selections on the other tab.
-                val visiblePackages = appList.map { it.packageName }
-                SelectAllOption(
-                    checked = visiblePackages.isNotEmpty() &&
-                            visiblePackages.all { it in appListModel.selectedApps },
-                    onCheckedChange = { selectAll ->
-                        if (selectAll) {
-                            appListModel.selectedApps.addAll(visiblePackages)
-                        } else {
-                            visiblePackages.forEach { appListModel.selectedApps.remove(it) }
-                        }
-                    }
-                )
-            }
+                (enableSelectAll && appListModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED) ||
+                selectedAppList.isNotEmpty()
 
-            if (selectedAppList.isNotEmpty()) {
-                Dropdown(
-                    title = stringResource(Res.string.selected_apps),
-                    subtitle = pluralStringResource(
-                        Res.plurals.num_selected_apps,
-                        selectedAppList.size,
-                        selectedAppList.size
-                    ),
-                    modifier = Modifier.padding(8.dp),
-                    backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
-                    content = {
-                        LazyColumn {
-                            item {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(all = 8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Button(
-                                        onClick = {
-                                            selectedAppList.forEach { appListModel.selectedApps.remove(it.packageName) }
+            if (showHeader) {
+                Column(modifier = Modifier.padding(top = topContentPadding)) {
+                    if (appListModel.isLoadingBadges) {
+                        LoadingBadgesIndicator()
+                    }
+                    if (appType == AppsType.RESTRICTED ||
+                        appType == AppsType.UNINSTALLED ||
+                        enableSelectAll &&
+                        appListModel.selectedFilter.badgeInfo ==
+                        AppBadgeInfo.RECOMMENDED
+                    ) {
+                        val visiblePackages = appList.map { it.packageName }
+                        SelectAllOption(
+                            checked = visiblePackages.isNotEmpty() &&
+                                visiblePackages.all { it in appListModel.selectedApps },
+                            onCheckedChange = { selectAll ->
+                                if (selectAll) {
+                                    appListModel.selectedApps.addAll(visiblePackages)
+                                } else {
+                                    visiblePackages.forEach { appListModel.selectedApps.remove(it) }
+                                }
+                            }
+                        )
+                    }
+
+                    if (selectedAppList.isNotEmpty()) {
+                        Dropdown(
+                            title = stringResource(Res.string.selected_apps),
+                            subtitle = pluralStringResource(
+                                Res.plurals.num_selected_apps,
+                                selectedAppList.size,
+                                selectedAppList.size
+                            ),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            content = {
+                                LazyColumn {
+                                    item {
+                                        Box(
+                                            modifier = Modifier.fillMaxWidth().padding(all = 8.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Button(
+                                                onClick = {
+                                                    selectedAppList.forEach { appListModel.selectedApps.remove(it.packageName) }
+                                                }
+                                            ) {
+                                                Text(
+                                                    pluralStringResource(
+                                                        Res.plurals.clear_selected_apps,
+                                                        selectedAppList.size,
+                                                        selectedAppList.size
+                                                    )
+                                                )
+                                            }
                                         }
-                                    ) {
-                                        Text(
-                                            pluralStringResource(
-                                                Res.plurals.clear_selected_apps,
-                                                selectedAppList.size,
-                                                selectedAppList.size
+                                    }
+                                    items(selectedAppList, key = { it.packageName }) { appInfo ->
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 3.dp, horizontal = 12.dp)
+                                        ) {
+                                            SelectedAppTile(
+                                                appInfo = appInfo,
+                                                onCheckChanged = {
+                                                    appListModel.selectedApps.remove(appInfo.packageName)
+                                                },
+                                                onShowDialog = { showAppDialog = appInfo },
                                             )
-                                        )
+                                        }
+                                    }
+                                    item {
+                                        Spacer(modifier = Modifier.height(12.dp))
                                     }
                                 }
                             }
-                            items(selectedAppList) { appInfo ->
-                                Box(
-                                    modifier = Modifier.padding(vertical = 2.dp).padding(horizontal = 16.dp)
-                                ) {
-                                    SelectedAppTile(
-                                        appInfo = appInfo,
-                                        onCheckChanged = {
-                                            appListModel.selectedApps.remove(appInfo.packageName)
-                                        },
-                                        onShowDialog = { showAppDialog = appInfo },
-                                    )
-                                }
-                            }
-                            item {
-                                Spacer(modifier = Modifier.height(FAB_CLEARANCE))
-                            }
-                        }
+                        )
                     }
-                )
+                }
             }
 
             if (appList.isNotEmpty()) {
@@ -196,13 +210,25 @@ fun AppList(
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = MIN_TILE_WIDTH),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = WindowInsets.safeDrawing.asPaddingValues(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = if (showHeader) 4.dp else topContentPadding + 4.dp,
+                        bottom = bottomContentPadding,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(appList, key = { it.packageName }) { appInfo ->
                         AppTile(
-                            modifier = Modifier.padding(vertical = 2.dp),
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(durationMillis = 220),
+                                fadeOutSpec = tween(durationMillis = 180),
+                                placementSpec = spring(
+                                    dampingRatio = 0.85f,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                            ),
                             appInfo = appInfo,
                             isSelected =
                                 appListModel.selectedApps.contains(appInfo.packageName),
@@ -218,14 +244,17 @@ fun AppList(
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Spacer(modifier = Modifier.height(FAB_CLEARANCE))
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
             } else {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(),
+                        .fillMaxSize()
+                        .padding(
+                            top = if (showHeader) 0.dp else topContentPadding,
+                            bottom = bottomContentPadding,
+                        ),
                     contentAlignment = Alignment.Center
                 ) { Text(stringResource(Res.string.no_apps_found)) }
             }
