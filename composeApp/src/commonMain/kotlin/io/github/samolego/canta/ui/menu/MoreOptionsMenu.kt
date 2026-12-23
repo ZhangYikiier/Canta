@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.menu
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,7 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -124,7 +122,71 @@ fun MoreOptionsMenu(
             val shape = RoundedCornerShape(22.dp)
             val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
 
-            Column(
+            val badgeInfoLabel = stringResource(Res.string.badge_info)
+            val logsLabel = stringResource(Res.string.logs)
+            val settingsLabel = stringResource(Res.string.settings)
+            val presetsLabel = stringResource(Res.string.presets)
+
+            val menuEntries = listOf(
+                GlassSlidingMenuEntry(
+                    key = "badge_info",
+                    showDividerBelow = true,
+                    onActivate = {
+                        showBadgeInfoDialog()
+                        onDismiss()
+                    },
+                ) { isHovered ->
+                    GlassMenuItemContent(
+                        icon = Icons.Default.Info,
+                        label = badgeInfoLabel,
+                        isHovered = isHovered,
+                    )
+                },
+                GlassSlidingMenuEntry(
+                    key = "logs",
+                    showDividerBelow = true,
+                    onActivate = {
+                        navigateToPage(Screen.Logs.route)
+                        onDismiss()
+                    },
+                ) { isHovered ->
+                    GlassMenuItemContent(
+                        icon = Icons.Default.Description,
+                        label = logsLabel,
+                        isHovered = isHovered,
+                    )
+                },
+                GlassSlidingMenuEntry(
+                    key = "settings",
+                    showDividerBelow = true,
+                    onActivate = {
+                        navigateToPage(Screen.Settings.route)
+                        onDismiss()
+                    },
+                ) { isHovered ->
+                    GlassMenuItemContent(
+                        icon = Icons.Default.Settings,
+                        label = settingsLabel,
+                        isHovered = isHovered,
+                    )
+                },
+                GlassSlidingMenuEntry(
+                    key = "presets",
+                    showDividerBelow = false,
+                    onActivate = {
+                        navigateToPage(Screen.Presets.route)
+                        onDismiss()
+                    },
+                ) { isHovered ->
+                    GlassMenuItemContent(
+                        icon = Icons.Default.Tune,
+                        label = presetsLabel,
+                        isHovered = isHovered,
+                    )
+                },
+            )
+
+            Box(
                 modifier = Modifier
                     .width(210.dp)
                     .graphicsLayer {
@@ -144,59 +206,11 @@ fun MoreOptionsMenu(
                         tint = glassTint,
                         chromaticAberration = false,
                     )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
-                    .padding(vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
             ) {
-                GlassMenuItem(
-                    icon = Icons.Default.Info,
-                    label = stringResource(Res.string.badge_info),
-                    onClick = {
-                        showBadgeInfoDialog()
-                        onDismiss()
-                    },
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    thickness = 0.5.dp,
-                    color = dividerColor,
-                )
-                GlassMenuItem(
-                    icon = Icons.Default.Description,
-                    label = stringResource(Res.string.logs),
-                    onClick = {
-                        navigateToPage(Screen.Logs.route)
-                        onDismiss()
-                    },
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    thickness = 0.5.dp,
-                    color = dividerColor,
-                )
-                GlassMenuItem(
-                    icon = Icons.Default.Settings,
-                    label = stringResource(Res.string.settings),
-                    onClick = {
-                        navigateToPage(Screen.Settings.route)
-                        onDismiss()
-                    },
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    thickness = 0.5.dp,
-                    color = dividerColor,
-                )
-                GlassMenuItem(
-                    icon = Icons.Default.Tune,
-                    label = stringResource(Res.string.presets),
-                    onClick = {
-                        navigateToPage(Screen.Presets.route)
-                        onDismiss()
-                    },
+                GlassSlidingMenuList(
+                    entries = menuEntries,
+                    dividerColor = dividerColor,
                 )
             }
         }
@@ -204,18 +218,24 @@ fun MoreOptionsMenu(
 }
 
 @Composable
-private fun GlassMenuItem(
+private fun GlassMenuItemContent(
     icon: ImageVector,
     label: String,
-    onClick: () -> Unit,
+    isHovered: Boolean,
 ) {
+    val itemScale by animateFloatAsState(
+        targetValue = if (isHovered) 1.015f else 1f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+        label = "menuItemHoverScale",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
+            .graphicsLayer {
+                scaleX = itemScale
+                scaleY = itemScale
+            }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -228,8 +248,8 @@ private fun GlassMenuItem(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (isHovered) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (isHovered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

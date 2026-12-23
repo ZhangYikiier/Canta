@@ -1,7 +1,5 @@
 package io.github.samolego.canta.ui.component
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -33,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -77,12 +74,10 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.AppsType
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.tanh
 
@@ -108,25 +103,33 @@ fun Modifier.liquidGlassSurface(
     tint: Color = Color.Unspecified,
     fallbackColor: Color = Color.Unspecified,
     chromaticAberration: Boolean = false,
+    surfaceAlpha: Float = 1f,
 ): Modifier {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val defaultGlassTint = if (isDark) {
         Color(0xFF181818).copy(alpha = 0.38f)
     } else {
         Color(0xFFFCFCFC).copy(alpha = 0.34f)
     }
-    val resolvedTint = if (tint.isSpecified) tint else defaultGlassTint
-    val resolvedFallback = if (fallbackColor.isSpecified) {
+    val resolvedTint = (if (tint.isSpecified) tint else defaultGlassTint).let {
+        it.copy(alpha = it.alpha * clampedAlpha)
+    }
+    val resolvedFallback = (if (fallbackColor.isSpecified) {
         fallbackColor
     } else if (isDark) {
         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
     } else {
         Color.White.copy(alpha = 0.90f)
+    }).let {
+        it.copy(alpha = it.alpha * clampedAlpha)
     }
-    val borderColor = if (isDark) {
+    val borderColor = (if (isDark) {
         Color.White.copy(alpha = 0.16f)
     } else {
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    }).let {
+        it.copy(alpha = it.alpha * clampedAlpha)
     }
 
     return if (enabled && backdrop != null) {
@@ -134,34 +137,41 @@ fun Modifier.liquidGlassSurface(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                vibrancy()
-                if (blurRadius > 0.dp) {
-                    blur(blurRadius.toPx())
+                if (clampedAlpha > 0.01f) {
+                    vibrancy()
+                    if (blurRadius > 0.dp) {
+                        blur(blurRadius.toPx() * clampedAlpha)
+                    }
+                    lens(
+                        refractionHeight = refractionHeight.toPx() * clampedAlpha,
+                        refractionAmount = refractionAmount.toPx() * clampedAlpha,
+                        depthEffect = true,
+                        chromaticAberration = chromaticAberration,
+                    )
                 }
-                lens(
-                    refractionHeight = refractionHeight.toPx(),
-                    refractionAmount = refractionAmount.toPx(),
-                    depthEffect = true,
-                    chromaticAberration = chromaticAberration,
-                )
             },
             highlight = {
-                Highlight.Default.copy(alpha = if (isDark) 0.55f else 0.92f)
+                Highlight.Default.copy(alpha = (if (isDark) 0.55f else 0.92f) * clampedAlpha)
             },
             shadow = {
                 Shadow(
                     radius = 18.dp,
                     offset = DpOffset(0.dp, 5.dp),
-                    color = Color.Black.copy(alpha = if (isDark) 0.30f else 0.10f),
+                    color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.10f) * clampedAlpha),
                 )
             },
             innerShadow = {
                 InnerShadow(
                     radius = 6.dp,
                     offset = DpOffset(0.dp, 1.dp),
-                    color = Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
-                    alpha = 0.7f,
+                    color = Color.White.copy(alpha = (if (isDark) 0.10f else 0.35f) * clampedAlpha),
+                    alpha = 0.7f * clampedAlpha,
                 )
+            },
+            layerBlock = if (clampedAlpha < 1f) {
+                { alpha = clampedAlpha }
+            } else {
+                null
             },
             onDrawSurface = {
                 drawRect(resolvedTint)
@@ -169,6 +179,7 @@ fun Modifier.liquidGlassSurface(
         )
     } else {
         this
+            .alpha(clampedAlpha)
             .shadow(
                 elevation = if (isDark) 6.dp else 4.dp,
                 shape = shape,
@@ -214,10 +225,16 @@ fun LiquidBottomNavBar(
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
-    val offsetAnimation = remember { Animatable(0f) }
+    val innerPadPx = with(density) { 4.dp.toPx() }
 
     var committedIndex by remember { mutableIntStateOf(selectedIndex) }
     var tabWidthPx by remember { mutableIntStateOf(1) }
+
+    fun fingerToSlot(x: Float): Float {
+        val raw = (x - innerPadPx) / tabWidthPx.toFloat() - 0.5f
+        val mapped = if (isLtr) raw else (tabsCount - 1) - raw
+        return mapped.fastCoerceIn(0f, (tabsCount - 1).toFloat())
+    }
 
     val drag = remember(animationScope, tabsCount) {
         DampedDragAnimation(
@@ -225,31 +242,20 @@ fun LiquidBottomNavBar(
             initialValue = selectedIndex.toFloat(),
             valueRange = 0f..(tabsCount - 1).toFloat(),
             initialScale = 1f,
-            pressedScale = 1.24f,
+            pressedScaleX = 1.20f,
+            pressedScaleY = 1.40f,
             onDragStarted = { pos ->
-                val rawIndex = if (isLtr) {
-                    (pos.x / tabWidthPx.toFloat())
-                } else {
-                    (tabsCount - pos.x / tabWidthPx.toFloat())
-                }
-                val tapped = (rawIndex.toInt()).fastCoerceIn(0, tabsCount - 1)
-                if (tapped != committedIndex) {
-                    updateValue(tapped.toFloat())
-                }
+                animateToValue(fingerToSlot(pos.x))
             },
-            onDrag = { _, dragAmount ->
-                val delta = dragAmount.x / tabWidthPx.toFloat() * if (isLtr) 1f else -1f
-                updateValue((targetValue + delta).fastCoerceIn(0f, (tabsCount - 1).toFloat()))
-                animationScope.launch {
-                    offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
-                }
+            onDrag = { _, pos, _ ->
+                updateValue(fingerToSlot(pos.x))
             },
             onDragStopped = { totalDrag, tapPosition ->
                 val targetIndex = if (abs(totalDrag.x) < 12f) {
                     val raw = if (isLtr) {
-                        tapPosition.x / tabWidthPx.toFloat()
+                        (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
                     } else {
-                        tabsCount - tapPosition.x / tabWidthPx.toFloat()
+                        tabsCount - (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
                     }
                     raw.toInt().fastCoerceIn(0, tabsCount - 1)
                 } else {
@@ -258,9 +264,6 @@ fun LiquidBottomNavBar(
                 committedIndex = targetIndex
                 animateToValue(targetIndex.toFloat())
                 onSelect(targetIndex)
-                animationScope.launch {
-                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                }
             },
         )
     }
@@ -276,14 +279,10 @@ fun LiquidBottomNavBar(
         LiquidInteractiveHighlight(
             animationScope = animationScope,
             position = { size, _ ->
-                val fractionOffset = offsetAnimation.value / size.width.coerceAtLeast(1f)
-                val panelShift = with(density) {
-                    4.dp.toPx() * fractionOffset.sign * EaseOut.transform(abs(fractionOffset).fastCoerceIn(0f, 1f))
-                }
                 val x = if (isLtr) {
-                    (drag.value + 0.5f) * tabWidthPx + panelShift
+                    innerPadPx + (drag.value + 0.5f) * tabWidthPx
                 } else {
-                    size.width - (drag.value + 0.5f) * tabWidthPx + panelShift
+                    size.width - innerPadPx - (drag.value + 0.5f) * tabWidthPx
                 }
                 Offset(x, size.height / 2f)
             },
@@ -311,26 +310,15 @@ fun LiquidBottomNavBar(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        val innerPadPx = with(density) { 4.dp.toPx() }
         val maxWidthPx = constraints.maxWidth.toFloat()
         val computedTabWidthPx = ((maxWidthPx - innerPadPx * 2f) / tabsCount).coerceAtLeast(1f)
         val tabWidthDp = with(density) { computedTabWidthPx.toDp() }
         tabWidthPx = computedTabWidthPx.toInt().coerceAtLeast(1)
 
-        val panelOffset by remember(density, maxWidthPx) {
-            derivedStateOf {
-                val fraction = (offsetAnimation.value / maxWidthPx.coerceAtLeast(1f)).fastCoerceIn(-1f, 1f)
-                with(density) {
-                    4.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
-                }
-            }
-        }
-
         // Layer 1: Clear refractive glass track holding the base tab items.
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = panelOffset }
                 .then(
                     if (useRealGlass) {
                         Modifier.drawBackdrop(
@@ -361,12 +349,6 @@ fun LiquidBottomNavBar(
                                     color = Color.White.copy(alpha = if (isDark) 0.12f else 0.40f),
                                     alpha = 0.7f,
                                 )
-                            },
-                            layerBlock = {
-                                val p = drag.pressProgress
-                                val scale = lerp(1f, 1f + 10.dp.toPx() / size.width.coerceAtLeast(1f), p)
-                                scaleX = scale
-                                scaleY = scale
                             },
                             onDrawSurface = { drawRect(containerColor) },
                         )
@@ -414,7 +396,7 @@ fun LiquidBottomNavBar(
             }
         }
 
-        // Layer 2: Hidden magnified & accent-tinted copy sampled by the sliding droplet lens.
+        // Layer 2: Transparent magnified & accent-tinted copy sampled by the sliding glass sphere.
         if (useRealGlass) {
             Row(
                 modifier = Modifier
@@ -423,13 +405,11 @@ fun LiquidBottomNavBar(
                     .layerBackdrop(tabsBackdrop)
                     .fillMaxWidth()
                     .height(56.dp)
-                    .graphicsLayer { translationX = panelOffset }
-                    .background(containerColor)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEach { tab ->
-                    val scale = lerp(1f, 1.16f, drag.pressProgress)
+                    val scale = lerp(1f, 1.12f, drag.pressProgress)
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -461,13 +441,13 @@ fun LiquidBottomNavBar(
             }
         }
 
-        // Layer 3: Clean translucent pill at rest (never punches a hole in Layer 1's glass);
-        // real refractive droplet lens activates smoothly only while pressing/dragging.
+        // Layer 3a: Clean translucent resting pill that fades out smoothly as the glass sphere rises.
         val dropletProgress = drag.pressProgress
+        val restAlpha = (1f - dropletProgress * 1.5f).fastCoerceIn(0f, 1f)
         val indicatorTranslationX = if (isLtr) {
-            drag.value * computedTabWidthPx + panelOffset
+            drag.value * computedTabWidthPx
         } else {
-            (tabsCount - 1 - drag.value) * computedTabWidthPx + panelOffset
+            (tabsCount - 1 - drag.value) * computedTabWidthPx
         }
         val indicatorBorderColor = if (isDark) {
             Color.White.copy(alpha = 0.16f)
@@ -482,18 +462,21 @@ fun LiquidBottomNavBar(
                 .height(56.dp)
                 .graphicsLayer {
                     translationX = indicatorTranslationX
-                    val v = drag.velocity / 10f
-                    val stretch = (v * 0.6f).fastCoerceIn(-0.14f, 0.14f)
-                    val squash = (v * 0.2f).fastCoerceIn(-0.14f, 0.14f)
-                    scaleX = lerp(1f, 1.05f, dropletProgress) / (1f - stretch)
-                    scaleY = lerp(1f, 1.05f, dropletProgress) * (1f - squash)
+                    val v = drag.velocity / 12f
+                    val stretch = (v * 0.50f).fastCoerceIn(-0.12f, 0.12f)
+                    val squash = (v * 0.18f).fastCoerceIn(-0.12f, 0.12f)
+                    scaleX = lerp(1f, 1.04f, dropletProgress) / (1f - stretch)
+                    scaleY = lerp(1f, 1.04f, dropletProgress) * (1f - squash)
                 }
                 .clip(capsuleShape)
-                .background(inactiveIndicatorColor.copy(alpha = inactiveIndicatorColor.alpha * (1f - dropletProgress * 0.5f)))
-                .border(0.75.dp, indicatorBorderColor.copy(alpha = indicatorBorderColor.alpha * (1f - dropletProgress)), capsuleShape),
+                .background(inactiveIndicatorColor.copy(alpha = inactiveIndicatorColor.alpha * restAlpha))
+                .border(0.75.dp, indicatorBorderColor.copy(alpha = indicatorBorderColor.alpha * restAlpha), capsuleShape),
         )
 
-        if (useRealGlass && dropletProgress > 0.01f) {
+        // Layer 3b: Permanently mounted, crystal-clear optical glass sphere (no mount/unmount hitch,
+        // zero blur inside the lens, protrudes taller & wider than the track when pressed).
+        if (useRealGlass) {
+            val combinedBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
             Box(
                 modifier = Modifier
                     .padding(horizontal = 4.dp)
@@ -501,38 +484,47 @@ fun LiquidBottomNavBar(
                     .height(56.dp)
                     .graphicsLayer {
                         translationX = indicatorTranslationX
-                        alpha = dropletProgress
                     }
                     .drawBackdrop(
-                        backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
+                        backdrop = combinedBackdrop,
                         shape = { capsuleShape },
                         effects = {
-                            vibrancy()
-                            blur(2.dp.toPx())
-                            lens(
-                                refractionHeight = 6.dp.toPx() * dropletProgress,
-                                refractionAmount = 10.dp.toPx() * dropletProgress,
-                                depthEffect = true,
-                                chromaticAberration = true,
+                            if (dropletProgress > 0.005f) {
+                                vibrancy()
+                                lens(
+                                    refractionHeight = 14.dp.toPx() * dropletProgress,
+                                    refractionAmount = 22.dp.toPx() * dropletProgress,
+                                    depthEffect = true,
+                                    chromaticAberration = true,
+                                )
+                            }
+                        },
+                        highlight = { Highlight.Default.copy(alpha = dropletProgress * 0.95f) },
+                        shadow = {
+                            Shadow(
+                                radius = 16.dp,
+                                offset = DpOffset(0.dp, 4.dp),
+                                color = Color.Black.copy(alpha = (if (isDark) 0.34f else 0.14f) * dropletProgress),
                             )
                         },
-                        highlight = { Highlight.Default.copy(alpha = dropletProgress * 0.9f) },
-                        shadow = { Shadow(alpha = dropletProgress * 0.6f) },
                         innerShadow = {
                             InnerShadow(
-                                radius = 6.dp * dropletProgress,
-                                alpha = dropletProgress * 0.8f,
+                                radius = 8.dp * dropletProgress,
+                                offset = DpOffset(0.dp, 1.dp),
+                                color = Color.White.copy(alpha = if (isDark) 0.20f else 0.55f),
+                                alpha = dropletProgress * 0.85f,
                             )
                         },
                         layerBlock = {
-                            val v = drag.velocity / 10f
-                            val stretch = (v * 0.65f).fastCoerceIn(-0.16f, 0.16f)
-                            val squash = (v * 0.22f).fastCoerceIn(-0.16f, 0.16f)
+                            alpha = dropletProgress
+                            val v = drag.velocity / 12f
+                            val stretch = (v * 0.55f).fastCoerceIn(-0.14f, 0.14f)
+                            val squash = (v * 0.20f).fastCoerceIn(-0.14f, 0.14f)
                             scaleX = drag.scaleX / (1f - stretch)
                             scaleY = drag.scaleY * (1f - squash)
                         },
                         onDrawSurface = {
-                            drawRect(Color.White.copy(alpha = if (isDark) 0.10f * dropletProgress else 0.18f * dropletProgress))
+                            drawRect(Color.White.copy(alpha = (if (isDark) 0.04f else 0.05f) * dropletProgress))
                         },
                     ),
             )

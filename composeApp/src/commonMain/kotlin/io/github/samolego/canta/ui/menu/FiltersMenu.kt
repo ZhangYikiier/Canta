@@ -1,29 +1,32 @@
 package io.github.samolego.canta.ui.menu
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -117,7 +120,87 @@ fun FiltersMenu(
             }
             val shape = RoundedCornerShape(22.dp)
 
-            Column(
+            val onlySystemLabel = stringResource(Res.string.only_system)
+            val toggleSystem = { enabled: Boolean ->
+                appListViewModel.onlySystem = enabled
+                if (enabled && appListViewModel.selectedFilter == Filter.user) {
+                    appListViewModel.selectedFilter = Filter.any
+                }
+            }
+
+            val entries = buildList {
+                add(
+                    GlassSlidingMenuEntry(
+                        key = "only_system",
+                        showDividerBelow = false,
+                        onActivate = { toggleSystem(!appListViewModel.onlySystem) },
+                    ) { isHovered ->
+                        GlassFilterChipContent(
+                            text = onlySystemLabel,
+                            isSelected = appListViewModel.onlySystem,
+                            isHovered = isHovered,
+                            trailingContent = {
+                                Checkbox(
+                                    checked = appListViewModel.onlySystem,
+                                    onCheckedChange = null,
+                                )
+                            },
+                        )
+                    },
+                )
+                add(
+                    GlassSlidingMenuEntry(
+                        key = "filter_header",
+                        showDividerBelow = filtersExpanded,
+                        onActivate = { filtersExpanded = !filtersExpanded },
+                    ) { isHovered ->
+                        GlassFilterChipContent(
+                            text = appListViewModel.selectedFilter.name,
+                            isSelected = filtersExpanded,
+                            isHovered = isHovered,
+                            trailingContent = { ExpandIcon(filtersExpanded) },
+                        )
+                    },
+                )
+                if (filtersExpanded) {
+                    Filter.availableFilters.forEach { filter ->
+                        val isSelected = appListViewModel.selectedFilter == filter
+                        add(
+                            GlassSlidingMenuEntry(
+                                key = "filter_${filter.name}",
+                                showDividerBelow = false,
+                                onActivate = {
+                                    appListViewModel.selectedFilter = filter
+                                    if (filter == Filter.user && appListViewModel.onlySystem) {
+                                        appListViewModel.onlySystem = false
+                                    }
+                                    filtersExpanded = false
+                                },
+                            ) { isHovered ->
+                                GlassFilterChipContent(
+                                    text = filter.name,
+                                    isSelected = isSelected,
+                                    isHovered = isHovered,
+                                    trailingContent = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+
+            Box(
                 modifier = Modifier
                     .width(216.dp)
                     .graphicsLayer {
@@ -137,88 +220,50 @@ fun FiltersMenu(
                         tint = glassTint,
                         chromaticAberration = false,
                     )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
+                    .animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = 0.84f,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
                     )
                     .padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val toggleSystem = { enabled: Boolean ->
-                    appListViewModel.onlySystem = enabled
-                    if (enabled && appListViewModel.selectedFilter == Filter.user) {
-                        appListViewModel.selectedFilter = Filter.any
-                    }
-                }
-                GlassFilterChip(
-                    text = stringResource(Res.string.only_system),
-                    isSelected = appListViewModel.onlySystem,
-                    onClick = { toggleSystem(!appListViewModel.onlySystem) },
-                    trailingContent = {
-                        Checkbox(
-                            checked = appListViewModel.onlySystem,
-                            onCheckedChange = toggleSystem,
-                        )
-                    },
+                GlassSlidingMenuList(
+                    entries = entries,
+                    verticalSpacing = 3.dp,
                 )
-
-                GlassFilterChip(
-                    text = appListViewModel.selectedFilter.name,
-                    isSelected = filtersExpanded,
-                    onClick = { filtersExpanded = !filtersExpanded },
-                    trailingContent = { ExpandIcon(filtersExpanded) },
-                )
-
-                AnimatedVisibility(
-                    visible = filtersExpanded,
-                    enter = expandVertically(
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    ) + fadeIn(),
-                    exit = shrinkVertically(
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium),
-                    ) + fadeOut(),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Filter.availableFilters.forEach { filter ->
-                            GlassFilterChip(
-                                text = filter.name,
-                                isSelected = appListViewModel.selectedFilter == filter,
-                                onClick = {
-                                    appListViewModel.selectedFilter = filter
-                                    if (filter == Filter.user && appListViewModel.onlySystem) {
-                                        appListViewModel.onlySystem = false
-                                    }
-                                    filtersExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun GlassFilterChip(
+private fun GlassFilterChipContent(
     text: String,
     isSelected: Boolean,
-    onClick: () -> Unit,
+    isHovered: Boolean,
     trailingContent: @Composable (() -> Unit)? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val chipColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.14f)
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.06f else 0.04f)
+    val chipColor = when {
+        isHovered -> Color.Transparent
+        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.12f)
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.05f else 0.03f)
     }
+    val itemScale by animateFloatAsState(
+        targetValue = if (isHovered) 1.015f else 1f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+        label = "filterItemHoverScale",
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = itemScale
+                scaleY = itemScale
+            }
             .clip(RoundedCornerShape(14.dp))
             .background(chipColor)
-            .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -226,8 +271,8 @@ private fun GlassFilterChip(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (isSelected || isHovered) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (isSelected || isHovered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         trailingContent?.invoke()
