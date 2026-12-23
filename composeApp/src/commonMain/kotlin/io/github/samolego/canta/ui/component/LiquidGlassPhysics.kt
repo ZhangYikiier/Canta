@@ -6,6 +6,10 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -18,16 +22,17 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.kyant.backdrop.isRuntimeShaderSupported
-import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * Observes press/drag gestures without stealing simple taps from children when no drag happens.
@@ -82,29 +87,27 @@ class DampedDragAnimation(
     val onDragStopped: DampedDragAnimation.(totalDrag: Offset, tapPosition: Offset) -> Unit = { _, _ -> },
     val onDrag: DampedDragAnimation.(size: IntSize, position: Offset, dragAmount: Offset) -> Unit = { _, _, _ -> },
 ) {
-    private val valueAnimationSpec = spring(0.86f, 520f, visibilityThreshold)
-    private val velocityAnimationSpec = spring(0.75f, 360f, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec = spring(0.82f, 400f, 0.001f)
     private val scaleXAnimationSpec = spring(0.68f, 300f, 0.001f)
     private val scaleYAnimationSpec = spring(0.68f, 300f, 0.001f)
 
-    private val valueAnimation = Animatable(initialValue, visibilityThreshold)
-    private val velocityAnimation = Animatable(0f, 5f)
+    private var targetPosition: Float = initialValue
+    private var currentPosition by mutableFloatStateOf(initialValue)
+    private var currentVelocity by mutableFloatStateOf(0f)
+    private var springJob: Job? = null
+
     private val pressProgressAnimation = Animatable(0f, 0.001f)
     private val scaleXAnimation = Animatable(initialScale, 0.001f)
     private val scaleYAnimation = Animatable(initialScale, 0.001f)
 
-    private val velocityTracker = VelocityTracker()
     private var pressReleaseJob: Job? = null
-    private var valueJob: Job? = null
-    private var velocityJob: Job? = null
 
-    val value: Float get() = valueAnimation.value
-    val targetValue: Float get() = valueAnimation.targetValue
+    val value: Float get() = currentPosition
+    val targetValue: Float get() = targetPosition
     val pressProgress: Float get() = pressProgressAnimation.value
     val scaleX: Float get() = scaleXAnimation.value
     val scaleY: Float get() = scaleYAnimation.value
-    val velocity: Float get() = velocityAnimation.value
+    val velocity: Float get() = currentVelocity
 
     val modifier: Modifier = Modifier.pointerInput(Unit) {
         var downPosition = Offset.Zero
@@ -123,12 +126,14 @@ class DampedDragAnimation(
                 release()
             },
         ) { change, dragAmount ->
+            if (abs(dragAmount.x) > 0f || abs(dragAmount.y) > 0f) {
+                change.consume()
+            }
             onDrag(size, change.position, dragAmount)
         }
     }
 
     fun press() {
-        velocityTracker.resetTracking()
         pressReleaseJob?.cancel()
         pressReleaseJob = animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
@@ -143,45 +148,58 @@ class DampedDragAnimation(
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
-            launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
         }
     }
 
     fun updateValue(newValue: Float) {
-        val clamped = newValue.coerceIn(valueRange)
-        valueJob?.cancel()
-        valueJob = animationScope.launch {
-            valueAnimation.animateTo(clamped, valueAnimationSpec) { updateVelocity() }
-        }
+        targetPosition = newValue.coerceIn(valueRange)
+        ensureSpringRunning()
     }
 
     fun snapToValue(newValue: Float) {
+        springJob?.cancel()
         val clamped = newValue.coerceIn(valueRange)
-        valueJob?.cancel()
-        valueJob = animationScope.launch {
-            valueAnimation.snapTo(clamped)
-        }
+        targetPosition = clamped
+        currentPosition = clamped
+        currentVelocity = 0f
     }
 
     fun animateToValue(newValue: Float) {
-        val clamped = newValue.coerceIn(valueRange)
-        valueJob?.cancel()
-        valueJob = animationScope.launch {
-            valueAnimation.animateTo(clamped, valueAnimationSpec) { updateVelocity() }
-            if (velocity != 0f) {
-                velocityJob?.cancel()
-                velocityJob = launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
-            }
-        }
+        targetPosition = newValue.coerceIn(valueRange)
+        ensureSpringRunning()
     }
 
-    private fun updateVelocity() {
-        velocityTracker.addPosition(currentTimeMillis(), Offset(value, 0f))
-        val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f)
-        val targetVelocity = velocityTracker.calculateVelocity().x / span
-        velocityJob?.cancel()
-        velocityJob = animationScope.launch {
-            velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec)
+    private fun ensureSpringRunning() {
+        if (springJob?.isActive == true) return
+        springJob = animationScope.launch {
+            val stiffness = 520f
+            val dampingRatio = 0.84f
+            val damping = 2f * dampingRatio * sqrt(stiffness)
+            var lastNanos = 0L
+            while (isActive) {
+                val frameNanos = withFrameNanos { it }
+                if (lastNanos == 0L) {
+                    lastNanos = frameNanos
+                    continue
+                }
+                val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.033f)
+                lastNanos = frameNanos
+                val subDt = dt * 0.5f
+                var pos = currentPosition
+                var vel = currentVelocity
+                repeat(2) {
+                    val force = -stiffness * (pos - targetPosition) - damping * vel
+                    vel += force * subDt
+                    pos += vel * subDt
+                }
+                currentPosition = pos.coerceIn(valueRange)
+                currentVelocity = vel
+                if (abs(currentPosition - targetPosition) < 0.0005f && abs(currentVelocity) < 0.005f) {
+                    currentPosition = targetPosition
+                    currentVelocity = 0f
+                    break
+                }
+            }
         }
     }
 }

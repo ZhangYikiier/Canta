@@ -99,13 +99,22 @@ fun GlassSlidingMenuList(
     val alphaSpring = remember { spring<Float>(dampingRatio = 0.90f, stiffness = 600f) }
 
     fun hitTest(y: Float, count: Int): Int? {
+        if (count <= 0 || itemBounds.isEmpty()) return null
+        var nearestIdx: Int? = null
+        var nearestDist = Float.MAX_VALUE
         for (i in 0 until count) {
             val bounds = itemBounds[i] ?: continue
             val top = bounds.first
             val bottom = top + bounds.second
             if (y in top..bottom) return i
+            val center = top + bounds.second * 0.5f
+            val dist = abs(y - center)
+            if (dist < nearestDist) {
+                nearestDist = dist
+                nearestIdx = i
+            }
         }
-        return null
+        return nearestIdx
     }
 
     Box(
@@ -145,12 +154,8 @@ fun GlassSlidingMenuList(
                             return@awaitEachGesture
                         }
 
-                        val inHorizontalBounds = change.position.x in -24f..(size.width + 24f)
-                        val nextIdx = if (inHorizontalBounds) {
-                            hitTest(change.position.y, currentEntries.size)
-                        } else {
-                            null
-                        }
+                        // Keep sliding highlight tracking across the entire screen regardless of horizontal drift.
+                        val nextIdx = hitTest(change.position.y, currentEntries.size)
 
                         if (nextIdx != hoveredIndex) {
                             hoveredIndex = nextIdx
@@ -164,19 +169,10 @@ fun GlassSlidingMenuList(
                                         launch { pillAlphaAnim.animateTo(1f, alphaSpring) }
                                     }
                                 }
-                            } else {
-                                pillJob?.cancel()
-                                pillJob = coroutineScope.launch {
-                                    pillAlphaAnim.animateTo(0f, alphaSpring)
-                                }
                             }
                         }
 
-                        val dx = abs(change.position.x - downPos.x)
-                        val dy = abs(change.position.y - downPos.y)
-                        if (dx > 4f || dy > 4f) {
-                            change.consume()
-                        }
+                        change.consume()
                     }
                     hoveredIndex = null
                     pillJob?.cancel()

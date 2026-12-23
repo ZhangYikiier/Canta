@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -103,6 +105,7 @@ fun CantaTopBar(
     var searchBackProgress by remember { mutableFloatStateOf(0f) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
     val searchFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     val capsuleShape = RoundedCornerShape(percent = 50)
     val animationScope = rememberCoroutineScope()
 
@@ -115,6 +118,7 @@ fun CantaTopBar(
         onCancel = { searchBackProgress = 0f },
         onBack = {
             searchBackProgress = 0f
+            keyboardController?.hide()
             searchActive = false
             appListViewModel.searchQuery = ""
         },
@@ -125,12 +129,6 @@ fun CantaTopBar(
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
         label = "topBarSearchProgress",
     )
-
-    LaunchedEffect(searchActive) {
-        if (searchActive) {
-            searchFocusRequester.requestFocus()
-        }
-    }
 
     Box(
         modifier = Modifier
@@ -216,6 +214,16 @@ fun CantaTopBar(
         }
 
         if (searchProgress > 0.005f) {
+            LaunchedEffect(searchActive) {
+                if (searchActive) {
+                    withFrameNanos { }
+                    runCatching { searchFocusRequester.requestFocus() }
+                    keyboardController?.show()
+                } else {
+                    keyboardController?.hide()
+                }
+            }
+
             val direction = if (searchBackEdge == 0) 1f else -1f
             val searchAlpha = (searchProgress * (1f - 0.35f * searchBackProgress)).fastCoerceIn(0f, 1f)
             Row(
@@ -244,6 +252,7 @@ fun CantaTopBar(
                 Box(modifier = Modifier.alpha(searchAlpha)) {
                     IconClickButton(
                         onClick = {
+                            keyboardController?.hide()
                             searchActive = false
                             appListViewModel.searchQuery = ""
                         },
@@ -291,6 +300,7 @@ fun CantaTopBar(
                             if (appListViewModel.searchQuery.isNotEmpty()) {
                                 appListViewModel.searchQuery = ""
                             } else {
+                                keyboardController?.hide()
                                 searchActive = false
                             }
                         },
