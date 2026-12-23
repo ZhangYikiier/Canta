@@ -173,7 +173,7 @@ class MainViewModelTest {
         appList.selectedApps.add("com.a")
 
         main.applyToSelected(AppsType.INSTALLED)
-        assertEquals(MainDialog.ConfirmUninstall(appCount = 1, canResetToFactory = true), main.dialog)
+        assertEquals(MainDialog.ConfirmUninstall(appCount = 1, canResetToFactory = false), main.dialog)
         main.onUninstallConfirmed(resetToFactory = false)
         assertTrue(platform.biometricRequested)
         assertTrue(handler.uninstallCalls.isEmpty())

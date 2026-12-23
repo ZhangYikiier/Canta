@@ -33,14 +33,19 @@ fun exportPresetToJson(preset: CantaPresetData): String {
                     sortedApps.forEach { add(JsonPrimitive(it)) }
                 }
             )
-            put(
-                "appActions",
-                buildJsonObject {
-                    sortedApps.forEach { pkg ->
-                        put(pkg, preset.actionFor(pkg).key)
-                    }
+            val nonDefaultActions = sortedApps
+                .mapNotNull { pkg ->
+                    val action = preset.actionFor(pkg)
+                    if (action != PresetAppAction.UNINSTALL) pkg to action.key else null
                 }
-            )
+            if (nonDefaultActions.isNotEmpty()) {
+                put(
+                    "appActions",
+                    buildJsonObject {
+                        nonDefaultActions.forEach { (pkg, key) -> put(pkg, key) }
+                    }
+                )
+            }
         }
     return presetJson.encodeToString(JsonObject.serializer(), json)
 }
@@ -81,7 +86,10 @@ suspend fun importPresetFromJson(
             apps.add(packageName)
             val actionKey = appActionsObj?.get(packageName)?.jsonPrimitive?.content ?: legacyActionKey
             if (actionKey != null) {
-                actions[packageName] = PresetAppAction.fromKey(actionKey)
+                val parsed = PresetAppAction.fromKey(actionKey)
+                if (parsed != PresetAppAction.UNINSTALL) {
+                    actions[packageName] = parsed
+                }
             }
         }
 
