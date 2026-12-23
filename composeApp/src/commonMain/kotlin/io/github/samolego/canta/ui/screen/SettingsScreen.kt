@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,6 +105,7 @@ import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.SaltSectionTitle
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsItem
+import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.SettingsTextItem
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.menu.GlassMenuActionRow
@@ -162,6 +164,7 @@ fun SettingsScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
+    val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
 
     CompositionLocalProvider(LocalLiquidBackdrop provides settingsBackdrop) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
@@ -175,6 +178,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(scrollState)
+                        .horizontalSafeDrawingPadding()
                         .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
                 ) {
             if (supportsDhizuku || deviceUsers.size > 1) {
@@ -338,7 +342,7 @@ fun SettingsScreen(
                 backdrop = settingsBackdrop,
                 isTop = true,
                 tintColor = pageBg,
-                visible = scrollState.canScrollBackward,
+                visible = showTopBlur,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()

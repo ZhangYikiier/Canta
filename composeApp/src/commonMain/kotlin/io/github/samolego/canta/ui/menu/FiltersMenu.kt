@@ -57,6 +57,7 @@ import io.github.samolego.canta.ui.component.ExpandIcon
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -118,6 +119,7 @@ fun FiltersMenu(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .horizontalSafeDrawingPadding()
                 .padding(top = 64.dp, end = 24.dp),
             contentAlignment = Alignment.TopEnd,
         ) {

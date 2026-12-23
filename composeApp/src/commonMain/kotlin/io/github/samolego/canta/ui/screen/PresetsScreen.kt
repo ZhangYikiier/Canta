@@ -16,13 +16,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -59,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,13 +91,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -155,6 +161,7 @@ import io.github.samolego.canta.generated.resources.presets_description
 import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.generated.resources.share
+import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidButtonTone
@@ -167,6 +174,7 @@ import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
+import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.dialog.preset.ImportPresetDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetCreateDialog
@@ -181,9 +189,6 @@ import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.tanh
 
 @Composable
@@ -250,6 +255,10 @@ fun PresetsScreen(
             )
         }
 
+    val layoutDirection = LocalLayoutDirection.current
+    val safeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    val safeStart = safeHorizontal.calculateStartPadding(layoutDirection)
+    val safeEnd = safeHorizontal.calculateEndPadding(layoutDirection)
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val presetDeletedText = stringResource(Res.string.preset_deleted)
@@ -263,6 +272,7 @@ fun PresetsScreen(
     val shareLabel = stringResource(Res.string.share)
     val deleteLabel = stringResource(Res.string.delete)
     val presetsListState = rememberLazyListState()
+    val showTopBlur by remember(presetsListState) { derivedStateOf { presetsListState.canScrollBackward } }
 
     CompositionLocalProvider(
         LocalLiquidBackdrop provides presetsBackdrop,
@@ -278,6 +288,7 @@ fun PresetsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .horizontalSafeDrawingPadding()
                             .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
                     ) {
                         EmptyPresetsState(
@@ -290,8 +301,8 @@ fun PresetsScreen(
                         state = presetsListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = 16.dp + safeStart,
+                            end = 16.dp + safeEnd,
                             top = statusBarTop + 72.dp,
                             bottom = navBottom + 88.dp,
                         ),
@@ -319,7 +330,7 @@ fun PresetsScreen(
                 backdrop = presetsBackdrop,
                 isTop = true,
                 tintColor = pageBg,
-                visible = presets.isNotEmpty() && presetsListState.canScrollBackward,
+                visible = presets.isNotEmpty() && showTopBlur,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -336,6 +347,7 @@ fun PresetsScreen(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
+                        .horizontalSafeDrawingPadding()
                         .padding(16.dp),
                 ) {
                     ExpandableFAB(
@@ -559,6 +571,8 @@ private fun ApplyPresetDiffDialog(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val diffListState = rememberLazyListState()
+    val showDiffTopBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollBackward } }
+    val showDiffBottomBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollForward } }
     val selectedPackages = remember(report.preset.uuid, report.diffs) {
         mutableStateSetOf<String>().apply { addAll(report.diffs.map { it.packageName }) }
     }
@@ -754,7 +768,7 @@ private fun ApplyPresetDiffDialog(
                 backdrop = diffListBackdrop,
                 isTop = true,
                 tintColor = edgeTint,
-                visible = diffListState.canScrollBackward,
+                visible = showDiffTopBlur,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -764,7 +778,7 @@ private fun ApplyPresetDiffDialog(
                 backdrop = diffListBackdrop,
                 isTop = false,
                 tintColor = edgeTint,
-                visible = diffListState.canScrollForward,
+                visible = showDiffBottomBlur,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -1092,11 +1106,13 @@ private fun PresetOverviewDialog(
                 }
             }
 
+            val showOverviewTopBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
+            val showOverviewBottomBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
             ProgressiveEdgeBlur(
                 backdrop = overviewListBackdrop,
                 isTop = true,
                 tintColor = edgeTint,
-                visible = filteredPackages.isNotEmpty() && overviewListState.canScrollBackward,
+                visible = filteredPackages.isNotEmpty() && showOverviewTopBlur,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -1106,7 +1122,7 @@ private fun PresetOverviewDialog(
                 backdrop = overviewListBackdrop,
                 isTop = false,
                 tintColor = edgeTint,
-                visible = filteredPackages.isNotEmpty() && overviewListState.canScrollForward,
+                visible = filteredPackages.isNotEmpty() && showOverviewBottomBlur,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -1183,7 +1199,7 @@ private fun PresetOverviewDialog(
                             keyboardController?.hide()
                         }
                     }
-                    val pillShape = RoundedCornerShape(percent = 50)
+                    val pillShape = CAPSULE_SHAPE
                     val searchTint = if (isDark) {
                         Color(0xFF1E1E1E).copy(alpha = 0.62f)
                     } else {
@@ -1205,14 +1221,14 @@ private fun PresetOverviewDialog(
                                 val maxOffset = size.minDimension.coerceAtLeast(1f)
                                 val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
                                 val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
-                                val angle = atan2(offset.y, offset.x)
+                                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
 
                                 val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * searchBackProgress)
                                 translationX = dragX + direction * 18.dp.toPx() * searchBackProgress
                                 translationY = dragY
-                                scaleX = baseScale * (1f + 0.025f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
-                                scaleY = baseScale * (1f + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
+                                scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
+                                scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
                             }
                             .liquidGlassSurface(
                                 backdrop = overviewListBackdrop,
@@ -1319,6 +1335,7 @@ private fun PresetOverviewDialog(
                         surfaceAlpha = deleteProgress,
                         height = 44.dp,
                         horizontalPadding = 16.dp,
+                        maxDragOffset = 10.dp,
                         onClick = { showRemoveConfirm = true },
                         modifier = Modifier
                             .align(Alignment.CenterStart)
@@ -1340,6 +1357,7 @@ private fun PresetOverviewDialog(
                     backdrop = overviewListBackdrop,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
+                    maxDragOffset = 10.dp,
                     onClick = onDismiss,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )

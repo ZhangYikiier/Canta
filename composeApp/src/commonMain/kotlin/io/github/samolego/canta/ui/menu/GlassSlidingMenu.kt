@@ -17,13 +17,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -66,6 +71,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -504,6 +510,10 @@ fun LiquidGlassAnchoredMenu(
     if (!visible && menuProgress <= 0.005f) return
 
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val safeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    val safeStartPx = with(density) { safeHorizontal.calculateStartPadding(layoutDirection).roundToPx() }
+    val safeEndPx = with(density) { safeHorizontal.calculateEndPadding(layoutDirection).roundToPx() }
     val statusBarTopPx = with(density) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().roundToPx() }
     val navBottomPx = with(density) { WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().roundToPx() }
     val marginPx = with(density) { 12.dp.roundToPx() }
@@ -554,11 +564,12 @@ fun LiquidGlassAnchoredMenu(
                 .offset {
                     val menuW = if (menuSize.width > 0) menuSize.width else defaultWidthPx
                     val menuH = menuSize.height
-                    val maxX = (rootSize.width - menuW - marginPx).coerceAtLeast(marginPx)
+                    val minX = safeStartPx + marginPx
+                    val maxX = (rootSize.width - menuW - safeEndPx - marginPx).coerceAtLeast(minX)
                     val topMarginPx = statusBarTopPx + marginPx
                     val bottomMarginPx = navBottomPx + marginPx
                     val maxY = (rootSize.height - menuH - bottomMarginPx).coerceAtLeast(topMarginPx)
-                    val x = (anchorBottomEnd.x.roundToInt() - menuW).coerceIn(marginPx, maxX)
+                    val x = (anchorBottomEnd.x.roundToInt() - menuW).coerceIn(minX, maxX)
                     val y = (anchorBottomEnd.y.roundToInt() + gapPx).coerceIn(topMarginPx, maxY)
                     IntOffset(x, y)
                 }

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -60,7 +59,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
@@ -85,9 +83,6 @@ import io.github.samolego.canta.generated.resources.search_apps
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
@@ -111,7 +106,7 @@ fun CantaTopBar(
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
-    val capsuleShape = RoundedCornerShape(percent = 50)
+    val capsuleShape = CAPSULE_SHAPE
     val animationScope = rememberCoroutineScope()
 
     PlatformPredictiveBackHandler(
@@ -139,6 +134,7 @@ fun CantaTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
+            .horizontalSafeDrawingPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         if (searchProgress < 0.995f) {
@@ -168,13 +164,13 @@ fun CantaTopBar(
                             val maxOffset = size.minDimension.coerceAtLeast(1f)
                             val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
                             val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                            val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
-                            val angle = atan2(offset.y, offset.x)
+                            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
 
                             translationX = dragX
                             translationY = dragY
-                            scaleX = 1f + 0.04f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f)
-                            scaleY = 1f + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+                            scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
+                            scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
                         }
                         .liquidGlassSurface(
                             backdrop = backdrop,
@@ -253,14 +249,14 @@ fun CantaTopBar(
                         val maxOffset = size.minDimension.coerceAtLeast(1f)
                         val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
                         val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                        val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
-                        val angle = atan2(offset.y, offset.x)
+                        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
 
                         val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * searchBackProgress)
                         translationX = dragX + direction * 18.dp.toPx() * searchBackProgress
                         translationY = dragY
-                        scaleX = baseScale * (1f + 0.025f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
-                        scaleY = baseScale * (1f + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
+                        scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
+                        scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
                     }
                     .liquidGlassSurface(
                         backdrop = backdrop,
@@ -355,7 +351,7 @@ private fun TopBarDraggableActionsPill(
     val count = items.size
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accentColor = MaterialTheme.colorScheme.primary
-    val capsuleShape = RoundedCornerShape(percent = 50)
+    val capsuleShape = CAPSULE_SHAPE
     val actionsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -426,19 +422,20 @@ private fun TopBarDraggableActionsPill(
         modifier = Modifier
             .width(pillWidth)
             .height(48.dp)
+            .then(actionsHighlight.gestureModifier)
             .graphicsLayer {
                 val offset = actionsHighlight.offset
                 val p = actionsHighlight.pressProgress
                 val maxOffset = size.minDimension.coerceAtLeast(1f)
                 val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
                 val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
-                val angle = atan2(offset.y, offset.x)
+                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
 
                 translationX = dragX
                 translationY = dragY
-                scaleX = 1f + 0.04f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f)
-                scaleY = 1f + 0.04f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+                scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
+                scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
             },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -457,7 +454,6 @@ private fun TopBarDraggableActionsPill(
                 )
                 .clip(capsuleShape)
                 .then(actionsHighlight.modifier)
-                .then(actionsHighlight.gestureModifier)
                 .then(drag.modifier)
                 .padding(horizontal = pad),
             verticalAlignment = Alignment.CenterVertically,

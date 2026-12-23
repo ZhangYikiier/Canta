@@ -15,14 +15,19 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,7 +70,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
@@ -83,10 +87,15 @@ import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.AppsType
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.tanh
+
+/** Shared pill capsule shape reused across Liquid Glass bars, buttons and badges. */
+internal val CAPSULE_SHAPE = RoundedCornerShape(percent = 50)
+
+/** Adds horizontal display-cutout / safe-drawing padding so landscape content clears camera cutouts. */
+@Composable
+internal fun Modifier.horizontalSafeDrawingPadding(): Modifier =
+    this.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
 
 /** Provides the active screen's captured layer so in-window menus and dialogs can render real Liquid Glass. */
 val LocalLiquidBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -181,7 +190,7 @@ fun LiquidBottomNavBar(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val tabs = AppsType.entries
     val tabsCount = tabs.size
-    val capsuleShape = RoundedCornerShape(percent = 50)
+    val capsuleShape = CAPSULE_SHAPE
     val accentColor = MaterialTheme.colorScheme.primary
     val containerColor = if (isDark) {
         Color(0xFF161616).copy(alpha = 0.40f)
@@ -269,19 +278,20 @@ fun LiquidBottomNavBar(
             .fillMaxWidth()
             .widthIn(max = 420.dp)
             .height(64.dp)
+            .then(interactiveHighlight.gestureModifier)
             .graphicsLayer {
                 val offset = interactiveHighlight.offset
                 val p = interactiveHighlight.pressProgress
                 val maxOffset = size.minDimension.coerceAtLeast(1f)
                 val dragX = maxOffset * tanh(0.05f * offset.x / maxOffset)
                 val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
-                val angle = atan2(offset.y, offset.x)
+                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
 
                 translationX = dragX
                 translationY = dragY
-                scaleX = 1f + 0.025f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f)
-                scaleY = 1f + 0.025f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f)
+                scaleX = 1f + 0.025f * p + 0.018f * normX - 0.006f * normY
+                scaleY = 1f + 0.025f * p + 0.018f * normY - 0.006f * normX
             },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -333,7 +343,6 @@ fun LiquidBottomNavBar(
                 )
                 .clip(capsuleShape)
                 .then(interactiveHighlight.modifier)
-                .then(interactiveHighlight.gestureModifier)
                 .then(drag.modifier)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -519,6 +528,7 @@ fun LiquidActionPill(
     surfaceAlpha: Float = 1f,
     height: Dp = 50.dp,
     horizontalPadding: Dp = 18.dp,
+    maxDragOffset: Dp = 14.dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -533,24 +543,25 @@ fun LiquidActionPill(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "actionPillPressScale",
     )
-    val shape = RoundedCornerShape(percent = 50)
+    val shape = CAPSULE_SHAPE
     val direction = if (swipeEdge == 0) 1f else -1f
     val effectiveAlpha = (surfaceAlpha * (1f - 0.45f * predictiveBackProgress)).fastCoerceIn(0f, 1f)
 
     Row(
         modifier = modifier
+            .then(if (!isOperating) interactiveHighlight.gestureModifier else Modifier)
             .graphicsLayer {
                 val backScale = 1f - 0.14f * predictiveBackProgress
                 val p = interactiveHighlight.pressProgress
                 val offset = interactiveHighlight.offset
-                val maxOffset = size.minDimension.coerceAtLeast(1f)
-                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
-                val angle = atan2(offset.y, offset.x)
-                val dragX = maxOffset * tanh(0.05f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.05f * offset.y / maxOffset)
+                val maxOffset = maxDragOffset.toPx().coerceAtLeast(1f)
+                val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
+                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
 
-                scaleX = (pressScale + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p) * backScale
-                scaleY = (pressScale + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p) * backScale
+                scaleX = (pressScale + 0.025f * p + 0.018f * normX - 0.006f * normY) * backScale
+                scaleY = (pressScale + 0.025f * p + 0.018f * normY - 0.006f * normX) * backScale
                 translationX = dragX + direction * 20.dp.toPx() * predictiveBackProgress
                 translationY = dragY + 12.dp.toPx() * predictiveBackProgress
             }
@@ -567,7 +578,6 @@ fun LiquidActionPill(
             )
             .clip(shape)
             .then(interactiveHighlight.modifier)
-            .then(if (!isOperating) interactiveHighlight.gestureModifier else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -629,7 +639,7 @@ fun LiquidDialogButton(
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val pillShape = RoundedCornerShape(percent = 50)
+    val pillShape = CAPSULE_SHAPE
     val effectiveAlpha = if (enabled) 1f else 0.42f
 
     val tint: Color
@@ -756,7 +766,7 @@ fun LiquidGlassFab(
     maxDragOffset: Dp = 12.dp,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(percent = 50)
+    val shape = CAPSULE_SHAPE
     val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val animationScope = rememberCoroutineScope()
     val interactiveHighlight = remember(animationScope) {

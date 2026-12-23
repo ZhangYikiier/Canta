@@ -82,12 +82,16 @@ class AppListViewModel(
 
     /** The apps matching the search query and filters. */
     val appList by derivedStateOf {
-        sortedList
-            .filter {
-                it.name.contains(searchQuery, true) ||
-                    it.packageName.contains(searchQuery, true)
+        val query = searchQuery
+        val filterSystem = onlySystem
+        if (query.isEmpty() && !filterSystem) {
+            sortedList
+        } else {
+            sortedList.filter { app ->
+                (!filterSystem || app.isSystemApp) &&
+                    (query.isEmpty() || app.name.contains(query, ignoreCase = true) || app.packageName.contains(query, ignoreCase = true))
             }
-            .filter { it.isSystemApp || !onlySystem }
+        }
     }
 
     private var loadJob: Job? = null

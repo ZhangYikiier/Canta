@@ -93,6 +93,10 @@ fun AppTile(
         label = "appTilePressScale",
     )
 
+    val borderStroke = remember(showBorder, borderColor) {
+        BorderStroke(if (showBorder) 1.5.dp else 0.75.dp, borderColor)
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -103,7 +107,7 @@ fun AppTile(
             },
         shape = APP_TILE_SHAPE,
         color = containerColor,
-        border = BorderStroke(if (showBorder) 1.5.dp else 0.75.dp, borderColor),
+        border = borderStroke,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {

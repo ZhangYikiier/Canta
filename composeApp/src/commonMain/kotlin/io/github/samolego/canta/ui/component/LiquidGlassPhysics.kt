@@ -335,9 +335,10 @@ class LiquidInteractiveHighlight(
     val pressProgress: Float get() = pressProgressAnimation.value
     val offset: Offset get() = if (isPointerActive) activeDragOffset else springOffsetAnimation.value
 
-    private val shader = if (isRuntimeShaderSupported()) {
-        RuntimeShader(
-            """
+    private val shader by lazy(LazyThreadSafetyMode.NONE) {
+        if (isRuntimeShaderSupported()) {
+            RuntimeShader(
+                """
 uniform float2 size;
 layout(color) uniform half4 color;
 uniform float radius;
@@ -348,9 +349,10 @@ half4 main(float2 coord) {
     float intensity = smoothstep(radius, radius * 0.45, dist);
     return color * intensity;
 }"""
-        )
-    } else {
-        null
+            )
+        } else {
+            null
+        }
     }
 
     val modifier: Modifier = Modifier.drawWithContent {

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.InstallMobile
@@ -58,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -78,12 +78,14 @@ import io.github.samolego.canta.generated.resources.preset_edit_removed
 import io.github.samolego.canta.generated.resources.preset_edit_total
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.AppList
+import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaTopBar
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidBottomNavBar
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
+import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.fab.PresetEditFAB
 import io.github.samolego.canta.ui.dialog.AppActionDialog
@@ -165,6 +167,8 @@ fun MainScreen(
     var selectionBackEdge by remember { mutableIntStateOf(0) }
     var tabBackProgress by remember { mutableFloatStateOf(0f) }
     var tabBackEdge by remember { mutableIntStateOf(0) }
+    var presetEditBackProgress by remember { mutableFloatStateOf(0f) }
+    var presetEditBackEdge by remember { mutableIntStateOf(0) }
 
     val anyOverlayOpen = showFiltersMenu || showMoreOptionsMenu || selectedAppForInfo != null || mainViewModel.dialog != null
 
@@ -227,12 +231,18 @@ fun MainScreen(
         }
     }
 
-    // Pressing back during incremental preset-add cancels edit mode and returns to Presets.
+    // Pressing back during preset-add cancels edit mode and returns to Presets with live preview.
     PlatformPredictiveBackHandler(
         enabled = presetEditMode && !anyOverlayOpen,
-        onProgress = { _, _ -> },
-        onCancel = {},
-        onBack = onPresetEditCancel,
+        onProgress = { progress, edge ->
+            presetEditBackProgress = progress
+            presetEditBackEdge = edge
+        },
+        onCancel = { presetEditBackProgress = 0f },
+        onBack = {
+            presetEditBackProgress = 0f
+            onPresetEditCancel()
+        },
     )
 
     CompositionLocalProvider(
@@ -240,17 +250,19 @@ fun MainScreen(
     ) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
             // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
-            val tabBackDirection = if (tabBackEdge == 0) 1f else -1f
+            val pageBackProgress = maxOf(tabBackProgress, presetEditBackProgress)
+            val pageBackEdge = if (presetEditBackProgress >= tabBackProgress) presetEditBackEdge else tabBackEdge
+            val pageBackDirection = if (pageBackEdge == 0) 1f else -1f
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val scale = 1f - 0.04f * tabBackProgress
+                        val scale = 1f - 0.04f * pageBackProgress
                         scaleX = scale
                         scaleY = scale
-                        translationX = tabBackDirection * 22.dp.toPx() * tabBackProgress
+                        translationX = pageBackDirection * 22.dp.toPx() * pageBackProgress
                     }
                     .layerBackdrop(backdrop),
             ) { page ->
@@ -353,7 +365,7 @@ fun MainScreen(
                     },
                 )
                 if (operatingProgress > 0.005f) {
-                    val pillShape = RoundedCornerShape(percent = 50)
+                    val pillShape = CAPSULE_SHAPE
                     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                     val opTint = if (isDark) {
                         Color(0xFF1E1E1E).copy(alpha = 0.62f)
@@ -362,6 +374,7 @@ fun MainScreen(
                     }
                     Row(
                         modifier = Modifier
+                            .horizontalSafeDrawingPadding()
                             .padding(top = 6.dp)
                             .graphicsLayer {
                                 val s = lerp(0.92f, 1f, operatingProgress)
@@ -398,7 +411,7 @@ fun MainScreen(
                     }
                 }
                 if (badgeLoadingProgress > 0.005f) {
-                    val pillShape = RoundedCornerShape(percent = 50)
+                    val pillShape = CAPSULE_SHAPE
                     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                     val badgeTint = if (isDark) {
                         Color(0xFF1E1E1E).copy(alpha = 0.58f)
@@ -407,6 +420,7 @@ fun MainScreen(
                     }
                     Row(
                         modifier = Modifier
+                            .horizontalSafeDrawingPadding()
                             .padding(top = 6.dp)
                             .graphicsLayer {
                                 val s = lerp(0.92f, 1f, badgeLoadingProgress)
@@ -448,7 +462,7 @@ fun MainScreen(
                     label = "presetEditBannerProgress",
                 )
                 if (editBannerProgress > 0.005f) {
-                    val pillShape = RoundedCornerShape(percent = 50)
+                    val pillShape = CAPSULE_SHAPE
                     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
                     val bannerTint = if (isDark) {
                         Color(0xFF1E1E1E).copy(alpha = 0.58f)
@@ -459,13 +473,17 @@ fun MainScreen(
                     val baseline = presetEditBaseline.orEmpty()
                     val addedCount = appListViewModel.selectedApps.count { it !in baseline }
                     val removedCount = baseline.count { it !in appListViewModel.selectedApps }
+                    val editBackDir = if (presetEditBackEdge == 0) 1f else -1f
+                    val bannerAlpha = (editBannerProgress * (1f - 0.40f * presetEditBackProgress)).fastCoerceIn(0f, 1f)
                     Row(
                         modifier = Modifier
+                            .horizontalSafeDrawingPadding()
                             .padding(top = 6.dp)
                             .graphicsLayer {
-                                val s = lerp(0.92f, 1f, editBannerProgress)
+                                val s = lerp(0.92f, 1f, editBannerProgress) * (1f - 0.06f * presetEditBackProgress)
                                 scaleX = s
                                 scaleY = s
+                                translationX = editBackDir * 18.dp.toPx() * presetEditBackProgress
                                 translationY = -10.dp.toPx() * (1f - editBannerProgress)
                             }
                             .liquidGlassSurface(
@@ -476,11 +494,11 @@ fun MainScreen(
                                 refractionAmount = 10.dp,
                                 tint = bannerTint,
                                 chromaticAberration = false,
-                                surfaceAlpha = editBannerProgress,
+                                surfaceAlpha = bannerAlpha,
                             )
                             .clip(pillShape)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
-                            .alpha(editBannerProgress),
+                            .alpha(bannerAlpha),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -536,6 +554,7 @@ fun MainScreen(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
+                        .horizontalSafeDrawingPadding()
                         .padding(end = 16.dp, bottom = 86.dp)
                         .graphicsLayer {
                             val s = lerp(0.86f, 1f, actionPillProgress)
@@ -548,6 +567,8 @@ fun MainScreen(
                         PresetEditFAB(
                             onPresetEditFinish = onPresetEditFinish,
                             backdrop = backdrop,
+                            predictiveBackProgress = presetEditBackProgress,
+                            swipeEdge = presetEditBackEdge,
                             surfaceAlpha = actionPillProgress,
                         )
                     } else {
@@ -615,6 +636,7 @@ fun MainScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
+                    .horizontalSafeDrawingPadding()
                     .padding(horizontal = 24.dp, vertical = 10.dp),
             )
 

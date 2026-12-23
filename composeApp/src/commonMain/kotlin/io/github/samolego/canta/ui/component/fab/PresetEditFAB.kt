@@ -16,6 +16,8 @@ import org.jetbrains.compose.resources.stringResource
 fun PresetEditFAB(
     onPresetEditFinish: () -> Unit,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
+    predictiveBackProgress: Float = 0f,
+    swipeEdge: Int = 0,
     surfaceAlpha: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
@@ -26,6 +28,8 @@ fun PresetEditFAB(
         tint = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         backdrop = backdrop,
+        predictiveBackProgress = predictiveBackProgress,
+        swipeEdge = swipeEdge,
         surfaceAlpha = surfaceAlpha,
         onClick = onPresetEditFinish,
         modifier = modifier,

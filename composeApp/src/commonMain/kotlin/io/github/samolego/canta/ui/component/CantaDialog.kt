@@ -176,6 +176,7 @@ fun CantaDialog(
                 )
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .horizontalSafeDrawingPadding()
                 .imePadding(),
             contentAlignment = Alignment.Center,
         ) {
