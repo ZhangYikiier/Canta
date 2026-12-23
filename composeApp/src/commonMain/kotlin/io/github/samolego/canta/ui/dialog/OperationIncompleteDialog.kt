@@ -2,10 +2,8 @@ package io.github.samolego.canta.ui.dialog
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,6 +28,8 @@ import io.github.samolego.canta.generated.resources.uninstall_incomplete
 import io.github.samolego.canta.generated.resources.view_logs
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,9 +68,17 @@ fun OperationIncompleteDialog(
         scrollable = true,
         buttons = {
             if (onViewLogs != null) {
-                TextButton(onClick = onViewLogs) { Text(stringResource(Res.string.view_logs)) }
+                LiquidDialogButton(
+                    text = stringResource(Res.string.view_logs),
+                    tone = LiquidButtonTone.Neutral,
+                    onClick = onViewLogs,
+                )
             }
-            Button(onClick = onDismissRequest) { Text(stringResource(Res.string.confirm)) }
+            LiquidDialogButton(
+                text = stringResource(Res.string.confirm),
+                tone = LiquidButtonTone.Primary,
+                onClick = onDismissRequest,
+            )
         },
     ) {
         if (succeeded > 0) {

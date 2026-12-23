@@ -1,6 +1,5 @@
 package io.github.samolego.canta.ui.dialog
 
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +16,8 @@ import io.github.samolego.canta.generated.resources.success_unfrozen
 import io.github.samolego.canta.generated.resources.success_uninstalled
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -42,9 +43,11 @@ fun SuccessDialog(
         dismissible = false,
         scrollable = true,
         buttons = {
-            Button(onClick = onDismissRequest) {
-                Text(stringResource(Res.string.confirm))
-            }
+            LiquidDialogButton(
+                text = stringResource(Res.string.confirm),
+                tone = LiquidButtonTone.Primary,
+                onClick = onDismissRequest,
+            )
         },
     ) {
         Text(

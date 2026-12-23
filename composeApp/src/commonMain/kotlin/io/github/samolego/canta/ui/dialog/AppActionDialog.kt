@@ -4,10 +4,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,15 +30,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.generated.resources.Res
@@ -60,7 +62,10 @@ import io.github.samolego.canta.generated.resources.choose_action_title
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.theme.modeStyle
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -88,7 +93,11 @@ fun AppActionDialog(
         title = stringResource(Res.string.choose_action_title, appCount),
         widthFraction = WIDE_DIALOG_WIDTH,
         buttons = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            LiquidDialogButton(
+                text = stringResource(Res.string.cancel),
+                tone = LiquidButtonTone.Neutral,
+                onClick = onDismiss,
+            )
         },
     ) {
         Column(
@@ -130,47 +139,42 @@ private fun ActionOptionRow(
     val icon: ImageVector
     val title: String
     val description: String
-    val tint: Color
 
     when (action) {
         AppAction.UNINSTALL -> {
             icon = Icons.Default.Delete
             title = stringResource(Res.string.action_uninstall)
             description = stringResource(Res.string.action_uninstall_desc)
-            tint = MaterialTheme.colorScheme.error
         }
         AppAction.HIDE -> {
             icon = Icons.Default.VisibilityOff
             title = stringResource(Res.string.action_hide)
             description = stringResource(Res.string.action_hide_desc)
-            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f)
         }
         AppAction.DISABLE -> {
             icon = Icons.Default.DisabledByDefault
             title = stringResource(Res.string.action_disable)
             description = stringResource(Res.string.action_disable_desc)
-            tint = MaterialTheme.colorScheme.tertiary
         }
         AppAction.SUSPEND -> {
             icon = Icons.Default.PauseCircle
             title = stringResource(Res.string.action_suspend)
             description = stringResource(Res.string.action_suspend_desc)
-            tint = MaterialTheme.colorScheme.secondary
         }
         AppAction.FREEZE -> {
             icon = Icons.Default.AcUnit
             title = stringResource(Res.string.action_freeze)
             description = stringResource(Res.string.action_freeze_desc)
-            tint = MaterialTheme.colorScheme.primary
         }
         AppAction.UNFREEZE, AppAction.REINSTALL -> {
             icon = Icons.Default.Restore
             title = stringResource(Res.string.action_unfreeze)
             description = stringResource(Res.string.action_unfreeze_desc)
-            tint = MaterialTheme.colorScheme.primary
         }
     }
 
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val modeStyle = action.modeStyle(isDark)
     val available = requirementHint == null
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -201,12 +205,20 @@ private fun ActionOptionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(22.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(modeStyle.bg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = modeStyle.fg,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

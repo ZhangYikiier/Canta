@@ -598,6 +598,126 @@ fun LiquidActionPill(
     }
 }
 
+/** Semantic emphasis tone for unified pill/dialog buttons across Canta. */
+enum class LiquidButtonTone {
+    Neutral,
+    Primary,
+    Destructive,
+}
+
+/**
+ * Unified Liquid Glass pill button used in dialog action bars and card CTAs.
+ * Pass `backdrop = null` when rendered inside a `layerBackdrop` container to avoid
+ * self-sampling cycles — it gracefully falls back to a crisp tinted pill with border.
+ */
+@Composable
+fun LiquidDialogButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tone: LiquidButtonTone = LiquidButtonTone.Neutral,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    height: Dp = 42.dp,
+    horizontalPadding: Dp = 16.dp,
+    backdrop: Backdrop? = LocalLiquidBackdrop.current,
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val pillShape = RoundedCornerShape(percent = 50)
+    val effectiveAlpha = if (enabled) 1f else 0.42f
+
+    val tint: Color
+    val contentColor: Color
+    val fallbackBorder: Color
+    when (tone) {
+        LiquidButtonTone.Neutral -> {
+            tint = if (isDark) Color(0xFF2C2C2E).copy(alpha = 0.56f) else Color(0xFFFFFFFF).copy(alpha = 0.68f)
+            contentColor = MaterialTheme.colorScheme.onSurface
+            fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f)
+        }
+        LiquidButtonTone.Primary -> {
+            tint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.72f else 0.80f)
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            fallbackBorder = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+        }
+        LiquidButtonTone.Destructive -> {
+            tint = MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.72f else 0.82f)
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+            fallbackBorder = MaterialTheme.colorScheme.error.copy(alpha = 0.30f)
+        }
+    }
+
+    val animationScope = rememberCoroutineScope()
+    val interactiveHighlight = remember(animationScope) {
+        LiquidInteractiveHighlight(animationScope = animationScope)
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "dialogButtonPressScale",
+    )
+
+    Row(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .height(height)
+            .then(
+                if (backdrop != null) {
+                    Modifier.liquidGlassSurface(
+                        backdrop = backdrop,
+                        shape = pillShape,
+                        blurRadius = 3.dp,
+                        refractionHeight = 6.dp,
+                        refractionAmount = 10.dp,
+                        tint = tint,
+                        chromaticAberration = false,
+                        surfaceAlpha = effectiveAlpha,
+                    )
+                } else {
+                    Modifier
+                        .background(tint.copy(alpha = tint.alpha * effectiveAlpha), pillShape)
+                        .border(0.75.dp, fallbackBorder.copy(alpha = fallbackBorder.alpha * effectiveAlpha), pillShape)
+                }
+            )
+            .clip(pillShape)
+            .then(if (backdrop != null) interactiveHighlight.modifier else Modifier)
+            .then(if (backdrop != null && enabled) interactiveHighlight.gestureModifier else Modifier)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = horizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(18.dp).alpha(effectiveAlpha),
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.alpha(effectiveAlpha),
+        )
+    }
+}
+
 /**
  * Circular floating Liquid Glass action button with elastic 2D press-and-drag
  * distortion and localized specular sheen, matching `LiquidActionPill` and `ScreenTopBar`.

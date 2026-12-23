@@ -1,11 +1,8 @@
 package io.github.samolego.canta.ui.screen
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +29,6 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -75,6 +71,7 @@ import io.github.samolego.canta.generated.resources.fab_action_count
 import io.github.samolego.canta.generated.resources.fab_reinstall_count
 import io.github.samolego.canta.generated.resources.fab_unfreeze_count
 import io.github.samolego.canta.generated.resources.loading_badges
+import io.github.samolego.canta.generated.resources.operating_apps
 import io.github.samolego.canta.generated.resources.preset_edit_added
 import io.github.samolego.canta.generated.resources.preset_edit_removed
 import io.github.samolego.canta.generated.resources.preset_edit_total
@@ -308,8 +305,14 @@ fun MainScreen(
             )
 
             // Floating draggable Liquid Glass top bar.
+            val anyTopMenuOpen = showFiltersMenu || showMoreOptionsMenu
+            val operatingProgress by animateFloatAsState(
+                targetValue = if (appListViewModel.isOperating) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
+                label = "operatingProgress",
+            )
             val badgeLoadingProgress by animateFloatAsState(
-                targetValue = if (appListViewModel.isLoadingBadges) 1f else 0f,
+                targetValue = if (appListViewModel.isLoadingBadges && !anyTopMenuOpen && !appListViewModel.isOperating) 1f else 0f,
                 animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
                 label = "badgeLoadingProgress",
             )
@@ -338,16 +341,50 @@ fun MainScreen(
                         scrollToTopTriggers[p] = scrollToTopTriggers[p] + 1
                     },
                 )
-                AnimatedVisibility(
-                    visible = appListViewModel.isOperating,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    LinearProgressIndicator(
+                if (operatingProgress > 0.005f) {
+                    val pillShape = RoundedCornerShape(percent = 50)
+                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val opTint = if (isDark) {
+                        Color(0xFF1E1E1E).copy(alpha = 0.62f)
+                    } else {
+                        Color(0xFFFCFCFC).copy(alpha = 0.68f)
+                    }
+                    Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
-                    )
+                            .padding(top = 6.dp)
+                            .graphicsLayer {
+                                val s = lerp(0.92f, 1f, operatingProgress)
+                                scaleX = s
+                                scaleY = s
+                                translationY = -10.dp.toPx() * (1f - operatingProgress)
+                            }
+                            .liquidGlassSurface(
+                                backdrop = backdrop,
+                                shape = pillShape,
+                                blurRadius = 8.dp,
+                                refractionHeight = 6.dp,
+                                refractionAmount = 10.dp,
+                                tint = opTint,
+                                chromaticAberration = false,
+                                surfaceAlpha = operatingProgress,
+                            )
+                            .clip(pillShape)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                            .alpha(operatingProgress),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = stringResource(Res.string.operating_apps),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
                 }
                 if (badgeLoadingProgress > 0.005f) {
                     val pillShape = RoundedCornerShape(percent = 50)
@@ -395,7 +432,7 @@ fun MainScreen(
                     }
                 }
                 val editBannerProgress by animateFloatAsState(
-                    targetValue = if (presetEditMode) 1f else 0f,
+                    targetValue = if (presetEditMode && !anyTopMenuOpen && !appListViewModel.isOperating) 1f else 0f,
                     animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
                     label = "presetEditBannerProgress",
                 )

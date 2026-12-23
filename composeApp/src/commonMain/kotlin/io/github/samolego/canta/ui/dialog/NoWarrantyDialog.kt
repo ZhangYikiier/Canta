@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +21,8 @@ import io.github.samolego.canta.generated.resources.proceed
 import io.github.samolego.canta.generated.resources.proceed_at_own_risk
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.CheckboxRow
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import org.jetbrains.compose.resources.stringResource
 
 /** Startup disclaimer; cancelling closes the app. */
@@ -38,8 +39,16 @@ fun NoWarrantyDialog(
         dismissible = false,
         scrollable = true,
         buttons = {
-            TextButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
-            TextButton(onClick = { onProceed(neverShowAgain) }) { Text(stringResource(Res.string.proceed)) }
+            LiquidDialogButton(
+                text = stringResource(Res.string.cancel),
+                tone = LiquidButtonTone.Neutral,
+                onClick = onCancel,
+            )
+            LiquidDialogButton(
+                text = stringResource(Res.string.proceed),
+                tone = LiquidButtonTone.Primary,
+                onClick = { onProceed(neverShowAgain) },
+            )
         },
     ) {
         Text(text = stringResource(Res.string.no_warranty_content), style = MaterialTheme.typography.bodyMedium)

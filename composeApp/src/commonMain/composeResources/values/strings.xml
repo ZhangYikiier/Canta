@@ -136,9 +136,7 @@
     <string name="preset_overview">概览</string>
     <string name="preset_overview_title">预设概览</string>
     <string name="preset_overview_empty">该预设暂未包含任何应用</string>
-    <string name="preset_apps_added">已增量添加 %1$d 个应用到预设</string>
-    <string name="preset_apps_already_included">所选应用均已在预设中</string>
-    <string name="remove_from_preset">从预设移除</string>
+    <string name="operating_apps">正在执行操作 ……</string>
     <string name="preset_overview_search_hint">搜索应用名称或包名</string>
     <string name="preset_overview_no_matches">没有匹配的应用</string>
     <string name="preset_remove_apps_title">移出预设</string>

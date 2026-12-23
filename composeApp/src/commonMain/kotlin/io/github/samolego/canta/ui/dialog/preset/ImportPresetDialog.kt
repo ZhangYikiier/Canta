@@ -12,14 +12,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +39,9 @@ import io.github.samolego.canta.generated.resources.paste_preset_json
 import io.github.samolego.canta.generated.resources.paste_preset_json_here
 import io.github.samolego.canta.generated.resources.text
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
-import io.github.samolego.canta.ui.component.text.IconText
 import org.jetbrains.compose.resources.stringResource
 
 /** Fixed height of the import tabs' content, so switching tabs doesn't resize the dialog. */
@@ -62,16 +61,18 @@ fun ImportPresetDialog(
         title = stringResource(Res.string.import_preset),
         widthFraction = WIDE_DIALOG_WIDTH,
         buttons = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
-            }
+            LiquidDialogButton(
+                text = stringResource(Res.string.cancel),
+                tone = LiquidButtonTone.Neutral,
+                onClick = onDismiss,
+            )
             if (selectedTab == ImportSource.TEXT) {
-                Button(
+                LiquidDialogButton(
+                    text = stringResource(Res.string.import_button),
+                    tone = LiquidButtonTone.Primary,
+                    enabled = jsonText.isNotBlank(),
                     onClick = { onImportFromText(jsonText.trim()) },
-                    enabled = jsonText.isNotBlank()
-                ) {
-                    Text(stringResource(Res.string.import_button))
-                }
+                )
             }
         },
     ) {
@@ -119,12 +120,14 @@ fun ImportPresetDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        Button(
+                        LiquidDialogButton(
+                            text = stringResource(Res.string.import_preset_clipboard),
+                            icon = Icons.Default.ContentPaste,
+                            tone = LiquidButtonTone.Primary,
+                            height = 46.dp,
+                            modifier = Modifier.fillMaxWidth(),
                             onClick = onImportFromClipboard,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            IconText(Icons.Default.ContentPaste, stringResource(Res.string.import_preset_clipboard))
-                        }
+                        )
                     }
                 }
                 ImportSource.TEXT -> {

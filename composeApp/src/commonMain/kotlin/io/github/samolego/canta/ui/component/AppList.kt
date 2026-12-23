@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -195,19 +194,18 @@ fun AppList(
                                                 modifier = Modifier.fillMaxWidth().padding(all = 8.dp),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                Button(
+                                                LiquidDialogButton(
+                                                    text = pluralStringResource(
+                                                        Res.plurals.clear_selected_apps,
+                                                        selectedAppList.size,
+                                                        selectedAppList.size
+                                                    ),
+                                                    tone = LiquidButtonTone.Neutral,
+                                                    backdrop = null,
                                                     onClick = {
                                                         selectedAppList.forEach { appListModel.selectedApps.remove(it.packageName) }
-                                                    }
-                                                ) {
-                                                    Text(
-                                                        pluralStringResource(
-                                                            Res.plurals.clear_selected_apps,
-                                                            selectedAppList.size,
-                                                            selectedAppList.size
-                                                        )
-                                                    )
-                                                }
+                                                    },
+                                                )
                                             }
                                         }
                                         items(selectedAppList, key = { it.packageName }) { appInfo ->

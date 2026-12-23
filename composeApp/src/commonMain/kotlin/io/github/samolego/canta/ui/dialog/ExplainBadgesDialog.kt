@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -17,6 +16,8 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.got_it
 import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import org.jetbrains.compose.resources.stringResource
 
@@ -29,7 +30,11 @@ fun ExplainBadgesDialog(
         onDismissRequest = onDismissRequest,
         widthFraction = WIDE_DIALOG_WIDTH,
         buttons = {
-            TextButton(onClick = onDismissRequest) { Text(stringResource(Res.string.got_it)) }
+            LiquidDialogButton(
+                text = stringResource(Res.string.got_it),
+                tone = LiquidButtonTone.Primary,
+                onClick = onDismissRequest,
+            )
         },
     ) {
         LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {

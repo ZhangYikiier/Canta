@@ -17,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +47,8 @@ import io.github.samolego.canta.generated.resources.start_dhizuku_service
 import io.github.samolego.canta.generated.resources.start_shizuku_service
 import io.github.samolego.canta.generated.resources.take_action
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.Orange
@@ -108,7 +109,11 @@ internal fun ShizukuRequirementDialogContent(
         title = stringResource(Res.string.shizuku_required),
         widthFraction = WIDE_DIALOG_WIDTH,
         buttons = {
-            TextButton(onClick = { onClose(false) }) { Text(stringResource(Res.string.close)) }
+            LiquidDialogButton(
+                text = stringResource(Res.string.close),
+                tone = LiquidButtonTone.Neutral,
+                onClick = { onClose(false) },
+            )
         },
     ) {
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {

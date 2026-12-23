@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +41,8 @@ import io.github.samolego.canta.generated.resources.select_device_description
 import io.github.samolego.canta.generated.resources.webusb_not_supported_description
 import io.github.samolego.canta.generated.resources.webusb_not_supported_title
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import org.jetbrains.compose.resources.getString
@@ -114,9 +114,18 @@ fun DeviceChooserDialog(
         title = stringResource(Res.string.select_device),
         widthFraction = WIDE_DIALOG_WIDTH,
         buttons = {
-            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
+            LiquidDialogButton(
+                text = stringResource(Res.string.close),
+                tone = LiquidButtonTone.Neutral,
+                onClick = onDismiss,
+            )
             if (showDeviceList) {
-                TextButton(enabled = !isLoading, onClick = onRefresh) { Text(stringResource(Res.string.refresh)) }
+                LiquidDialogButton(
+                    text = stringResource(Res.string.refresh),
+                    tone = LiquidButtonTone.Primary,
+                    enabled = !isLoading,
+                    onClick = onRefresh,
+                )
             }
         },
     ) {
@@ -185,11 +194,14 @@ fun DeviceChooserDialog(
 
         if (showSystemPicker && connectionSupported) {
             Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                modifier = Modifier.fillMaxWidth(),
+            LiquidDialogButton(
+                text = stringResource(Res.string.pick_device),
+                tone = LiquidButtonTone.Primary,
                 enabled = !isLoading,
+                height = 46.dp,
+                modifier = Modifier.fillMaxWidth(),
                 onClick = onSystemPick,
-            ) { Text(stringResource(Res.string.pick_device)) }
+            )
         }
 
         if (connectionSupported) {

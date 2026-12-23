@@ -1,15 +1,9 @@
 package io.github.samolego.canta.ui.menu
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -46,6 +41,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtMost
+import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
@@ -86,6 +83,16 @@ fun FiltersMenu(
         },
     )
 
+    val menuProgress by animateFloatAsState(
+        targetValue = if (showMenu) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
+        label = "filtersMenuProgress",
+    )
+    if (!showMenu && menuProgress <= 0.005f) return
+
+    val effectiveAlpha = (menuProgress * (1f - 0.45f * backProgress)).fastCoerceIn(0f, 1f)
+    val appearScale = lerp(0.82f, 1f, menuProgress)
+
     if (showMenu) {
         Box(
             modifier = Modifier
@@ -105,19 +112,7 @@ fun FiltersMenu(
             .padding(top = 64.dp, end = 24.dp),
         contentAlignment = Alignment.TopEnd,
     ) {
-        AnimatedVisibility(
-            visible = showMenu,
-            enter = scaleIn(
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
-                initialScale = 0.76f,
-                transformOrigin = TransformOrigin(0.82f, 0f),
-            ) + fadeIn(tween(170)),
-            exit = scaleOut(
-                animationSpec = tween(140),
-                targetScale = 0.84f,
-                transformOrigin = TransformOrigin(0.82f, 0f),
-            ) + fadeOut(tween(120)),
-        ) {
+        run {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             val glassTint = if (isDark) {
                 Color(0xFF181818).copy(alpha = 0.48f)
@@ -227,12 +222,11 @@ fun FiltersMenu(
                         val maxDragScale = 4.dp.toPx() / size.minDimension.coerceAtLeast(1f)
                         val angle = atan2(offset.y, offset.x)
 
-                        val backScale = 1f - 0.12f * backProgress
+                        val backScale = (1f - 0.12f * backProgress) * appearScale
                         translationX = dragX
                         translationY = dragY
                         scaleX = backScale * (1f + 0.02f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
                         scaleY = backScale * (1f + 0.02f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
-                        alpha = 1f - 0.45f * backProgress
                         transformOrigin = TransformOrigin(0.82f, 0f)
                     }
                     .liquidGlassSurface(
@@ -243,6 +237,7 @@ fun FiltersMenu(
                         refractionAmount = 12.dp,
                         tint = glassTint,
                         chromaticAberration = false,
+                        surfaceAlpha = effectiveAlpha,
                     )
                     .clip(shape)
                     .then(menuHighlight.modifier)
@@ -255,10 +250,12 @@ fun FiltersMenu(
                     )
                     .padding(8.dp),
             ) {
-                GlassSlidingMenuList(
-                    entries = entries,
-                    verticalSpacing = 3.dp,
-                )
+                Box(modifier = Modifier.alpha(effectiveAlpha)) {
+                    GlassSlidingMenuList(
+                        entries = entries,
+                        verticalSpacing = 3.dp,
+                    )
+                }
             }
         }
     }

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -50,16 +49,12 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -155,6 +150,8 @@ import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.generated.resources.share
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.LiquidActionPill
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
@@ -163,7 +160,6 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.liquidGlassSurface
-import io.github.samolego.canta.ui.component.text.IconText
 import io.github.samolego.canta.ui.dialog.preset.ImportPresetDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetCreateDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetEditDialog
@@ -171,6 +167,7 @@ import io.github.samolego.canta.ui.menu.GlassMenuActionRow
 import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
 import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
 import io.github.samolego.canta.ui.theme.GreenOk
+import io.github.samolego.canta.ui.theme.modeStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
 import org.jetbrains.compose.resources.pluralStringResource
@@ -196,28 +193,6 @@ private fun PresetAppAction?.stateLabel(): String = stringResource(
         PresetAppAction.SUSPEND -> Res.string.preset_state_suspended
     },
 )
-
-private data class ModeBadgeStyle(val bg: Color, val fg: Color)
-
-@Composable
-private fun PresetAppAction.badgeStyle(isDark: Boolean): ModeBadgeStyle = when (this) {
-    PresetAppAction.UNINSTALL -> ModeBadgeStyle(
-        bg = MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.55f else 0.78f),
-        fg = MaterialTheme.colorScheme.onErrorContainer,
-    )
-    PresetAppAction.HIDE -> ModeBadgeStyle(
-        bg = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = if (isDark) 0.55f else 0.78f),
-        fg = MaterialTheme.colorScheme.onTertiaryContainer,
-    )
-    PresetAppAction.DISABLE -> ModeBadgeStyle(
-        bg = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.65f else 0.85f),
-        fg = MaterialTheme.colorScheme.onSecondaryContainer,
-    )
-    PresetAppAction.SUSPEND -> ModeBadgeStyle(
-        bg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.70f else 0.90f),
-        fg = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
 
 @Composable
 fun PresetsScreen(
@@ -542,18 +517,16 @@ private fun DeletePresetConfirmDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.delete_preset_title),
         buttons = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
-            }
-            Button(
+            LiquidDialogButton(
+                text = stringResource(Res.string.cancel),
+                tone = LiquidButtonTone.Neutral,
+                onClick = onDismiss,
+            )
+            LiquidDialogButton(
+                text = stringResource(Res.string.delete),
+                tone = LiquidButtonTone.Destructive,
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                ),
-            ) {
-                Text(stringResource(Res.string.delete))
-            }
+            )
         },
     ) {
         Text(
@@ -584,15 +557,11 @@ private fun ApplyPresetDiffDialog(
             onDismissRequest = onDismiss,
             title = stringResource(Res.string.preset_apply_diff_title),
             buttons = {
-                LiquidActionPill(
-                    label = stringResource(Res.string.close),
+                LiquidDialogButton(
+                    text = stringResource(Res.string.close),
                     icon = Icons.Default.Close,
-                    isOperating = false,
-                    tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    backdrop = LocalLiquidBackdrop.current,
+                    tone = LiquidButtonTone.Neutral,
                     height = 44.dp,
-                    horizontalPadding = 16.dp,
                     onClick = onDismiss,
                 )
             },
@@ -639,6 +608,7 @@ private fun ApplyPresetDiffDialog(
         drawContent()
     }
     val topHeaderHeight = if (needsDhizuku || needsShizuku || report.missingOnDeviceCount > 0) 114.dp else 94.dp
+    val dialogBodyHeight = (topHeaderHeight + (report.diffs.size * 86 + 24).dp + 86.dp).coerceIn(260.dp, 540.dp)
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -648,12 +618,12 @@ private fun ApplyPresetDiffDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 340.dp, max = 560.dp),
+                .height(dialogBodyHeight),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(540.dp)
+                    .height(dialogBodyHeight)
                     .layerBackdrop(diffListBackdrop),
             ) {
                 LazyColumn(
@@ -661,7 +631,7 @@ private fun ApplyPresetDiffDialog(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = topHeaderHeight,
+                        top = topHeaderHeight + 8.dp,
                         bottom = 82.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -669,7 +639,7 @@ private fun ApplyPresetDiffDialog(
                     items(report.diffs, key = { it.packageName }) { diff ->
                         val info = appsByPackage[diff.packageName]
                         val isChecked = diff.packageName in selectedPackages
-                        val targetStyle = diff.targetAction.badgeStyle(isDark)
+                        val targetStyle = diff.targetAction.modeStyle(isDark)
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -775,7 +745,7 @@ private fun ApplyPresetDiffDialog(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(topHeaderHeight + 2.dp),
+                    .height(topHeaderHeight - 2.dp),
             )
             ProgressiveEdgeBlur(
                 backdrop = diffListBackdrop,
@@ -934,6 +904,13 @@ private fun PresetOverviewDialog(
         drawContent()
     }
 
+    val itemCountForHeight = if (searchActive) sortedPackages.size.coerceAtLeast(3) else filteredPackages.size.coerceAtLeast(1)
+    val dialogBodyHeight = if (preset.apps.isEmpty()) {
+        260.dp
+    } else {
+        (114.dp + (itemCountForHeight * 72 + 24).dp + 86.dp).coerceIn(280.dp, 540.dp)
+    }
+
     CantaDialog(
         onDismissRequest = onDismiss,
         widthFraction = WIDE_DIALOG_WIDTH,
@@ -943,19 +920,19 @@ private fun PresetOverviewDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 320.dp, max = 560.dp),
+                .height(dialogBodyHeight),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(540.dp)
+                    .height(dialogBodyHeight)
                     .layerBackdrop(overviewListBackdrop),
             ) {
                 if (filteredPackages.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = 108.dp, bottom = 80.dp, start = 24.dp, end = 24.dp),
+                            .padding(top = 114.dp, bottom = 80.dp, start = 24.dp, end = 24.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -974,7 +951,7 @@ private fun PresetOverviewDialog(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 108.dp,
+                            top = 114.dp,
                             bottom = 82.dp,
                         ),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -983,7 +960,7 @@ private fun PresetOverviewDialog(
                             val info = appsByPackage[pkg]
                             val isSelected = pkg in selectedForRemoval
                             val targetAction = preset.actionFor(pkg)
-                            val modeStyle = targetAction.badgeStyle(isDark)
+                            val modeStyle = targetAction.modeStyle(isDark)
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1092,7 +1069,7 @@ private fun PresetOverviewDialog(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(110.dp),
+                    .height(106.dp),
             )
             ProgressiveEdgeBlur(
                 backdrop = overviewListBackdrop,
@@ -1294,23 +1271,21 @@ private fun PresetOverviewDialog(
             onDismissRequest = { showRemoveConfirm = false },
             title = stringResource(Res.string.preset_remove_apps_title),
             buttons = {
-                TextButton(onClick = { showRemoveConfirm = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-                Button(
+                LiquidDialogButton(
+                    text = stringResource(Res.string.cancel),
+                    tone = LiquidButtonTone.Neutral,
+                    onClick = { showRemoveConfirm = false },
+                )
+                LiquidDialogButton(
+                    text = stringResource(Res.string.delete),
+                    tone = LiquidButtonTone.Destructive,
                     onClick = {
                         val toRemove = selectedForRemoval.toSet()
                         showRemoveConfirm = false
                         selectedForRemoval.clear()
                         onRemoveApps(toRemove)
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) {
-                    Text(stringResource(Res.string.delete))
-                }
+                )
             },
         ) {
             Text(
@@ -1364,13 +1339,25 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
         Spacer(modifier = Modifier.height(32.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onCreateClick, modifier = Modifier.fillMaxWidth()) {
-                IconText(Icons.Default.Add, stringResource(Res.string.create_preset))
-            }
+            LiquidDialogButton(
+                text = stringResource(Res.string.create_preset),
+                icon = Icons.Default.Add,
+                tone = LiquidButtonTone.Primary,
+                height = 46.dp,
+                backdrop = null,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onCreateClick,
+            )
 
-            OutlinedButton(onClick = onImportClick, modifier = Modifier.fillMaxWidth()) {
-                IconText(Icons.Default.Download, stringResource(Res.string.import_preset))
-            }
+            LiquidDialogButton(
+                text = stringResource(Res.string.import_preset),
+                icon = Icons.Default.Download,
+                tone = LiquidButtonTone.Neutral,
+                height = 46.dp,
+                backdrop = null,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onImportClick,
+            )
         }
     }
 }
@@ -1464,7 +1451,7 @@ private fun PresetCard(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             modeCounts.forEach { (action, count) ->
-                                val style = action.badgeStyle(isDark)
+                                val style = action.modeStyle(isDark)
                                 Surface(
                                     shape = RoundedCornerShape(percent = 50),
                                     color = style.bg,
@@ -1499,15 +1486,15 @@ private fun PresetCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Button(
-                onClick = onApply,
+            LiquidDialogButton(
+                text = stringResource(Res.string.apply_preset),
+                icon = Icons.Default.PlayArrow,
+                tone = LiquidButtonTone.Primary,
+                height = 46.dp,
+                backdrop = null,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                )
-            ) {
-                IconText(Icons.Default.PlayArrow, stringResource(Res.string.apply_preset))
-            }
+                onClick = onApply,
+            )
         }
     }
 }
