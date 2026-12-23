@@ -71,8 +71,8 @@ fun CantaDialog(
     title: String? = null,
     widthFraction: Float? = null,
     dismissible: Boolean = true,
-    scrollable: Boolean = contentPadding > 0.dp,
     contentPadding: Dp = 24.dp,
+    scrollable: Boolean = contentPadding > 0.dp,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
