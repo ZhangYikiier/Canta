@@ -104,8 +104,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun rejectedUninstallIsReportedEvenWhenSuccessDialogsAreHidden() = runVmTest {
-        settings.setHideSuccessDialog(true)
+    fun rejectedUninstallIsReported() = runVmTest {
         handler.failing += "com.b"
         val (main, appList) = mainViewModel()
         appList.selectedApps += "com.b"
@@ -137,8 +136,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun reinstallRequiresConfirmationAndHiddenSuccessDialogStaysHidden() = runVmTest {
-        settings.setHideSuccessDialog(true)
+    fun reinstallRequiresConfirmationAndShowsSuccessDialog() = runVmTest {
         val (main, appList) = mainViewModel()
         appList.selectedApps.add("com.a")
 
@@ -147,18 +145,6 @@ class MainViewModelTest {
         assertTrue(handler.reinstallCalls.isEmpty(), "nothing happens before confirming reinstall")
 
         main.onReinstallConfirmed()
-        assertEquals(listOf(listOf("com.a")), handler.reinstallCalls)
-        assertNull(main.dialog)
-    }
-
-    @Test
-    fun reinstallSkipsConfirmationWhenSettingIsDisabled() = runVmTest {
-        settings.setConfirmBeforeUninstall(false)
-        val (main, appList) = mainViewModel()
-        appList.selectedApps.add("com.a")
-
-        main.applyToSelected(AppsType.UNINSTALLED)
-
         assertEquals(listOf(listOf("com.a")), handler.reinstallCalls)
         assertEquals(MainDialog.Success(count = 1, action = AppAction.REINSTALL), main.dialog)
     }
@@ -182,12 +168,13 @@ class MainViewModelTest {
 
     @Test
     fun nothingIsAppliedUntilBiometricsSucceed() = runVmTest {
-        settings.setConfirmBeforeUninstall(false)
         settings.setAuthEnabled(true)
         val (main, appList) = mainViewModel()
         appList.selectedApps.add("com.a")
 
         main.applyToSelected(AppsType.INSTALLED)
+        assertEquals(MainDialog.ConfirmUninstall(appCount = 1, canResetToFactory = true), main.dialog)
+        main.onUninstallConfirmed(resetToFactory = false)
         assertTrue(platform.biometricRequested)
         assertTrue(handler.uninstallCalls.isEmpty())
 
