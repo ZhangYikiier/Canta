@@ -31,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -197,7 +196,6 @@ fun LiquidBottomNavBar(
 
     var committedIndex by remember { mutableIntStateOf(selectedIndex) }
     var tabWidthPx by remember { mutableIntStateOf(1) }
-    var downY by remember { mutableFloatStateOf(0f) }
 
     fun fingerToSlot(x: Float): Float {
         val raw = (x - innerPadPx) / tabWidthPx.toFloat() - 0.5f
@@ -214,14 +212,10 @@ fun LiquidBottomNavBar(
             pressedScaleX = 1.20f,
             pressedScaleY = 1.40f,
             onDragStarted = { pos ->
-                downY = pos.y
                 animateToValue(fingerToSlot(pos.x))
             },
             onDrag = { _, pos, _ ->
                 updateValue(fingerToSlot(pos.x))
-                val dy = pos.y - downY
-                val maxY = with(density) { 8.dp.toPx() }
-                updateVerticalOffset(maxY * tanh(dy / (maxY * 3f)))
             },
             onDragStopped = { totalDrag, tapPosition ->
                 val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
@@ -452,7 +446,6 @@ fun LiquidBottomNavBar(
                     .height(56.dp)
                     .graphicsLayer {
                         translationX = indicatorTranslationX
-                        translationY = drag.verticalOffsetPx
                     }
                     .drawBackdrop(
                         backdrop = combinedBackdrop,

@@ -134,8 +134,8 @@ class DampedDragAnimation(
     /** Magnitude of active jelly oscillation (0f..0.24f), useful for subtle optical lens breathing. */
     val jellyAmount: Float get() = abs(jellyDeform).fastCoerceIn(0f, 0.24f)
 
-    /** Subtle directional inertia tilt in degrees (clamped to ±4.5°). */
-    val tiltDegrees: Float get() = tiltDeform.fastCoerceIn(-4.5f, 4.5f)
+    /** Subtle directional inertia tilt in degrees (clamped to ±2.0°). */
+    val tiltDegrees: Float get() = tiltDeform.fastCoerceIn(-2.0f, 2.0f)
 
     /** Subtle elastic vertical offset while dragging, springing back to 0 on release. */
     val verticalOffsetPx: Float get() = currentVerticalOffsetPx
@@ -295,10 +295,10 @@ class DampedDragAnimation(
                     jPos = (jPos + jVel * subDt).coerceIn(-0.22f, 0.22f)
 
                     // Directional inertia tilt spring.
-                    val targetTilt = (vel * 0.42f).coerceIn(-3.2f, 3.2f)
-                    val accelTiltWhip = -((vel - prevVel) / subDt).coerceIn(-40f, 40f) * 0.025f
-                    tVel = (tVel + (-tiltStiffness * (tPos - targetTilt) - tiltDamping * tVel) * subDt + accelTiltWhip).coerceIn(-60f, 60f)
-                    tPos = (tPos + tVel * subDt).coerceIn(-4.5f, 4.5f)
+                    val targetTilt = (vel * 0.22f).coerceIn(-1.6f, 1.6f)
+                    val accelTiltWhip = -((vel - prevVel) / subDt).coerceIn(-40f, 40f) * 0.014f
+                    tVel = (tVel + (-tiltStiffness * (tPos - targetTilt) - tiltDamping * tVel) * subDt + accelTiltWhip).coerceIn(-40f, 40f)
+                    tPos = (tPos + tVel * subDt).coerceIn(-2.0f, 2.0f)
 
                     // Vertical buoyancy spring.
                     val vForce = -vStiffness * (vPos - targetVerticalOffsetPx) - vDamping * vVel
@@ -347,6 +347,8 @@ class DampedDragAnimation(
 class LiquidInteractiveHighlight(
     private val animationScope: CoroutineScope,
     private val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset },
+    private val ambientAlpha: Float = 0.08f,
+    private val maxHighlightAlpha: Float = 0.16f,
 ) {
     private val pressProgressAnimationSpec = spring(0.55f, 320f, 0.001f)
     private val positionAnimationSpec = spring(0.55f, 320f, Offset.VisibilityThreshold)
@@ -380,21 +382,28 @@ half4 main(float2 coord) {
         val progress = pressProgressAnimation.value
         if (progress > 0f) {
             if (shader != null) {
-                drawRect(Color.White.copy(alpha = 0.08f * progress), blendMode = BlendMode.Plus)
-                shader.apply {
-                    val pos = position(size, positionAnimation.value)
-                    setFloatUniform("size", size.width, size.height)
-                    setColorUniform("color", Color.White.copy(alpha = 0.16f * progress))
-                    setFloatUniform("radius", size.minDimension * 1.45f)
-                    setFloatUniform(
-                        "position",
-                        pos.x.fastCoerceIn(0f, size.width),
-                        pos.y.fastCoerceIn(0f, size.height),
-                    )
+                if (ambientAlpha > 0f) {
+                    drawRect(Color.White.copy(alpha = ambientAlpha * progress), blendMode = BlendMode.Plus)
                 }
-                drawRect(ShaderBrush(shader.asComposeShader()), blendMode = BlendMode.Plus)
+                if (maxHighlightAlpha > 0f) {
+                    shader.apply {
+                        val pos = position(size, positionAnimation.value)
+                        setFloatUniform("size", size.width, size.height)
+                        setColorUniform("color", Color.White.copy(alpha = maxHighlightAlpha * progress))
+                        setFloatUniform("radius", size.minDimension * 1.45f)
+                        setFloatUniform(
+                            "position",
+                            pos.x.fastCoerceIn(0f, size.width),
+                            pos.y.fastCoerceIn(0f, size.height),
+                        )
+                    }
+                    drawRect(ShaderBrush(shader.asComposeShader()), blendMode = BlendMode.Plus)
+                }
             } else {
-                drawRect(Color.White.copy(alpha = 0.22f * progress), blendMode = BlendMode.Plus)
+                val fallbackAlpha = (ambientAlpha + maxHighlightAlpha).coerceAtMost(0.22f)
+                if (fallbackAlpha > 0f) {
+                    drawRect(Color.White.copy(alpha = fallbackAlpha * progress), blendMode = BlendMode.Plus)
+                }
             }
         }
         drawContent()

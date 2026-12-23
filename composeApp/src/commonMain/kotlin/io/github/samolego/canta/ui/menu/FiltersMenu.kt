@@ -120,9 +120,9 @@ fun FiltersMenu(
         ) {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             val glassTint = if (isDark) {
-                Color(0xFF181818).copy(alpha = 0.58f)
+                Color(0xFF181818).copy(alpha = 0.48f)
             } else {
-                Color(0xFFFCFCFC).copy(alpha = 0.54f)
+                Color(0xFFFCFCFC).copy(alpha = 0.42f)
             }
             val shape = RoundedCornerShape(22.dp)
 
@@ -207,8 +207,12 @@ fun FiltersMenu(
             }
 
             val animationScope = rememberCoroutineScope()
-            val menuHighlight = remember(animationScope) {
-                LiquidInteractiveHighlight(animationScope = animationScope)
+            val menuHighlight = remember(animationScope, isDark) {
+                LiquidInteractiveHighlight(
+                    animationScope = animationScope,
+                    ambientAlpha = 0f,
+                    maxHighlightAlpha = if (isDark) 0.10f else 0.04f,
+                )
             }
 
             Box(

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
@@ -96,6 +97,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 private val FLOATING_TOP_BAR_HEIGHT = 64.dp
 private val FLOATING_BOTTOM_NAV_CLEARANCE = 96.dp
@@ -126,6 +128,7 @@ fun MainScreen(
     val scrollToTopTriggers = remember {
         mutableStateListOf(*IntArray(AppsType.entries.size) { 0 }.toTypedArray())
     }
+    val gridStates = List(AppsType.entries.size) { rememberLazyGridState() }
 
     val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
     val backdrop = rememberLayerBackdrop {
@@ -182,7 +185,20 @@ fun MainScreen(
         onBack = {
             tabBackProgress = 0f
             pageScrollJob?.cancel()
-            pageScrollJob = coroutineScope.launch { pagerState.animateScrollToPage(0) }
+            pageScrollJob = coroutineScope.launch {
+                val currentGrid = gridStates[pagerState.currentPage]
+                if (currentGrid.isScrollInProgress) {
+                    currentGrid.scrollToItem(
+                        currentGrid.firstVisibleItemIndex,
+                        currentGrid.firstVisibleItemScrollOffset,
+                    )
+                }
+                if (abs(pagerState.currentPage) > 1) {
+                    pagerState.scrollToPage(0)
+                } else {
+                    pagerState.animateScrollToPage(0)
+                }
+            }
         },
     )
 
@@ -201,6 +217,7 @@ fun MainScreen(
             val tabBackDirection = if (tabBackEdge == 0) 1f else -1f
             HorizontalPager(
                 state = pagerState,
+                beyondViewportPageCount = AppsType.entries.size - 1,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -236,6 +253,7 @@ fun MainScreen(
                         topContentPadding = topClearance,
                         bottomContentPadding = bottomClearance,
                         scrollToTopTrigger = scrollToTopTriggers[page],
+                        gridState = gridStates[page],
                         onAppClick = { selectedAppForInfo = it },
                     )
                 }
@@ -357,7 +375,21 @@ fun MainScreen(
                 onSelect = { index ->
                     pageScrollJob?.cancel()
                     pageScrollJob = coroutineScope.launch {
-                        pagerState.animateScrollToPage(index)
+                        // Stop any lingering vertical fling on the active tab so it cannot disrupt switching.
+                        val currentGrid = gridStates[pagerState.currentPage]
+                        if (currentGrid.isScrollInProgress) {
+                            currentGrid.scrollToItem(
+                                currentGrid.firstVisibleItemIndex,
+                                currentGrid.firstVisibleItemScrollOffset,
+                            )
+                        }
+                        // Non-adjacent tab jumps (e.g. 已卸载 <-> 已安装) switch deterministically
+                        // without sweeping through 已受控; adjacent tabs keep smooth slide animation.
+                        if (abs(pagerState.currentPage - index) > 1) {
+                            pagerState.scrollToPage(index)
+                        } else {
+                            pagerState.animateScrollToPage(index)
+                        }
                     }
                 },
                 backdrop = backdrop,

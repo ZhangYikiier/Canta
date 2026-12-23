@@ -122,9 +122,9 @@ fun MoreOptionsMenu(
         ) {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             val glassTint = if (isDark) {
-                Color(0xFF181818).copy(alpha = 0.56f)
+                Color(0xFF181818).copy(alpha = 0.48f)
             } else {
-                Color(0xFFFCFCFC).copy(alpha = 0.52f)
+                Color(0xFFFCFCFC).copy(alpha = 0.42f)
             }
             val shape = RoundedCornerShape(22.dp)
             val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
@@ -194,8 +194,12 @@ fun MoreOptionsMenu(
             )
 
             val animationScope = rememberCoroutineScope()
-            val menuHighlight = remember(animationScope) {
-                LiquidInteractiveHighlight(animationScope = animationScope)
+            val menuHighlight = remember(animationScope, isDark) {
+                LiquidInteractiveHighlight(
+                    animationScope = animationScope,
+                    ambientAlpha = 0f,
+                    maxHighlightAlpha = if (isDark) 0.10f else 0.04f,
+                )
             }
 
             Box(
