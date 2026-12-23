@@ -98,9 +98,6 @@ class DampedDragAnimation(
     private var jellyVelocity = 0f
     private var tiltDeform by mutableFloatStateOf(0f)
     private var tiltVelocity = 0f
-    private var targetVerticalOffsetPx = 0f
-    private var currentVerticalOffsetPx by mutableFloatStateOf(0f)
-    private var verticalVelocityPx = 0f
     private var springJob: Job? = null
 
     private val pressProgressAnimation = Animatable(0f, 0.001f)
@@ -136,9 +133,6 @@ class DampedDragAnimation(
 
     /** Subtle directional inertia tilt in degrees (clamped to ±2.0°). */
     val tiltDegrees: Float get() = tiltDeform.fastCoerceIn(-2.0f, 2.0f)
-
-    /** Subtle elastic vertical offset while dragging, springing back to 0 on release. */
-    val verticalOffsetPx: Float get() = currentVerticalOffsetPx
 
     val modifier: Modifier = Modifier.pointerInput(Unit) {
         var downPosition = Offset.Zero
@@ -179,7 +173,6 @@ class DampedDragAnimation(
 
     fun release() {
         pressReleaseJob?.cancel()
-        targetVerticalOffsetPx = 0f
         jellyVelocity = (jellyVelocity - 1.6f).coerceIn(-8f, 8f)
         ensureSpringRunning()
         pressReleaseJob = animationScope.launch {
@@ -187,11 +180,6 @@ class DampedDragAnimation(
             launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
         }
-    }
-
-    fun updateVerticalOffset(offsetPx: Float) {
-        targetVerticalOffsetPx = offsetPx
-        ensureSpringRunning()
     }
 
     fun updateValue(newValue: Float) {
@@ -209,9 +197,6 @@ class DampedDragAnimation(
         jellyVelocity = 0f
         tiltDeform = 0f
         tiltVelocity = 0f
-        targetVerticalOffsetPx = 0f
-        currentVerticalOffsetPx = 0f
-        verticalVelocityPx = 0f
     }
 
     fun animateToValue(newValue: Float) {
@@ -234,10 +219,6 @@ class DampedDragAnimation(
             val tiltDampingRatio = 0.38f
             val tiltDamping = 2f * tiltDampingRatio * sqrt(tiltStiffness)
 
-            val vStiffness = 320f
-            val vDampingRatio = 0.58f
-            val vDamping = 2f * vDampingRatio * sqrt(vStiffness)
-
             var lastNanos = 0L
             while (isActive) {
                 val frameNanos = withFrameNanos { it }
@@ -255,8 +236,6 @@ class DampedDragAnimation(
                 var jVel = jellyVelocity
                 var tPos = tiltDeform
                 var tVel = tiltVelocity
-                var vPos = currentVerticalOffsetPx
-                var vVel = verticalVelocityPx
 
                 repeat(2) {
                     val prevVel = vel
@@ -299,11 +278,6 @@ class DampedDragAnimation(
                     val accelTiltWhip = -((vel - prevVel) / subDt).coerceIn(-40f, 40f) * 0.014f
                     tVel = (tVel + (-tiltStiffness * (tPos - targetTilt) - tiltDamping * tVel) * subDt + accelTiltWhip).coerceIn(-40f, 40f)
                     tPos = (tPos + tVel * subDt).coerceIn(-2.0f, 2.0f)
-
-                    // Vertical buoyancy spring.
-                    val vForce = -vStiffness * (vPos - targetVerticalOffsetPx) - vDamping * vVel
-                    vVel += vForce * subDt
-                    vPos += vVel * subDt
                 }
 
                 currentPosition = pos.coerceIn(valueRange)
@@ -312,8 +286,6 @@ class DampedDragAnimation(
                 jellyVelocity = jVel
                 tiltDeform = tPos
                 tiltVelocity = tVel
-                currentVerticalOffsetPx = vPos
-                verticalVelocityPx = vVel
 
                 if (
                     abs(currentPosition - targetPosition) < 0.0005f &&
@@ -321,9 +293,7 @@ class DampedDragAnimation(
                     abs(jellyDeform) < 0.001f &&
                     abs(jellyVelocity) < 0.01f &&
                     abs(tiltDeform) < 0.02f &&
-                    abs(tiltVelocity) < 0.1f &&
-                    abs(currentVerticalOffsetPx - targetVerticalOffsetPx) < 0.2f &&
-                    abs(verticalVelocityPx) < 1f
+                    abs(tiltVelocity) < 0.1f
                 ) {
                     currentPosition = targetPosition
                     currentVelocity = 0f
@@ -331,8 +301,6 @@ class DampedDragAnimation(
                     jellyVelocity = 0f
                     tiltDeform = 0f
                     tiltVelocity = 0f
-                    currentVerticalOffsetPx = targetVerticalOffsetPx
-                    verticalVelocityPx = 0f
                     break
                 }
             }

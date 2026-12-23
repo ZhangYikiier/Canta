@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -56,9 +57,9 @@ const val WIDE_DIALOG_WIDTH = 0.9f
 
 /**
  * Modern dialog scaffold shared across Canta.
- * When a screen provides [LocalLiquidBackdrop] and Liquid Glass is enabled, renders as an
- * in-window refractive Liquid Glass card with crisp prism rim highlights, spring enter pop,
- * and live predictive-back dismissal. Otherwise falls back to a clean translucent modal dialog.
+ * When a screen provides [LocalLiquidBackdrop], renders as an in-window refractive
+ * Liquid Glass card with crisp prism rim highlights, spring enter pop, and live
+ * predictive-back dismissal. Otherwise falls back to a clean translucent modal dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,13 +138,16 @@ fun CantaDialog(
         }
     }
 
-    val motionModifier = Modifier.graphicsLayer {
+    val cardAlpha = (alpha.value * (1f - 0.48f * backProgress)).coerceIn(0f, 1f)
+    val baseMotionModifier = Modifier.graphicsLayer {
         val backScale = 1f - 0.12f * backProgress
         scaleX = scale.value * backScale
         scaleY = scale.value * backScale
-        this.alpha = alpha.value * (1f - 0.48f * backProgress)
         translationX = direction * 24.dp.toPx() * backProgress
         translationY = offsetY.value.dp.toPx()
+    }
+    val motionModifier = baseMotionModifier.graphicsLayer {
+        this.alpha = cardAlpha
     }
 
     if (backdrop != null) {
@@ -179,7 +183,7 @@ fun CantaDialog(
                         }
                     )
                     .heightIn(max = 680.dp)
-                    .then(motionModifier)
+                    .then(baseMotionModifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = shape,
@@ -188,6 +192,7 @@ fun CantaDialog(
                         refractionAmount = 12.dp,
                         tint = glassTint,
                         chromaticAberration = false,
+                        surfaceAlpha = cardAlpha,
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -197,6 +202,7 @@ fun CantaDialog(
             ) {
                 Column(
                     modifier = Modifier
+                        .alpha(cardAlpha)
                         .animateContentSize(
                             animationSpec = spring(
                                 dampingRatio = 0.86f,

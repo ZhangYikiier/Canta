@@ -255,7 +255,6 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     PresetsScreen(
                         platform = platform,
                         presetViewModel = presetViewModel,
-                        settingsViewModel = settingsViewModel,
                         onNavigateBack = { appliedPreset ->
                             appliedPreset?.let { preset ->
                                 val byPackage = appListViewModel.apps.associateBy { it.packageName }

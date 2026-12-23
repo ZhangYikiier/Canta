@@ -121,6 +121,7 @@ fun GlassSlidingMenuList(
         modifier = modifier.pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
+                down.consume()
                 val downPos = down.position
                 val startIdx = hitTest(downPos.y, currentEntries.size)
                 hoveredIndex = startIdx

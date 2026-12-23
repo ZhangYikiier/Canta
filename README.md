@@ -27,7 +27,7 @@
   - 支持**纯 Dhizuku 独立运行**：内置 `CantaDhizukuService`，直接在 Dhizuku 进程内调用 `DevicePolicyManager` 执行卸载、重装、隐藏与暂停操作。
   - 设置 (Settings) 页面点击「Dhizuku 权限加强」时，若本机已安装 Dhizuku 则优先跳转打开该应用，未安装时再前往 GitHub 发布页。
 - **非 Root 多模式控制（按干净程度排序）**：
-  - 顶部标签页显示简短中文标题（**已安装 / 已受控 / 已卸载**），「已受控」页按干净程度（**已隐藏 → 已停用 → 已暂停**）排序集中管理。
+  - 底部悬浮液态玻璃胶囊导航栏（**已安装 / 已受控 / 已卸载**），支持点击与按住拖动切换，各标签页独立保留滚动进度；「已受控」页按干净程度（**已隐藏 → 已停用 → 已暂停**）排序集中管理。
   - 支持单应用操作与多选批量一键冻结 / 解冻，执行期间显示进度条并防止重复点击；操作未完成时展示各应用失败原因并提供「查看日志」快捷入口。
   - **安全防误触保护**：卸载与重装已卸载应用均支持二次确认（共用设置中的「操作前二次确认」开关）；拦截对 Canta、Shizuku、Dhizuku 自身的破坏性操作。
 
@@ -39,6 +39,10 @@
 | 4 | **暂停** | 轻量 | Dhizuku 优先 / Shizuku 备用 | 挂起应用与通知，图标置灰，不移除数据 |
 | — | **一键冻结 / 解冻** | 快捷批量 | 自动择优通道 | 自动按可用通道批量冻结（优先隐藏/停用，兜底暂停）或恢复 |
 
+- **现代液态玻璃与 SaltUI 界面重构**：
+  - **实时液态玻璃 (Liquid Glass) 视觉体系**：基于 `io.github.kyant0:backdrop`，打造悬浮顶栏、可按住拖动的 iOS 风格底部导航栏与清透光学折射放大玻璃球（支持停顿 / 起步 / 反向 / 撞边时的体积守恒软体果冻回弹与彩虹色散棱边）。
+  - **多级渐进模糊与弹性交互**：顶部与底部采用双层蒙版渐进模糊（`ProgressiveEdgeBlur`），「已受控 / 已卸载」页「全选」卡片随列表滚动自然融入顶部模糊层；「更多」与「筛选」弹窗支持整体 2D 弹性拖动与全屏跟手滑动高亮选单；搜索栏点击自动聚焦并拉起输入法，支持弹性拖动高光。
+  - **极简卡片与细节打磨**：参考 `Moriafly/SaltUI` 的圆角分组设置卡片与 Tonal 风险徽章；支持双击左上角「Canta」平滑回顶、全局状态栏与导航栏全沉浸，以及多页面预测性返回圆角卡片动画。
 - **全简体中文与隐私精简**：
   - 仅保留简体中文资源，完整汉化风险徽章、筛选菜单、权限引导及应用内日志。
   - 操作成功弹窗精简为单个「确认」按钮，移除捐赠提示弹窗。
@@ -116,3 +120,5 @@ Get-FileHash .\canta-v4.1.0-rcX-release.apk -Algorithm SHA256
 - [303562915/unicanta](https://github.com/303562915/unicanta) — Canta 结合 Dhizuku 增强思路参考
 - [Universal-Debloater-Alliance/universal-android-debloater-next-generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) — 应用精简与风险说明列表
 - [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) — 免 Root 系统 API 调用框架
+- [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) — 实时液态玻璃折射与物理动效参考
+- [Moriafly/SaltUI](https://github.com/Moriafly/SaltUI) — 圆角分组卡片与极简视觉美学参考

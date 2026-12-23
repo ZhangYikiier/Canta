@@ -9,12 +9,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +54,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.BuildInfo
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.DeviceUser
@@ -86,7 +92,9 @@ import io.github.samolego.canta.generated.resources.settings_group_advanced
 import io.github.samolego.canta.generated.resources.settings_group_appearance
 import io.github.samolego.canta.generated.resources.settings_group_privilege
 import io.github.samolego.canta.ui.component.ExpandIcon
+import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.SaltSectionTitle
@@ -136,13 +144,25 @@ fun SettingsScreen(
         },
     )
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            ScreenTopBar(onNavigateBack = onNavigateBack, title = { Text(stringResource(Res.string.settings)) })
-        }
-    ) { padding ->
+    val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val settingsBackdrop = rememberLayerBackdrop {
+        drawRect(pageBg)
+        drawContent()
+    }
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    CompositionLocalProvider(LocalLiquidBackdrop provides settingsBackdrop) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(settingsBackdrop),
+                containerColor = pageBg,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    ScreenTopBar(onNavigateBack = onNavigateBack, title = { Text(stringResource(Res.string.settings)) })
+                }
+            ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -306,6 +326,17 @@ fun SettingsScreen(
                     modifier = Modifier.clickable { platform.openUrl(CANTA_WEBSITE) },
                 )
             }
+        }
+    }
+            ProgressiveEdgeBlur(
+                backdrop = settingsBackdrop,
+                isTop = false,
+                tintColor = pageBg,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(navBottom + 28.dp),
+            )
         }
     }
 }

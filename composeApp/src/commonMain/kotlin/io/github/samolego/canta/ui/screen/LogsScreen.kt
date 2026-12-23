@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,13 +35,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.copy_logs
 import io.github.samolego.canta.generated.resources.log_copied
 import io.github.samolego.canta.generated.resources.logs
+import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.util.LogUtils
 import org.jetbrains.compose.resources.stringResource
@@ -52,41 +58,61 @@ fun LogsScreen(
     val logs = LogUtils.getLogs()
     val logsCopiedText = stringResource(Res.string.log_copied)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val logsBackdrop = rememberLayerBackdrop {
+        drawRect(pageBg)
+        drawContent()
+    }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            ScreenTopBar(onNavigateBack = onNavigateBack, title = { Text(stringResource(Res.string.logs)) })
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                modifier = Modifier.navigationBarsPadding(),
-                shape = RoundedCornerShape(18.dp),
-                onClick = {
-                    platform.copyToClipboard(logs.joinToString("\n") { it.format() })
-                    platform.showMessage(logsCopiedText)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(logsBackdrop),
+            containerColor = pageBg,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                ScreenTopBar(onNavigateBack = onNavigateBack, title = { Text(stringResource(Res.string.logs)) })
+            },
+            floatingActionButton = {
+                FloatingActionButton(
+                    modifier = Modifier.navigationBarsPadding(),
+                    shape = RoundedCornerShape(18.dp),
+                    onClick = {
+                        platform.copyToClipboard(logs.joinToString("\n") { it.format() })
+                        platform.showMessage(logsCopiedText)
+                    }
+                ) {
+                    Icon(
+                        Icons.Default.ContentCopy,
+                        contentDescription = stringResource(Res.string.copy_logs)
+                    )
                 }
+            }
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 8.dp,
+                    bottom = navBottom + 88.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    Icons.Default.ContentCopy,
-                    contentDescription = stringResource(Res.string.copy_logs)
-                )
+                items(logs) { logEntry -> LogEntryChip(logEntry, platform) }
             }
         }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
-                top = 8.dp,
-                bottom = navBottom + 88.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(logs) { logEntry -> LogEntryChip(logEntry, platform) }
-        }
+
+        ProgressiveEdgeBlur(
+            backdrop = logsBackdrop,
+            isTop = false,
+            tintColor = pageBg,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(navBottom + 28.dp),
+        )
     }
 }
 

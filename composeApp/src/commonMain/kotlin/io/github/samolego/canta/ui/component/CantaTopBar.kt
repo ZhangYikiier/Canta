@@ -184,10 +184,12 @@ fun CantaTopBar(
                             chromaticAberration = false,
                             surfaceAlpha = topBarAlpha,
                         )
+                        .clip(capsuleShape)
                         .then(titleHighlight.modifier)
                         .then(titleHighlight.gestureModifier)
                         .pointerInput(onTitleDoubleTap) {
                             detectTapGestures(
+                                onTap = {},
                                 onDoubleTap = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onTitleDoubleTap()
@@ -268,6 +270,7 @@ fun CantaTopBar(
                         chromaticAberration = false,
                         surfaceAlpha = searchAlpha,
                     )
+                    .clip(capsuleShape)
                     .then(searchHighlight.modifier)
                     .then(searchHighlight.gestureModifier)
                     .padding(horizontal = 4.dp),
@@ -452,6 +455,7 @@ private fun TopBarDraggableActionsPill(
                     chromaticAberration = false,
                     surfaceAlpha = surfaceAlpha,
                 )
+                .clip(capsuleShape)
                 .then(actionsHighlight.modifier)
                 .then(actionsHighlight.gestureModifier)
                 .then(drag.modifier)

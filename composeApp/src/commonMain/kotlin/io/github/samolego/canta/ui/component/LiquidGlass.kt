@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -196,6 +197,7 @@ fun LiquidBottomNavBar(
 
     var committedIndex by remember { mutableIntStateOf(selectedIndex) }
     var tabWidthPx by remember { mutableIntStateOf(1) }
+    val currentOnSelect by rememberUpdatedState(onSelect)
 
     fun fingerToSlot(x: Float): Float {
         val raw = (x - innerPadPx) / tabWidthPx.toFloat() - 0.5f
@@ -230,7 +232,7 @@ fun LiquidBottomNavBar(
                 }
                 committedIndex = targetIndex
                 animateToValue(targetIndex.toFloat())
-                onSelect(targetIndex)
+                currentOnSelect(targetIndex)
             },
         )
     }
@@ -323,6 +325,7 @@ fun LiquidBottomNavBar(
                         Modifier
                     }
                 )
+                .clip(capsuleShape)
                 .then(interactiveHighlight.modifier)
                 .then(interactiveHighlight.gestureModifier)
                 .then(drag.modifier)
@@ -552,9 +555,9 @@ fun LiquidActionPill(
                 tint = tint.copy(alpha = 0.48f),
                 chromaticAberration = false,
             )
+            .clip(shape)
             .then(interactiveHighlight.modifier)
             .then(if (!isOperating) interactiveHighlight.gestureModifier else Modifier)
-            .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

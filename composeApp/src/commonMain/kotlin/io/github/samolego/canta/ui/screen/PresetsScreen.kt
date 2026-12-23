@@ -93,7 +93,6 @@ import io.github.samolego.canta.ui.dialog.preset.PresetCreateDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetEditDialog
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
-import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,7 +101,6 @@ fun PresetsScreen(
     presetViewModel: PresetsViewModel,
     onNavigateBack: (appliedPreset: CantaPresetData?) -> Unit,
     appListViewModel: AppListViewModel,
-    settingsViewModel: SettingsViewModel? = null,
 ) {
     var currentDialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val presets by presetViewModel.presets.collectAsStateWithLifecycle()
