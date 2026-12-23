@@ -667,8 +667,18 @@ fun LiquidDialogButton(
     Row(
         modifier = modifier
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                val p = interactiveHighlight.pressProgress
+                val offset = interactiveHighlight.offset
+                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                val maxDragScale = 4.dp.toPx() / size.height.coerceAtLeast(1f)
+                val angle = atan2(offset.y, offset.x)
+                val dragX = maxOffset * tanh(0.055f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.055f * offset.y / maxOffset)
+
+                scaleX = pressScale + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p
+                scaleY = pressScale + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f) + 0.04f * p
+                translationX = dragX
+                translationY = dragY
             }
             .height(height)
             .then(
@@ -694,7 +704,7 @@ fun LiquidDialogButton(
             )
             .clip(pillShape)
             .then(if (backdrop != null) interactiveHighlight.modifier else Modifier)
-            .then(if (backdrop != null && enabled) interactiveHighlight.gestureModifier else Modifier)
+            .then(if (enabled) interactiveHighlight.gestureModifier else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
