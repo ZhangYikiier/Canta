@@ -1,45 +1,85 @@
 package io.github.samolego.canta.ui.menu
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceAtMost
+import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.Backdrop
+import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
+import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
+import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.liquidGlassSurface
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.tanh
 
 /**
  * Entry rendered inside [GlassSlidingMenuList], supporting both instant taps and
@@ -227,6 +267,203 @@ fun GlassSlidingMenuList(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * In-window Liquid Glass popover menu anchored below an arbitrary root coordinate
+ * (`anchorBottomEnd`), matching `MoreOptionsMenu` / `FiltersMenu` with elastic 2D drag,
+ * full-screen vertical sliding highlight, spring expansion, and predictive back.
+ */
+@Composable
+fun LiquidGlassAnchoredMenu(
+    visible: Boolean,
+    anchorBottomEnd: Offset,
+    onDismiss: () -> Unit,
+    entries: List<GlassSlidingMenuEntry>,
+    backdrop: Backdrop? = LocalLiquidBackdrop.current,
+    width: Dp = 196.dp,
+) {
+    var backProgress by remember { mutableFloatStateOf(0f) }
+
+    PlatformPredictiveBackHandler(
+        enabled = visible,
+        onProgress = { progress, _ -> backProgress = progress },
+        onCancel = { backProgress = 0f },
+        onBack = {
+            backProgress = 0f
+            onDismiss()
+        },
+    )
+
+    val menuProgress by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
+        label = "anchoredMenuProgress",
+    )
+    if (!visible && menuProgress <= 0.005f) return
+
+    val density = LocalDensity.current
+    val statusBarTopPx = with(density) { WindowInsets.statusBars.asPaddingValues().calculateTopPadding().roundToPx() }
+    val navBottomPx = with(density) { WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().roundToPx() }
+    val marginPx = with(density) { 12.dp.roundToPx() }
+    val gapPx = with(density) { 4.dp.roundToPx() }
+    val defaultWidthPx = with(density) { width.roundToPx() }
+
+    var rootSize by remember { mutableStateOf(IntSize.Zero) }
+    var menuSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val glassTint = if (isDark) {
+        Color(0xFF181818).copy(alpha = 0.48f)
+    } else {
+        Color(0xFFFCFCFC).copy(alpha = 0.42f)
+    }
+    val shape = RoundedCornerShape(22.dp)
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
+    val effectiveAlpha = (menuProgress * (1f - 0.45f * backProgress)).fastCoerceIn(0f, 1f)
+
+    val animationScope = rememberCoroutineScope()
+    val menuHighlight = remember(animationScope, isDark) {
+        LiquidInteractiveHighlight(
+            animationScope = animationScope,
+            ambientAlpha = 0f,
+            maxHighlightAlpha = if (isDark) 0.10f else 0.04f,
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { rootSize = it },
+    ) {
+        if (visible) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .offset {
+                    val menuW = if (menuSize.width > 0) menuSize.width else defaultWidthPx
+                    val menuH = menuSize.height
+                    val maxX = (rootSize.width - menuW - marginPx).coerceAtLeast(marginPx)
+                    val topMarginPx = statusBarTopPx + marginPx
+                    val bottomMarginPx = navBottomPx + marginPx
+                    val maxY = (rootSize.height - menuH - bottomMarginPx).coerceAtLeast(topMarginPx)
+                    val x = (anchorBottomEnd.x.roundToInt() - menuW).coerceIn(marginPx, maxX)
+                    val y = (anchorBottomEnd.y.roundToInt() + gapPx).coerceIn(topMarginPx, maxY)
+                    IntOffset(x, y)
+                }
+                .width(width)
+                .onSizeChanged { menuSize = it }
+                .graphicsLayer {
+                    val offset = menuHighlight.offset
+                    val p = menuHighlight.pressProgress
+                    val maxOffset = 72.dp.toPx().coerceAtLeast(1f)
+                    val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                    val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                    val maxDragScale = 4.dp.toPx() / size.minDimension.coerceAtLeast(1f)
+                    val angle = atan2(offset.y, offset.x)
+
+                    val enterScale = lerp(0.76f, 1f, menuProgress)
+                    val backScale = 1f - 0.12f * backProgress
+                    translationX = dragX
+                    translationY = dragY
+                    scaleX = enterScale * backScale * (1f + 0.02f * p + maxDragScale * abs(cos(angle) * offset.x / size.maxDimension.coerceAtLeast(1f)) * (size.width / size.height.coerceAtLeast(1f)).fastCoerceAtMost(1f))
+                    scaleY = enterScale * backScale * (1f + 0.02f * p + maxDragScale * abs(sin(angle) * offset.y / size.maxDimension.coerceAtLeast(1f)) * (size.height / size.width.coerceAtLeast(1f)).fastCoerceAtMost(1f))
+                    transformOrigin = TransformOrigin(0.92f, 0f)
+                }
+                .liquidGlassSurface(
+                    backdrop = backdrop,
+                    shape = shape,
+                    blurRadius = 4.dp,
+                    refractionHeight = 8.dp,
+                    refractionAmount = 12.dp,
+                    tint = glassTint,
+                    chromaticAberration = false,
+                    surfaceAlpha = effectiveAlpha,
+                )
+                .clip(shape)
+                .then(menuHighlight.modifier)
+                .then(menuHighlight.gestureModifier)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+        ) {
+            Box(modifier = Modifier.alpha(effectiveAlpha)) {
+                GlassSlidingMenuList(
+                    entries = entries,
+                    dividerColor = dividerColor,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Standard menu row for [LiquidGlassAnchoredMenu] with subtle hover scale and
+ * optional destructive error styling or trailing checkmark icon.
+ */
+@Composable
+fun GlassMenuActionRow(
+    icon: ImageVector?,
+    label: String,
+    isHovered: Boolean,
+    isDestructive: Boolean = false,
+    trailingIcon: ImageVector? = null,
+) {
+    val itemScale by animateFloatAsState(
+        targetValue = if (isHovered) 1.015f else 1f,
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = 500f),
+        label = "anchoredMenuItemHoverScale",
+    )
+    val accentColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val textColor = when {
+        isDestructive -> MaterialTheme.colorScheme.error
+        isHovered -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = itemScale
+                scaleY = itemScale
+            }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (isHovered) FontWeight.SemiBold else FontWeight.Medium,
+            color = textColor,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailingIcon != null) {
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = trailingIcon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

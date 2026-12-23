@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -127,6 +128,7 @@ fun MainScreen(
     settingsViewModel: SettingsViewModel,
     presetEditMode: Boolean,
     onPresetEditFinish: () -> Unit,
+    onPresetEditCancel: () -> Unit = {},
     navigateToPage: (route: String) -> Unit,
     closeApp: () -> Unit,
     enableSelectAll: Boolean,
@@ -153,7 +155,7 @@ fun MainScreen(
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topClearance = statusBarTop + FLOATING_TOP_BAR_HEIGHT
     val bottomClearance = navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE +
-        if (appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating) 64.dp else 0.dp
+        if (presetEditMode || appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating) 64.dp else 0.dp
 
     var selectionBackProgress by remember { mutableFloatStateOf(0f) }
     var selectionBackEdge by remember { mutableIntStateOf(0) }
@@ -211,12 +213,23 @@ fun MainScreen(
         },
     )
 
+    val currentPresetEditMode by rememberUpdatedState(presetEditMode)
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.drop(1).collect {
             appListViewModel.selectedFilter = Filter.any
-            appListViewModel.selectedApps.clear()
+            if (!currentPresetEditMode) {
+                appListViewModel.selectedApps.clear()
+            }
         }
     }
+
+    // Pressing back during incremental preset-add cancels edit mode and returns to Presets.
+    PlatformPredictiveBackHandler(
+        enabled = presetEditMode && !anyOverlayOpen,
+        onProgress = { _, _ -> },
+        onCancel = {},
+        onBack = onPresetEditCancel,
+    )
 
     CompositionLocalProvider(
         LocalLiquidBackdrop provides backdrop,
@@ -383,7 +396,7 @@ fun MainScreen(
             if (currentCount > 0) {
                 lastActionCount = currentCount
             }
-            val actionPillVisible = currentCount > 0 || appListViewModel.isOperating
+            val actionPillVisible = presetEditMode || currentCount > 0 || appListViewModel.isOperating
             val actionPillProgress by animateFloatAsState(
                 targetValue = if (actionPillVisible) 1f else 0f,
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
@@ -405,6 +418,7 @@ fun MainScreen(
                     if (presetEditMode) {
                         PresetEditFAB(
                             onPresetEditFinish = onPresetEditFinish,
+                            selectedCount = currentCount,
                             backdrop = backdrop,
                             surfaceAlpha = actionPillProgress,
                         )

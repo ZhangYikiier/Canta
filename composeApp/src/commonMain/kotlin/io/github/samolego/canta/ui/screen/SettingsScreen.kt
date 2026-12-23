@@ -34,8 +34,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Update
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,7 +47,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -102,6 +103,9 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.SettingsTextItem
 import io.github.samolego.canta.ui.component.SwitchSettingsItem
+import io.github.samolego.canta.ui.menu.GlassMenuActionRow
+import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
+import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -130,6 +134,8 @@ fun SettingsScreen(
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     var advancedSettingsExpanded by rememberSaveable { mutableStateOf(false) }
     var advancedBackProgress by remember { mutableFloatStateOf(0f) }
+    var showUserMenu by remember { mutableStateOf(false) }
+    var userMenuAnchor by remember { mutableStateOf(Offset.Zero) }
     val authRequiredTitle = stringResource(Res.string.auth_required)
     val authRequiredSubtitle = stringResource(Res.string.auth_required_description)
 
@@ -170,7 +176,14 @@ fun SettingsScreen(
                 SaltSectionTitle(stringResource(Res.string.settings_group_privilege))
                 SaltRoundedGroup {
                     if (deviceUsers.size > 1) {
-                        DeviceUserItem(deviceUsers, selectedUserId, onUserSelected)
+                        DeviceUserItem(
+                            users = deviceUsers,
+                            selectedId = selectedUserId,
+                            onOpenMenu = { anchor ->
+                                userMenuAnchor = anchor
+                                showUserMenu = true
+                            },
+                        )
                         if (supportsDhizuku) {
                             SaltGroupDivider()
                         }
@@ -347,35 +360,59 @@ fun SettingsScreen(
                 backdrop = settingsBackdrop,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
+            if (deviceUsers.size > 1) {
+                LiquidGlassAnchoredMenu(
+                    visible = showUserMenu,
+                    anchorBottomEnd = userMenuAnchor,
+                    onDismiss = { showUserMenu = false },
+                    backdrop = settingsBackdrop,
+                    width = 210.dp,
+                    entries = deviceUsers.mapIndexed { index, user ->
+                        val isSelected = user.id == selectedUserId
+                        GlassSlidingMenuEntry(
+                            key = "user_${user.id}",
+                            showDividerBelow = index < deviceUsers.lastIndex,
+                            onActivate = {
+                                showUserMenu = false
+                                if (!isSelected) onUserSelected(user.id)
+                            },
+                        ) { isHovered ->
+                            GlassMenuActionRow(
+                                icon = Icons.Default.AccountCircle,
+                                label = user.label(),
+                                isHovered = isHovered,
+                                trailingIcon = if (isSelected) Icons.Default.Check else null,
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 }
 
-/** The "device user" row: the selected user, with a dropdown to switch to another one. */
+/** The "device user" row: the selected user, with a Liquid Glass anchored menu to switch to another one. */
 @Composable
-private fun DeviceUserItem(users: List<DeviceUser>, selectedId: Int?, onSelected: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+private fun DeviceUserItem(
+    users: List<DeviceUser>,
+    selectedId: Int?,
+    onOpenMenu: (anchorBottomEnd: Offset) -> Unit,
+) {
+    var menuAnchor by remember { mutableStateOf(Offset.Zero) }
     SettingsItem(
         title = stringResource(Res.string.device_user),
         description = stringResource(Res.string.device_user_description),
         icon = Icons.Default.AccountCircle,
-        onClick = { expanded = true },
+        onClick = { onOpenMenu(menuAnchor) },
         trailing = {
             Text(
                 text = users.firstOrNull { it.id == selectedId }?.label().orEmpty(),
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    val pos = coords.positionInRoot()
+                    menuAnchor = Offset(pos.x + coords.size.width, pos.y + coords.size.height)
+                },
             )
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                users.forEach { user ->
-                    DropdownMenuItem(
-                        text = { Text(user.label()) },
-                        onClick = {
-                            expanded = false
-                            if (user.id != selectedId) onSelected(user.id)
-                        },
-                    )
-                }
-            }
         },
     )
 }

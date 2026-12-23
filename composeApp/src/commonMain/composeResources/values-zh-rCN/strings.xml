@@ -133,6 +133,14 @@
     <string name="import_preset_clipboard">从剪贴板导入</string>
     <string name="presets">预设</string>
     <string name="preset_deleted">预设已删除</string>
+    <string name="delete_preset_title">删除预设</string>
+    <string name="delete_preset_confirm">确定要删除预设「%1$s」吗？此操作无法撤销。</string>
+    <string name="preset_overview">概览</string>
+    <string name="preset_overview_title">预设概览</string>
+    <string name="preset_overview_empty">该预设暂未包含任何应用</string>
+    <string name="preset_apps_added">已增量添加 %1$d 个应用到预设</string>
+    <string name="preset_apps_already_included">所选应用均已在预设中</string>
+    <string name="remove_from_preset">从预设移除</string>
     <string name="preset_delete_error">删除预设失败</string>
     <string name="preset_copied">预设已复制到剪贴板</string>
     <string name="import_failed">导入失败</string>

@@ -45,6 +45,8 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
 import io.github.samolego.canta.generated.resources.dhizuku_permission_granted
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
+import io.github.samolego.canta.generated.resources.preset_apps_added
+import io.github.samolego.canta.generated.resources.preset_apps_already_included
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.select_all_enabled
 import io.github.samolego.canta.generated.resources.select_all_tip
@@ -141,19 +143,37 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     presetEditMode = presetViewModel.editingPreset != null,
                     onPresetEditFinish = {
                         val preset = presetViewModel.editingPreset ?: return@MainScreen
+                        val selected = appListViewModel.selectedApps.toSet()
+                        if (selected.isEmpty()) {
+                            presetViewModel.editingPreset = null
+                            navController.navigate(Screen.Presets.route)
+                            return@MainScreen
+                        }
+                        val mergedApps = preset.apps + selected
+                        val addedCount = mergedApps.size - preset.apps.size
                         presetViewModel.setPresetApps(
                             preset = preset,
-                            // Snapshot: the selection is cleared right after saving.
-                            newApps = appListViewModel.selectedApps.toSet(),
+                            newApps = mergedApps,
                             onSuccess = {
                                 appListViewModel.selectedApps.clear()
                                 presetViewModel.editingPreset = null
+                                coroutineScope.launch {
+                                    platform.showMessage(
+                                        if (addedCount > 0) getString(Res.string.preset_apps_added, addedCount)
+                                        else getString(Res.string.preset_apps_already_included)
+                                    )
+                                }
                                 navController.navigate(Screen.Presets.route)
                             },
                             onError = {
                                 coroutineScope.launch { platform.showMessage(getString(Res.string.preset_save_error)) }
                             },
                         )
+                    },
+                    onPresetEditCancel = {
+                        appListViewModel.selectedApps.clear()
+                        presetViewModel.editingPreset = null
+                        navController.navigate(Screen.Presets.route)
                     },
                     navigateToPage = { navController.navigate(it) },
                     closeApp = closeApp,
@@ -256,14 +276,18 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                         platform = platform,
                         presetViewModel = presetViewModel,
                         onNavigateBack = { appliedPreset ->
-                            appliedPreset?.let { preset ->
-                                val byPackage = appListViewModel.apps.associateBy { it.packageName }
+                            if (presetViewModel.editingPreset != null) {
                                 appListViewModel.selectedApps.clear()
-                                appListViewModel.selectedApps.addAll(
-                                    preset.apps.filter { pkg ->
-                                        byPackage[pkg]?.let { selectedAppsType.matches(it) } == true
-                                    }
-                                )
+                            } else {
+                                appliedPreset?.let { preset ->
+                                    val byPackage = appListViewModel.apps.associateBy { it.packageName }
+                                    appListViewModel.selectedApps.clear()
+                                    appListViewModel.selectedApps.addAll(
+                                        preset.apps.filter { pkg ->
+                                            byPackage[pkg]?.let { selectedAppsType.matches(it) } == true
+                                        }
+                                    )
+                                }
                             }
                             navController.navigateUp()
                         },
