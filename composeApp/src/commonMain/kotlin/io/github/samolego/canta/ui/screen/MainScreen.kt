@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
@@ -40,7 +40,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -128,6 +127,7 @@ fun MainScreen(
     handler: CantaHandler,
     platform: CantaPlatform,
     pagerState: PagerState,
+    gridStates: List<LazyGridState>,
     mainViewModel: MainViewModel,
     appListViewModel: AppListViewModel,
     settingsViewModel: SettingsViewModel,
@@ -142,10 +142,6 @@ fun MainScreen(
     val selectedAppsType = AppsType.entries[pagerState.currentPage]
     val coroutineScope = rememberCoroutineScope()
     var pageScrollJob by remember { mutableStateOf<Job?>(null) }
-    val scrollToTopTriggers = remember {
-        mutableStateListOf(*IntArray(AppsType.entries.size) { 0 }.toTypedArray())
-    }
-    val gridStates = List(AppsType.entries.size) { rememberLazyGridState() }
 
     val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
     val backdrop = rememberLayerBackdrop {
@@ -255,7 +251,7 @@ fun MainScreen(
             val pageBackDirection = if (pageBackEdge == 0) 1f else -1f
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = AppsType.entries.size - 1,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -290,7 +286,6 @@ fun MainScreen(
                         enableSelectAll = enableSelectAll,
                         topContentPadding = topClearance,
                         bottomContentPadding = bottomClearance,
-                        scrollToTopTrigger = scrollToTopTriggers[page],
                         gridState = gridStates[page],
                         onAppClick = { selectedAppForInfo = it },
                     )
@@ -360,8 +355,13 @@ fun MainScreen(
                     },
                     backdrop = backdrop,
                     onTitleDoubleTap = {
-                        val p = pagerState.currentPage
-                        scrollToTopTriggers[p] = scrollToTopTriggers[p] + 1
+                        val targetGrid = gridStates[pagerState.currentPage]
+                        coroutineScope.launch {
+                            if (targetGrid.firstVisibleItemIndex > 12) {
+                                targetGrid.scrollToItem(12)
+                            }
+                            targetGrid.animateScrollToItem(0)
+                        }
                     },
                 )
                 if (operatingProgress > 0.005f) {

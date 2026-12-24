@@ -53,7 +53,7 @@
 - **性能与高刷优化**：
   - 独立 `mutableStateMapOf` 图标缓存并由叶子 `AppIconImage` 按需读取，下拉刷新跳过已缓存及已尝试包名，流式图标到达零过滤、零重排；风险徽章引入内存缓存、5 分钟会话冷却、8 秒超时与后台解析，列表与徽章更新合并为单次快照写入。
   - `LiquidInteractiveHighlight` 延迟编译 AGSL `RuntimeShader`，并将 `gestureModifier` 统一置于 `graphicsLayer` 之前以消除坐标反馈震荡；`AppListViewModel` 单趟过滤并短路空搜索词，批量勾选/取消改用单次快照 `removeAll`；复用全局 `CAPSULE_SHAPE`、`Dropdown` 缓存 `BorderStroke`；`CantaApp` 消除切换标签页时的 `NavHost` 重组并跳过静止页多余裁切阴影；`LogUtils` 改为跨平台无锁 `StateFlow` 快照（上限 500 条并预格式化时间戳）。
-  - 全应用 `ProgressiveEdgeBlur` 统一使用 `derivedStateOf` 监听滚动状态（`canScrollBackward` / `canScrollForward`），静止或短列表时跳过离屏模糊 Pass，降低 GPU 功耗并提升帧时间稳定性；`HorizontalPager` 预留页数精简为 `1`（各页滚动进度仍完整保留）。
+  - 全应用 `ProgressiveEdgeBlur` 统一使用 `derivedStateOf` 监听滚动状态（`canScrollBackward` / `canScrollForward`），静止或短列表时跳过离屏模糊 Pass，降低 GPU 功耗并提升帧时间稳定性；各标签页共享托管滚动状态并常驻保活，跨标签或往返设置/预设/日志页均完整保留滚动进度。
 - **全简体中文与隐私精简**：
   - 仅保留简体中文资源，完整汉化风险徽章、筛选菜单、权限引导及应用内日志。
   - 操作成功弹窗精简为单个「确认」按钮，移除捐赠提示弹窗。

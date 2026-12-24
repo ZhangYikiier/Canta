@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -125,8 +126,15 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
     val presetViewModel: PresetsViewModel = viewModel { PresetsViewModel(deps.presetStore, handler, platform) }
     val mainViewModel: MainViewModel = viewModel { MainViewModel(handler, platform, deps.settings, appListViewModel) }
 
-    // Hoisted so preset-applying (below) reads the current tab on demand without recomposing NavHost on swipe.
+    // Hoisted so preset-applying reads the current tab on demand without recomposing NavHost on swipe,
+    // and each tab preserves its scroll position across tab switches and secondary page navigation.
     val pagerState = rememberPagerState(pageCount = { AppsType.entries.size })
+    val installedGridState = rememberLazyGridState()
+    val restrictedGridState = rememberLazyGridState()
+    val uninstalledGridState = rememberLazyGridState()
+    val gridStates = remember(installedGridState, restrictedGridState, uninstalledGridState) {
+        listOf(installedGridState, restrictedGridState, uninstalledGridState)
+    }
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val isMainRoute = currentBackStackEntry?.destination?.route == Screen.Main.route
 
@@ -164,6 +172,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     handler = handler,
                     platform = platform,
                     pagerState = pagerState,
+                    gridStates = gridStates,
                     mainViewModel = mainViewModel,
                     appListViewModel = appListViewModel,
                     settingsViewModel = settingsViewModel,

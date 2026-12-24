@@ -39,7 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,18 +86,9 @@ fun AppList(
     enableSelectAll: Boolean = false,
     topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = FAB_CLEARANCE,
-    scrollToTopTrigger: Int = 0,
     gridState: LazyGridState = rememberLazyGridState(),
     onAppClick: ((AppInfo) -> Unit)? = null,
 ) {
-    LaunchedEffect(scrollToTopTrigger) {
-        if (scrollToTopTrigger > 0) {
-            if (gridState.firstVisibleItemIndex > 12) {
-                gridState.scrollToItem(12)
-            }
-            gridState.animateScrollToItem(0)
-        }
-    }
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
     val openAppInfo: (AppInfo) -> Unit = { info ->
         if (onAppClick != null) onAppClick(info) else showAppDialog = info
