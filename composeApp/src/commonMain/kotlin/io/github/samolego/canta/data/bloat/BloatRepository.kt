@@ -8,6 +8,7 @@ import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -82,14 +83,24 @@ class BloatRepository(
 
         val start = currentTimeMillis()
         val raw = fetchBloatList() ?: return cached.orEmpty()
-        val parsed = runCatching { withContext(Dispatchers.Default) { parseBloatList(raw) } }
-            .onFailure { LogUtils.e(TAG, "下载的标注列表格式无效", it) }
-            .getOrNull() ?: return cached.orEmpty()
+        val parsed = try {
+            withContext(Dispatchers.Default) { parseBloatList(raw) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtils.e(TAG, "下载的标注列表格式无效", e)
+            return cached.orEmpty()
+        }
 
         memoryCache = parsed
         lastRemoteCheckMs = currentTimeMillis()
-        runCatching { cache.write(raw.encodeToByteArray()) }
-            .onFailure { LogUtils.e(TAG, "缓存标注列表失败", it) }
+        try {
+            cache.write(raw.encodeToByteArray())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtils.e(TAG, "缓存标注列表失败", e)
+        }
         if (remoteHash.isNotEmpty()) settings.setLatestCommitHash(remoteHash)
         LogUtils.i(TAG, "已更新标注列表，耗时 ${currentTimeMillis() - start}ms（共 ${parsed.size} 条，提交 ${remoteHash.take(7)}）")
         return parsed
@@ -101,31 +112,41 @@ class BloatRepository(
             .onFailure { LogUtils.w(TAG, "忽略损坏的标注列表缓存：$it") }
             .getOrNull()
 
-    private suspend fun fetchLatestHash(): String =
-        runCatching {
-            val body = withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
-                client.get(settings.commitsUrlFlow.first()).bodyAsText()
-            }
-            if (body == null) {
-                LogUtils.w(TAG, "检查标注列表更新超时（${NETWORK_TIMEOUT_MS}ms）")
-                ""
-            } else {
-                parseLatestHash(body)
-            }
-        }
-            .onFailure { LogUtils.e(TAG, "检查标注列表更新失败", it) }
-            .getOrDefault("")
-
-    private suspend fun fetchBloatList(): String? =
-        runCatching {
+    private suspend fun fetchLatestHash(): String = try {
+        val url = settings.commitsUrlFlow.first()
+        val body = withContext(Dispatchers.Default) {
             withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
-                client.get(settings.bloatListUrlFlow.first()).bodyAsText()
-            }.also {
-                if (it == null) LogUtils.w(TAG, "下载标注列表超时（${NETWORK_TIMEOUT_MS}ms）")
+                client.get(url).bodyAsText()
             }
         }
-            .onFailure { LogUtils.e(TAG, "下载标注列表失败", it) }
-            .getOrNull()
+        if (body == null) {
+            LogUtils.w(TAG, "检查标注列表更新超时（${NETWORK_TIMEOUT_MS}ms）")
+            ""
+        } else {
+            parseLatestHash(body)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        LogUtils.e(TAG, "检查标注列表更新失败", e)
+        ""
+    }
+
+    private suspend fun fetchBloatList(): String? = try {
+        val url = settings.bloatListUrlFlow.first()
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
+                client.get(url).bodyAsText()
+            }
+        }.also {
+            if (it == null) LogUtils.w(TAG, "下载标注列表超时（${NETWORK_TIMEOUT_MS}ms）")
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        LogUtils.e(TAG, "下载标注列表失败", e)
+        null
+    }
 }
 
 /** Parses a raw bloat-list JSON string into a map of package name -> [BloatData]. */
