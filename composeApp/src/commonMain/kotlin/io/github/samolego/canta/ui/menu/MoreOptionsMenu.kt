@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,19 +67,15 @@ fun MoreOptionsMenu(
     onDismiss: () -> Unit,
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
 ) {
-    var backProgress by remember { mutableFloatStateOf(0f) }
+    val transition = rememberCouiPopupTransition(visible = showMenu)
 
     PlatformPredictiveBackHandler(
         enabled = showMenu,
-        onProgress = { progress, _ -> backProgress = progress },
-        onCancel = { backProgress = 0f },
-        onBack = {
-            backProgress = 0f
-            onDismiss()
-        },
+        onProgress = { progress, _ -> transition.onBackProgress(progress) },
+        onCancel = { transition.onBackCancel() },
+        onBack = onDismiss,
     )
 
-    val transition = rememberCouiPopupTransition(visible = showMenu, backProgress = backProgress)
     if (!transition.isMounted) return
 
     val effectiveAlpha = transition.effectiveAlpha
@@ -210,7 +205,6 @@ fun MoreOptionsMenu(
                         highlight = menuHighlight,
                         transition = transition,
                         gravityPath = gravityPath,
-                        backProgress = backProgress,
                         restTransformOrigin = TransformOrigin(0.90f, 0f),
                     )
                     .liquidGlassSurface(

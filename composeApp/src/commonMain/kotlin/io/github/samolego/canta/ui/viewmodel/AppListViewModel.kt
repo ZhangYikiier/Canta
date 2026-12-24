@@ -102,6 +102,7 @@ class AppListViewModel(
      */
     private val _appIcons = mutableStateMapOf<String, ImageBitmap>()
     val appIcons: Map<String, ImageBitmap> get() = _appIcons
+    private val attemptedIconPackages = mutableSetOf<String>()
 
     fun iconFor(appInfo: AppInfo): ImageBitmap? = appInfo.icon ?: _appIcons[appInfo.packageName]
 
@@ -125,11 +126,12 @@ class AppListViewModel(
             val all = cantaHandler.loadApps().distinctBy { it.packageName }
             LogUtils.i(TAG, "已加载 ${all.size} 个应用（已卸载 ${all.count { it.isUninstalled }} 个），耗时 ${currentTimeMillis() - start}ms")
 
-            // Show the list right away; a reload keeps the previous badges until the new ones arrive.
+            // Show the list right away; reuse previous or in-memory cached badges until refresh completes.
             val previous = _apps.associateBy { it.packageName }
+            val cachedBloat = bloatRepository.peekCached()
             val updatedApps = all.map { app ->
                 app.copy(
-                    bloatData = app.bloatData ?: previous[app.packageName]?.bloatData,
+                    bloatData = app.bloatData ?: previous[app.packageName]?.bloatData ?: cachedBloat?.get(app.packageName),
                 )
             }
             val bundledIcons = buildMap {
@@ -145,7 +147,14 @@ class AppListViewModel(
             isLoading = false
 
             // Icons and badges finish in parallel without blocking the list.
-            if (all.any { it.icon == null && it.packageName !in _appIcons }) launch { streamIcons() }
+            val missingIconPackages = all.asSequence()
+                .filter { it.icon == null && it.packageName !in _appIcons && it.packageName !in attemptedIconPackages }
+                .map { it.packageName }
+                .toList()
+            if (missingIconPackages.isNotEmpty()) {
+                val skipPackages = _appIcons.keys + attemptedIconPackages
+                launch { streamIcons(skipPackages, missingIconPackages) }
+            }
             applyBloatData(bloatDeferred.await())
             LogUtils.i(TAG, "已加载特殊标志，耗时 ${currentTimeMillis() - badgesStart}ms")
         } finally {
@@ -169,11 +178,11 @@ class AppListViewModel(
      * Applies icons the handler streams in small batched snapshot writes directly
      * into [_appIcons], so only the matching [AppIconImage] leaves recompose.
      */
-    private suspend fun streamIcons() {
+    private suspend fun streamIcons(skipPackages: Set<String>, requestedPackages: List<String>) {
         val start = currentTimeMillis()
         val chunk = mutableMapOf<String, ImageBitmap>()
         var lastApplied = start
-        cantaHandler.loadIcons().collect { (packageName, icon) ->
+        cantaHandler.loadIcons(skipPackages).collect { (packageName, icon) ->
             chunk[packageName] = icon
             if (chunk.size >= ICON_APPLY_BATCH || currentTimeMillis() - lastApplied >= ICON_APPLY_INTERVAL_MS) {
                 Snapshot.withMutableSnapshot { _appIcons.putAll(chunk) }
@@ -184,6 +193,7 @@ class AppListViewModel(
         if (chunk.isNotEmpty()) {
             Snapshot.withMutableSnapshot { _appIcons.putAll(chunk) }
         }
+        attemptedIconPackages.addAll(requestedPackages)
         LogUtils.i(TAG, "已加载 ${_appIcons.size} 个图标，耗时 ${currentTimeMillis() - start}ms")
     }
 
@@ -340,6 +350,9 @@ class AppListViewModel(
         )
 
     private suspend fun updateAppAfterAction(packageName: String, action: AppAction) {
+        if (action == AppAction.REINSTALL) {
+            attemptedIconPackages.remove(packageName)
+        }
         val index = _apps.indexOfFirst { it.packageName == packageName }
         if (index < 0) return
         val refreshed = cantaHandler.readPackageDetails(packageName)

@@ -8,7 +8,10 @@ import io.github.samolego.canta.util.currentTimeMillis
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -40,18 +43,32 @@ class BloatRepository(
 ) {
     private companion object {
         const val TAG = "BloatRepository"
+        const val REMOTE_CHECK_COOLDOWN_MS = 5 * 60 * 1000L
+        const val NETWORK_TIMEOUT_MS = 8_000L
     }
 
+    private var memoryCache: Map<String, BloatData>? = null
+    private var lastRemoteCheckMs: Long = 0L
+
+    /** Returns the already-parsed in-memory bloat list, or null if not yet loaded. */
+    fun peekCached(): Map<String, BloatData>? = memoryCache
+
     suspend fun load(): Map<String, BloatData> {
-        val cached = readCache()
+        val cached = memoryCache ?: withContext(Dispatchers.Default) { readCache() }?.also { memoryCache = it }
         if (cached == null) {
             LogUtils.i(TAG, "本地无标注列表缓存，正在下载")
         } else if (!settings.autoUpdateBloatListFlow.first()) {
             LogUtils.i(TAG, "自动更新标注列表已关闭，使用本地缓存")
             return cached
+        } else if (lastRemoteCheckMs > 0L && currentTimeMillis() - lastRemoteCheckMs < REMOTE_CHECK_COOLDOWN_MS) {
+            return cached
         }
 
-        // Empty when unknown (offline, rate limited, ...).
+        if (cached != null) {
+            lastRemoteCheckMs = currentTimeMillis()
+        }
+
+        // Empty when unknown (offline, rate limited, timed out, ...).
         val remoteHash = fetchLatestHash()
         if (cached != null) {
             if (remoteHash.isEmpty()) {
@@ -65,10 +82,12 @@ class BloatRepository(
 
         val start = currentTimeMillis()
         val raw = fetchBloatList() ?: return cached.orEmpty()
-        val parsed = runCatching { parseBloatList(raw) }
+        val parsed = runCatching { withContext(Dispatchers.Default) { parseBloatList(raw) } }
             .onFailure { LogUtils.e(TAG, "下载的标注列表格式无效", it) }
             .getOrNull() ?: return cached.orEmpty()
 
+        memoryCache = parsed
+        lastRemoteCheckMs = currentTimeMillis()
         runCatching { cache.write(raw.encodeToByteArray()) }
             .onFailure { LogUtils.e(TAG, "缓存标注列表失败", it) }
         if (remoteHash.isNotEmpty()) settings.setLatestCommitHash(remoteHash)
@@ -83,12 +102,28 @@ class BloatRepository(
             .getOrNull()
 
     private suspend fun fetchLatestHash(): String =
-        runCatching { parseLatestHash(client.get(settings.commitsUrlFlow.first()).bodyAsText()) }
+        runCatching {
+            val body = withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
+                client.get(settings.commitsUrlFlow.first()).bodyAsText()
+            }
+            if (body == null) {
+                LogUtils.w(TAG, "检查标注列表更新超时（${NETWORK_TIMEOUT_MS}ms）")
+                ""
+            } else {
+                parseLatestHash(body)
+            }
+        }
             .onFailure { LogUtils.e(TAG, "检查标注列表更新失败", it) }
             .getOrDefault("")
 
     private suspend fun fetchBloatList(): String? =
-        runCatching { client.get(settings.bloatListUrlFlow.first()).bodyAsText() }
+        runCatching {
+            withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
+                client.get(settings.bloatListUrlFlow.first()).bodyAsText()
+            }.also {
+                if (it == null) LogUtils.w(TAG, "下载标注列表超时（${NETWORK_TIMEOUT_MS}ms）")
+            }
+        }
             .onFailure { LogUtils.e(TAG, "下载标注列表失败", it) }
             .getOrNull()
 }

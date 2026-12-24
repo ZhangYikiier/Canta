@@ -11,9 +11,13 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -51,6 +55,9 @@ internal object CouiPopupMotionDefaults {
         couiFolmeSpring(damping = 1f, response = 0.27f, visibilityThreshold = 0.001f)
     val AlphaExitSpec: SpringSpec<Float> =
         couiFolmeSpring(damping = 1f, response = 0.23f, visibilityThreshold = 0.001f)
+
+    val BackResetSpec: SpringSpec<Float> =
+        couiFolmeSpring(damping = 0.90f, response = 0.30f, visibilityThreshold = 0.001f)
 
     const val ExitTouchPassThroughAlpha: Float = 0.1f
 
@@ -165,17 +172,19 @@ internal fun buildCouiGravityPath(startOffsetFromCenter: Offset): CouiBezierGrav
 }
 
 /**
- * Holds the three independent ColorOS 17 popup motion waves (path, scale, alpha)
- * and derived mount / touch pass-through flags.
+ * Holds the three independent ColorOS 17 popup motion waves (path, scale, alpha),
+ * the predictive-back Animatable, and derived mount / touch pass-through flags.
  */
 @Stable
 internal class CouiPopupTransitionState(
+    private val scope: CoroutineScope,
     private val visibleProvider: () -> Boolean,
-    private val backProgressProvider: () -> Float,
 ) {
     val pathProgress = Animatable(0f)
     val scaleProgress = Animatable(0f)
     val alphaProgress = Animatable(0f)
+    val backProgress = Animatable(0f)
+    private var backJob: Job? = null
     var mounted by mutableStateOf(false)
 
     val isMounted: Boolean get() = visibleProvider() || mounted
@@ -185,50 +194,91 @@ internal class CouiPopupTransitionState(
     }
 
     val interactionEnabled: Boolean
-        get() = visibleProvider() && backProgressProvider() == 0f
+        get() = visibleProvider() && backProgress.value == 0f
 
     val effectivePath: Float
-        get() = pathProgress.value * (1f - backProgressProvider()).coerceIn(0f, 1f)
+        get() = pathProgress.value * (1f - backProgress.value).coerceIn(0f, 1f)
 
     val effectiveScale: Float
-        get() = (scaleProgress.value * (1f - backProgressProvider())).coerceAtLeast(0f)
+        get() = (scaleProgress.value * (1f - backProgress.value)).coerceAtLeast(0f)
 
     val effectiveAlpha: Float
-        get() = (alphaProgress.value * (1f - backProgressProvider())).coerceIn(0f, 1f)
+        get() = (alphaProgress.value * (1f - backProgress.value)).coerceIn(0f, 1f)
+
+    fun onBackProgress(progress: Float) {
+        backJob?.cancel()
+        val clamped = progress.coerceIn(0f, 1f)
+        backJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            backProgress.snapTo(clamped)
+        }
+    }
+
+    fun onBackCancel() {
+        backJob?.cancel()
+        backJob = scope.launch {
+            backProgress.animateTo(0f, CouiPopupMotionDefaults.BackResetSpec)
+        }
+    }
+
+    internal fun cancelBackJob() {
+        backJob?.cancel()
+        backJob = null
+    }
 }
 
 /** Drives a [CouiPopupTransitionState] with COUI 17's three-wave open/close choreography. */
 @Composable
 internal fun rememberCouiPopupTransition(
     visible: Boolean,
-    backProgress: Float,
 ): CouiPopupTransitionState {
     var latestVisible by remember { mutableStateOf(visible) }
-    var latestBackProgress by remember { mutableStateOf(backProgress) }
     latestVisible = visible
-    latestBackProgress = backProgress
 
-    val state = remember {
+    val scope = rememberCoroutineScope()
+    val state = remember(scope) {
         CouiPopupTransitionState(
+            scope = scope,
             visibleProvider = { latestVisible },
-            backProgressProvider = { latestBackProgress },
         )
     }
 
     LaunchedEffect(visible) {
         if (visible) {
-            state.mounted = true
+            state.cancelBackJob()
+            if (!state.mounted) {
+                state.pathProgress.snapTo(0f)
+                state.scaleProgress.snapTo(0f)
+                state.alphaProgress.snapTo(0f)
+                state.backProgress.snapTo(0f)
+                state.mounted = true
+            } else if (state.backProgress.value > 0f) {
+                val remain = (1f - state.backProgress.value).coerceIn(0f, 1f)
+                state.pathProgress.snapTo(state.pathProgress.value * remain)
+                state.scaleProgress.snapTo(state.scaleProgress.value * remain)
+                state.alphaProgress.snapTo(state.alphaProgress.value * remain)
+                state.backProgress.snapTo(0f)
+            }
             launch { state.pathProgress.animateTo(1f, CouiPopupMotionDefaults.PathEnterSpec) }
             launch { state.scaleProgress.animateTo(1f, CouiPopupMotionDefaults.ScaleEnterSpec) }
             launch { state.alphaProgress.animateTo(1f, CouiPopupMotionDefaults.AlphaEnterSpec) }
         } else {
             if (!state.mounted) return@LaunchedEffect
+            state.cancelBackJob()
+            // Bake committed backProgress into the three waves so exit continues monotonically with zero pop-back.
+            val remain = (1f - state.backProgress.value).coerceIn(0f, 1f)
+            if (remain < 0.999f) {
+                state.pathProgress.snapTo(state.pathProgress.value * remain)
+                state.scaleProgress.snapTo(state.scaleProgress.value * remain)
+                state.alphaProgress.snapTo(state.alphaProgress.value * remain)
+                state.backProgress.snapTo(0f)
+            }
             launch { state.pathProgress.animateTo(0f, CouiPopupMotionDefaults.PathExitSpec) }
             launch { state.scaleProgress.animateTo(0f, CouiPopupMotionDefaults.ScaleExitSpec) }
             state.alphaProgress.animateTo(0f, CouiPopupMotionDefaults.AlphaExitSpec)
             state.pathProgress.snapTo(0f)
             state.scaleProgress.snapTo(0f)
             state.alphaProgress.snapTo(0f)
+            state.backProgress.snapTo(0f)
             state.mounted = false
         }
     }

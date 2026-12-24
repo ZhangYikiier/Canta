@@ -124,23 +124,29 @@ class AndroidCantaHandler(
      * Renders icons in parallel but emits them in display order, so the list
      * fills in top-down while the rest are still rendering.
      */
-    override fun loadIcons(): Flow<Pair<String, ImageBitmap>> = flow {
+    override fun loadIcons(): Flow<Pair<String, ImageBitmap>> = loadIcons(emptySet())
+
+    override fun loadIcons(skipPackages: Set<String>): Flow<Pair<String, ImageBitmap>> = flow {
         val appInfos = packages.associate { (details, appInfo) -> details.packageName to appInfo }
         val sizePx = iconSizePx
         coroutineScope {
-            val icons = packages.map { it.first }.inDisplayOrder().map { details ->
-                async(packageDispatcher) {
-                    appInfos[details.packageName]
-                        ?.let { packageManager.loadIconBitmap(it, sizePx) }
-                        ?.let { details.packageName to it.asImageBitmap() }
+            val icons = packages.map { it.first }
+                .inDisplayOrder()
+                .filter { it.packageName !in skipPackages }
+                .map { details ->
+                    async(packageDispatcher) {
+                        appInfos[details.packageName]
+                            ?.let { packageManager.loadIconBitmap(it, sizePx) }
+                            ?.let { details.packageName to it.asImageBitmap() }
+                    }
                 }
-            }
             icons.forEach { icon -> icon.await()?.let { emit(it) } }
         }
     }
 
-    override suspend fun canResetToFactory(packageName: String): Boolean =
+    override suspend fun canResetToFactory(packageName: String): Boolean = withContext(Dispatchers.IO) {
         packageManager.getInfoForPackage(packageName)?.applicationInfo?.canResetToFactory == true
+    }
 
     override fun uninstallApps(packageNames: List<String>, resetToFactory: Boolean): Flow<OperationResult> =
         flow {
@@ -329,8 +335,9 @@ class AndroidCantaHandler(
         deferred.await()
     }
 
-    override suspend fun packageExists(packageName: String): Boolean =
+    override suspend fun packageExists(packageName: String): Boolean = withContext(Dispatchers.IO) {
         packageManager.getInfoForPackage(packageName) != null
+    }
 
     override suspend fun openAppDetails(packageName: String) {
         try {

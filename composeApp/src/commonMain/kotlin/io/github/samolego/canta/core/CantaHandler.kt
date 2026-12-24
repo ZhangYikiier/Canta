@@ -166,6 +166,12 @@ interface CantaHandler {
      */
     fun loadIcons(): Flow<Pair<String, ImageBitmap>>
 
+    /**
+     * Variant of [loadIcons] that skips packages in [skipPackages] so
+     * incremental reloads avoid re-decoding already cached icons.
+     */
+    fun loadIcons(skipPackages: Set<String>): Flow<Pair<String, ImageBitmap>> = loadIcons()
+
     /** Whether [packageName] is an updated system app that can be reset to its factory version. */
     suspend fun canResetToFactory(packageName: String): Boolean
 

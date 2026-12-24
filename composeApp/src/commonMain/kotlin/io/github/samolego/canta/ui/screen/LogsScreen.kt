@@ -43,8 +43,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaPlatform
@@ -52,10 +55,12 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.copy_logs
 import io.github.samolego.canta.generated.resources.log_copied
 import io.github.samolego.canta.generated.resources.logs
+import io.github.samolego.canta.generated.resources.no_logs
 import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
+import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.util.LogUtils
 import org.jetbrains.compose.resources.stringResource
 
@@ -64,7 +69,8 @@ fun LogsScreen(
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
 ) {
-    val logs = LogUtils.getLogs()
+    val logSnapshot by LogUtils.snapshotFlow.collectAsStateWithLifecycle()
+    val logs = logSnapshot.entries
     val logsCopiedText = stringResource(Res.string.log_copied)
     val listState = rememberLazyListState()
     val layoutDirection = LocalLayoutDirection.current
@@ -87,18 +93,33 @@ fun LogsScreen(
                 .background(pageBg)
                 .layerBackdrop(logsBackdrop),
         ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 12.dp + safeStart,
-                    end = 12.dp + safeEnd,
-                    top = statusBarTop + 72.dp,
-                    bottom = navBottom + 88.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(logs) { logEntry -> LogEntryChip(logEntry, platform) }
+            if (logs.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .horizontalSafeDrawingPadding(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.no_logs),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 12.dp + safeStart,
+                        end = 12.dp + safeEnd,
+                        top = statusBarTop + 72.dp,
+                        bottom = navBottom + 88.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(logs, key = { it.id }) { logEntry -> LogEntryChip(logEntry, platform) }
+                }
             }
         }
 
@@ -106,7 +127,7 @@ fun LogsScreen(
             backdrop = logsBackdrop,
             isTop = true,
             tintColor = pageBg,
-            visible = showTopBlur,
+            visible = logs.isNotEmpty() && showTopBlur,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -118,20 +139,22 @@ fun LogsScreen(
             backdrop = logsBackdrop,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        LiquidGlassFab(
-            icon = Icons.Default.ContentCopy,
-            contentDescription = stringResource(Res.string.copy_logs),
-            backdrop = logsBackdrop,
-            onClick = {
-                platform.copyToClipboard(logs.joinToString("\n") { it.format() })
-                platform.showMessage(logsCopiedText)
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .horizontalSafeDrawingPadding()
-                .padding(16.dp),
-        )
+        if (logs.isNotEmpty()) {
+            LiquidGlassFab(
+                icon = Icons.Default.ContentCopy,
+                contentDescription = stringResource(Res.string.copy_logs),
+                backdrop = logsBackdrop,
+                onClick = {
+                    platform.copyToClipboard(logs.joinToString("\n") { it.format() })
+                    platform.showMessage(logsCopiedText)
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .horizontalSafeDrawingPadding()
+                    .padding(16.dp),
+            )
+        }
     }
 }
 
@@ -139,6 +162,12 @@ fun LogsScreen(
 private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
     var expanded by remember { mutableStateOf(false) }
     val logCopiedText = stringResource(Res.string.log_copied)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val toneColor = when (logEntry.level) {
+        LogUtils.LogLevel.INFO -> GreenOk
+        LogUtils.LogLevel.WARNING -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+        LogUtils.LogLevel.ERROR -> MaterialTheme.colorScheme.error
+    }
 
     Surface(
         modifier = Modifier
@@ -153,8 +182,8 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
                     platform.showMessage(logCopiedText)
                 }
             ),
-        color = logEntry.level.color.copy(alpha = 0.14f),
-        border = BorderStroke(0.75.dp, logEntry.level.color.copy(alpha = 0.28f)),
+        color = toneColor.copy(alpha = if (isDark) 0.16f else 0.12f),
+        border = BorderStroke(0.75.dp, toneColor.copy(alpha = if (isDark) 0.34f else 0.28f)),
         shape = RoundedCornerShape(16.dp),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {

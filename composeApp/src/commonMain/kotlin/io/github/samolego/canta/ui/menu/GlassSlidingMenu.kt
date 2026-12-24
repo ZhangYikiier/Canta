@@ -106,7 +106,6 @@ internal fun Modifier.liquidMenuDragTransform(
     highlight: LiquidInteractiveHighlight,
     transition: CouiPopupTransitionState,
     gravityPath: CouiBezierGravityPath,
-    backProgress: Float,
     restTransformOrigin: TransformOrigin,
     interactionEnabled: Boolean = transition.interactionEnabled,
 ): Modifier = this
@@ -136,7 +135,7 @@ internal fun Modifier.liquidMenuDragTransform(
         transformOrigin = if (
             rawScale < 0.999f ||
             transition.effectivePath < 0.999f ||
-            backProgress > 0.001f
+            transition.backProgress.value > 0.001f
         ) {
             restTransformOrigin
         } else {
@@ -582,19 +581,15 @@ fun LiquidGlassAnchoredMenu(
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
     width: Dp = 196.dp,
 ) {
-    var backProgress by remember { mutableFloatStateOf(0f) }
+    val transition = rememberCouiPopupTransition(visible = visible)
 
     PlatformPredictiveBackHandler(
         enabled = visible,
-        onProgress = { progress, _ -> backProgress = progress },
-        onCancel = { backProgress = 0f },
-        onBack = {
-            backProgress = 0f
-            onDismiss()
-        },
+        onProgress = { progress, _ -> transition.onBackProgress(progress) },
+        onCancel = { transition.onBackCancel() },
+        onBack = onDismiss,
     )
 
-    val transition = rememberCouiPopupTransition(visible = visible, backProgress = backProgress)
     if (!transition.isMounted) return
 
     val density = LocalDensity.current
@@ -680,7 +675,6 @@ fun LiquidGlassAnchoredMenu(
                     highlight = menuHighlight,
                     transition = transition,
                     gravityPath = gravityPath,
-                    backProgress = backProgress,
                     restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
                 )
                 .liquidGlassSurface(

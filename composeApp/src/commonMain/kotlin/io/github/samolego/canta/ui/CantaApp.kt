@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.github.samolego.canta.core.CantaAppDependencies
 import io.github.samolego.canta.core.DeviceUser
@@ -59,6 +60,8 @@ import io.github.samolego.canta.generated.resources.preset_edit_saved_summary
 import io.github.samolego.canta.generated.resources.preset_save_error
 import io.github.samolego.canta.generated.resources.select_all_enabled
 import io.github.samolego.canta.generated.resources.select_all_tip
+import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
+import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.dialog.DHIZUKU_GITHUB_URL
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.screen.LogsScreen
@@ -122,9 +125,10 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
     val presetViewModel: PresetsViewModel = viewModel { PresetsViewModel(deps.presetStore, handler, platform) }
     val mainViewModel: MainViewModel = viewModel { MainViewModel(handler, platform, deps.settings, appListViewModel) }
 
-    // Hoisted so preset-applying (below) knows which tab is showing.
+    // Hoisted so preset-applying (below) reads the current tab on demand without recomposing NavHost on swipe.
     val pagerState = rememberPagerState(pageCount = { AppsType.entries.size })
-    val selectedAppsType = AppsType.entries[pagerState.currentPage]
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    val isMainRoute = currentBackStackEntry?.destination?.route == Screen.Main.route
 
     var versionTapCounter by remember { mutableIntStateOf(0) }
 
@@ -189,7 +193,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                                         getString(Res.string.preset_edit_saved_summary, newApps.size, addedCount, removedCount)
                                     )
                                 }
-                                navController.navigate(Screen.Presets.route)
+                                navController.navigate(Screen.Presets.route) { launchSingleTop = true }
                             },
                             onError = {
                                 coroutineScope.launch { platform.showMessage(getString(Res.string.preset_save_error)) }
@@ -199,9 +203,9 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     onPresetEditCancel = {
                         appListViewModel.selectedApps.clear()
                         presetViewModel.editingPreset = null
-                        navController.navigate(Screen.Presets.route)
+                        navController.navigate(Screen.Presets.route) { launchSingleTop = true }
                     },
-                    navigateToPage = { navController.navigate(it) },
+                    navigateToPage = { navController.navigate(it) { launchSingleTop = true } },
                     closeApp = closeApp,
                     enableSelectAll = versionTapCounter >= SECRET_TAPS,
                 )
@@ -327,11 +331,12 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                                 appListViewModel.selectedApps.addAll(editing.apps)
                             } else {
                                 appliedPreset?.let { preset ->
+                                    val currentAppsType = AppsType.entries[pagerState.currentPage]
                                     val byPackage = appListViewModel.apps.associateBy { it.packageName }
                                     appListViewModel.selectedApps.clear()
                                     appListViewModel.selectedApps.addAll(
                                         preset.apps.filter { pkg ->
-                                            byPackage[pkg]?.let { selectedAppsType.matches(it) } == true
+                                            byPackage[pkg]?.let { currentAppsType.matches(it) } == true
                                         }
                                     )
                                 }
@@ -349,10 +354,11 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 84.dp),
+                .horizontalSafeDrawingPadding()
+                .padding(horizontal = 20.dp, vertical = if (isMainRoute) 84.dp else 20.dp),
         ) { data ->
             Surface(
-                shape = RoundedCornerShape(percent = 50),
+                shape = CAPSULE_SHAPE,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                 shadowElevation = 6.dp,
@@ -399,17 +405,16 @@ private fun AnimatedContentScope.PredictiveBackRoundedPage(
 ) {
     val isTransitioning = transition.currentState != EnterExitState.Visible ||
         transition.targetState != EnterExitState.Visible
-    val cornerRadius = if (isTransitioning) 32.dp else 0.dp
-    val shape = RoundedCornerShape(cornerRadius)
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .shadow(
-                elevation = if (isTransitioning) 18.dp else 0.dp,
-                shape = shape,
-                clip = false,
-            )
-            .clip(shape),
+        modifier = if (isTransitioning) {
+            val shape = RoundedCornerShape(32.dp)
+            Modifier
+                .fillMaxSize()
+                .shadow(elevation = 18.dp, shape = shape, clip = false)
+                .clip(shape)
+        } else {
+            Modifier.fillMaxSize()
+        },
     ) {
         content()
     }

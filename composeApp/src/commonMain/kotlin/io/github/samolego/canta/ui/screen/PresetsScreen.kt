@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.screen
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -66,7 +67,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -186,6 +186,9 @@ import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.modeStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -881,7 +884,8 @@ private fun PresetOverviewDialog(
     }
 
     var searchActive by remember { mutableStateOf(false) }
-    var searchBackProgress by remember { mutableFloatStateOf(0f) }
+    val searchBackProgress = remember { Animatable(0f) }
+    var searchBackJob by remember { mutableStateOf<Job?>(null) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
     var searchQuery by remember { mutableStateOf("") }
     val selectedForRemoval = remember(preset.uuid) { mutableStateSetOf<String>() }
@@ -909,12 +913,20 @@ private fun PresetOverviewDialog(
     PlatformPredictiveBackHandler(
         enabled = searchActive && !showRemoveConfirm,
         onProgress = { progress, edge ->
-            searchBackProgress = progress
+            searchBackJob?.cancel()
+            val clamped = progress.coerceIn(0f, 1f)
+            searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                searchBackProgress.snapTo(clamped)
+            }
             searchBackEdge = edge
         },
-        onCancel = { searchBackProgress = 0f },
+        onCancel = {
+            searchBackJob?.cancel()
+            searchBackJob = animationScope.launch {
+                searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
+            }
+        },
         onBack = {
-            searchBackProgress = 0f
             keyboardController?.hide()
             searchActive = false
             searchQuery = ""
@@ -926,6 +938,19 @@ private fun PresetOverviewDialog(
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
         label = "presetOverviewSearchProgress",
     )
+
+    LaunchedEffect(searchActive) {
+        if (searchActive) {
+            searchBackJob?.cancel()
+            searchBackProgress.snapTo(0f)
+        }
+    }
+    LaunchedEffect(searchActive, searchProgress <= 0.005f) {
+        if (!searchActive && searchProgress <= 0.005f) {
+            searchBackJob?.cancel()
+            searchBackProgress.snapTo(0f)
+        }
+    }
 
     val trimmedQuery = searchQuery.trim()
     val filteredPackages = remember(sortedPackages, appsByPackage, preset.appActions, modeLabels, trimmedQuery) {
@@ -1135,11 +1160,13 @@ private fun PresetOverviewDialog(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
             ) {
-                val headerAlpha = (1f - searchProgress * (1f - 0.35f * searchBackProgress)).fastCoerceIn(0f, 1f)
+                val headerSbp = searchBackProgress.value
+                val headerAlpha = (1f - searchProgress * (1f - 0.35f * headerSbp)).fastCoerceIn(0f, 1f)
                 if (headerAlpha > 0.005f) {
                     Column(
                         modifier = Modifier.graphicsLayer {
-                            val s = lerp(1f, 0.96f, searchProgress * (1f - 0.5f * searchBackProgress))
+                            val currentSbp = searchBackProgress.value
+                            val s = lerp(1f, 0.96f, searchProgress * (1f - 0.5f * currentSbp))
                             scaleX = s
                             scaleY = s
                         },
@@ -1206,7 +1233,8 @@ private fun PresetOverviewDialog(
                         Color(0xFFFFFFFF).copy(alpha = 0.66f)
                     }
                     val direction = if (searchBackEdge == 0) 1f else -1f
-                    val searchAlpha = (searchProgress * (1f - 0.35f * searchBackProgress)).fastCoerceIn(0f, 1f)
+                    val sbp = searchBackProgress.value
+                    val searchAlpha = (searchProgress * (1f - 0.35f * sbp)).fastCoerceIn(0f, 1f)
                     val searchHighlight = remember(animationScope) {
                         LiquidInteractiveHighlight(animationScope = animationScope)
                     }
@@ -1223,9 +1251,10 @@ private fun PresetOverviewDialog(
                                 val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
                                 val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
                                 val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+                                val currentSbp = searchBackProgress.value
 
-                                val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * searchBackProgress)
-                                translationX = dragX + direction * 18.dp.toPx() * searchBackProgress
+                                val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * currentSbp)
+                                translationX = dragX + direction * 18.dp.toPx() * currentSbp
                                 translationY = dragY
                                 scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
                                 scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
@@ -1248,7 +1277,8 @@ private fun PresetOverviewDialog(
                     ) {
                         IconButton(
                             onClick = {
-                                searchBackProgress = 0f
+                                searchBackJob?.cancel()
+                                animationScope.launch { searchBackProgress.snapTo(0f) }
                                 keyboardController?.hide()
                                 searchActive = false
                                 searchQuery = ""

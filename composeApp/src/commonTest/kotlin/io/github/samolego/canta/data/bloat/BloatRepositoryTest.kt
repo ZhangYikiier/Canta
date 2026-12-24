@@ -89,4 +89,20 @@ class BloatRepositoryTest {
         BloatRepository(server.client, MemoryStorage(cachedJson.encodeToByteArray()), settings(autoUpdate = false)).load()
         assertTrue(server.requests.isEmpty())
     }
+
+    @Test
+    fun repeatedLoadsWithinCooldownReuseMemoryCache() = runTest {
+        val server = Server(sha = "same", list = listJson)
+        val repo = BloatRepository(server.client, MemoryStorage(cachedJson.encodeToByteArray()), settings("same"))
+
+        val first = repo.load()
+        val firstRequests = server.requests.size
+        val second = repo.load()
+
+        assertEquals(setOf("com.cached"), first.keys)
+        assertEquals(first, second)
+        assertEquals(first, repo.peekCached())
+        assertEquals(1, firstRequests)
+        assertEquals(firstRequests, server.requests.size)
+    }
 }

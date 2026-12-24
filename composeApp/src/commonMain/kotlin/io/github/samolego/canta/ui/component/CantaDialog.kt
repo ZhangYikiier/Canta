@@ -39,9 +39,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Width of dialogs with rich content (lists, requirement steps), as a fraction of the window. */
@@ -80,7 +83,9 @@ fun CantaDialog(
     val scale = remember { Animatable(0.88f) }
     val alpha = remember { Animatable(0f) }
     val offsetY = remember { Animatable(16f) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
+    val backProgress = remember { Animatable(0f) }
+    val backScope = rememberCoroutineScope()
+    var backJob by remember { mutableStateOf<Job?>(null) }
     var backEdge by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
@@ -107,14 +112,20 @@ fun CantaDialog(
     PlatformPredictiveBackHandler(
         enabled = dismissible,
         onProgress = { progress, edge ->
-            backProgress = progress
+            backJob?.cancel()
+            val clamped = progress.coerceIn(0f, 1f)
+            backJob = backScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                backProgress.snapTo(clamped)
+            }
             backEdge = edge
         },
-        onCancel = { backProgress = 0f },
-        onBack = {
-            backProgress = 0f
-            onDismissRequest()
+        onCancel = {
+            backJob?.cancel()
+            backJob = backScope.launch {
+                backProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
+            }
         },
+        onBack = onDismissRequest,
     )
 
     val backdrop = LocalLiquidBackdrop.current
@@ -143,12 +154,14 @@ fun CantaDialog(
         }
     }
 
-    val cardAlpha = (alpha.value * (1f - 0.48f * backProgress)).coerceIn(0f, 1f)
+    val bp = backProgress.value
+    val cardAlpha = (alpha.value * (1f - 0.48f * bp)).coerceIn(0f, 1f)
     val baseMotionModifier = Modifier.graphicsLayer {
-        val backScale = 1f - 0.12f * backProgress
+        val currentBp = backProgress.value
+        val backScale = 1f - 0.12f * currentBp
         scaleX = scale.value * backScale
         scaleY = scale.value * backScale
-        translationX = direction * 24.dp.toPx() * backProgress
+        translationX = direction * 24.dp.toPx() * currentBp
         translationY = offsetY.value.dp.toPx()
     }
     val motionModifier = baseMotionModifier.graphicsLayer {
@@ -163,7 +176,7 @@ fun CantaDialog(
         } else {
             Color(0xFFFCFCFC).copy(alpha = 0.62f)
         }
-        val scrimAlpha = alpha.value * (1f - 0.55f * backProgress) * if (isDark) 0.44f else 0.24f
+        val scrimAlpha = alpha.value * (1f - 0.55f * bp) * if (isDark) 0.44f else 0.24f
 
         BoxWithConstraints(
             modifier = Modifier

@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -30,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +82,9 @@ import io.github.samolego.canta.generated.resources.more_options
 import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.search_apps
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.tanh
@@ -101,7 +105,8 @@ fun CantaTopBar(
     onTitleDoubleTap: () -> Unit = {},
 ) {
     var searchActive by remember { mutableStateOf(false) }
-    var searchBackProgress by remember { mutableFloatStateOf(0f) }
+    val searchBackProgress = remember { Animatable(0f) }
+    var searchBackJob by remember { mutableStateOf<Job?>(null) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -112,12 +117,20 @@ fun CantaTopBar(
     PlatformPredictiveBackHandler(
         enabled = searchActive,
         onProgress = { progress, edge ->
-            searchBackProgress = progress
+            searchBackJob?.cancel()
+            val clamped = progress.coerceIn(0f, 1f)
+            searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                searchBackProgress.snapTo(clamped)
+            }
             searchBackEdge = edge
         },
-        onCancel = { searchBackProgress = 0f },
+        onCancel = {
+            searchBackJob?.cancel()
+            searchBackJob = animationScope.launch {
+                searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
+            }
+        },
         onBack = {
-            searchBackProgress = 0f
             keyboardController?.hide()
             searchActive = false
             appListViewModel.searchQuery = ""
@@ -129,6 +142,19 @@ fun CantaTopBar(
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 460f),
         label = "topBarSearchProgress",
     )
+
+    LaunchedEffect(searchActive) {
+        if (searchActive) {
+            searchBackJob?.cancel()
+            searchBackProgress.snapTo(0f)
+        }
+    }
+    LaunchedEffect(searchActive, searchProgress <= 0.005f) {
+        if (!searchActive && searchProgress <= 0.005f) {
+            searchBackJob?.cancel()
+            searchBackProgress.snapTo(0f)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -234,7 +260,8 @@ fun CantaTopBar(
             }
 
             val direction = if (searchBackEdge == 0) 1f else -1f
-            val searchAlpha = (searchProgress * (1f - 0.35f * searchBackProgress)).fastCoerceIn(0f, 1f)
+            val sbp = searchBackProgress.value
+            val searchAlpha = (searchProgress * (1f - 0.35f * sbp)).fastCoerceIn(0f, 1f)
             val searchHighlight = remember(animationScope) {
                 LiquidInteractiveHighlight(animationScope = animationScope)
             }
@@ -251,9 +278,10 @@ fun CantaTopBar(
                         val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
                         val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
                         val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+                        val currentSbp = searchBackProgress.value
 
-                        val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * searchBackProgress)
-                        translationX = dragX + direction * 18.dp.toPx() * searchBackProgress
+                        val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * currentSbp)
+                        translationX = dragX + direction * 18.dp.toPx() * currentSbp
                         translationY = dragY
                         scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
                         scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
