@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
+import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
@@ -280,7 +281,7 @@ fun GlassSlidingMenuList(
     }
 
     val hoverColor = if (isDark) CouiPopupMotionDefaults.ItemPressDark else CouiPopupMotionDefaults.ItemPressLight
-    val singleLineThresholdPx = with(density) { 48.dp.toPx() }
+    val singleLineThresholdPx = with(density) { 56.dp.toPx() }
     val tallCornerRadiusPx = with(density) { 20.dp.toPx() }
     val resolvedDividerColor = if (dividerColor != Color.Unspecified) {
         dividerColor
@@ -549,7 +550,7 @@ fun GlassScrollableMenuList(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(CAPSULE_SHAPE)
                         .clickable(onClick = entry.onActivate),
                 ) {
                     entry.content(false)

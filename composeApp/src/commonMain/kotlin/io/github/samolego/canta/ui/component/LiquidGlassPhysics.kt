@@ -4,12 +4,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -23,18 +24,20 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.kyant.backdrop.isRuntimeShaderSupported
+import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * Observes press/drag gestures without stealing simple taps from children when no drag happens.
@@ -74,8 +77,8 @@ suspend fun PointerInputScope.inspectDragGestures(
 }
 
 /**
- * Damped spring drag controller adapted from `Kyant0/AndroidLiquidGlass` for iOS-style
- * draggable Liquid Glass pill indicators across bottom nav tabs and top bar actions.
+ * Damped spring drag controller ported from `zly2006/zhihu-plus-plus` /
+ * `Kyant0/AndroidLiquidGlass` for silky, velocity-responsive glass droplets.
  */
 class DampedDragAnimation(
     private val animationScope: CoroutineScope,
@@ -83,58 +86,54 @@ class DampedDragAnimation(
     val valueRange: ClosedRange<Float>,
     val visibilityThreshold: Float = 0.001f,
     val initialScale: Float = 1f,
-    val pressedScaleX: Float = 1.22f,
-    val pressedScaleY: Float = 1.38f,
+    val pressedScaleX: Float = 78f / 56f,
+    val pressedScaleY: Float = 78f / 56f,
     val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit = {},
     val onDragStopped: DampedDragAnimation.(totalDrag: Offset, tapPosition: Offset) -> Unit = { _, _ -> },
     val onDrag: DampedDragAnimation.(size: IntSize, position: Offset, dragAmount: Offset) -> Unit = { _, _, _ -> },
 ) {
-    private val pressProgressAnimationSpec = spring(0.82f, 400f, 0.001f)
-    private val scaleXAnimationSpec = spring(0.68f, 300f, 0.001f)
-    private val scaleYAnimationSpec = spring(0.68f, 300f, 0.001f)
+    private val valueAnimationSpec = spring(1f, 1000f, visibilityThreshold)
+    private val velocityAnimationSpec = spring(0.5f, 300f, visibilityThreshold * 10f)
+    private val pressProgressAnimationSpec = spring(1f, 1000f, 0.001f)
+    private val scaleXAnimationSpec = spring(0.6f, 250f, 0.001f)
+    private val scaleYAnimationSpec = spring(0.7f, 250f, 0.001f)
 
-    private var targetPosition: Float = initialValue
-    private var currentPosition by mutableFloatStateOf(initialValue)
-    private var currentVelocity by mutableFloatStateOf(0f)
-    private var jellyDeform by mutableFloatStateOf(0f)
-    private var jellyVelocity = 0f
-    private var tiltDeform by mutableFloatStateOf(0f)
-    private var tiltVelocity = 0f
-    private var springJob: Job? = null
-
+    private val valueAnimation = Animatable(initialValue, visibilityThreshold)
+    private val velocityAnimation = Animatable(0f, 5f)
     private val pressProgressAnimation = Animatable(0f, 0.001f)
     private val scaleXAnimation = Animatable(initialScale, 0.001f)
     private val scaleYAnimation = Animatable(initialScale, 0.001f)
 
+    private val mutatorMutex = MutatorMutex()
+    private val velocityTracker = VelocityTracker()
     private var pressReleaseJob: Job? = null
 
-    val value: Float get() = currentPosition
-    val targetValue: Float get() = targetPosition
+    val value: Float get() = valueAnimation.value
+    val targetValue: Float get() = valueAnimation.targetValue
     val pressProgress: Float get() = pressProgressAnimation.value
     val scaleX: Float get() = scaleXAnimation.value
     val scaleY: Float get() = scaleYAnimation.value
-    val velocity: Float get() = currentVelocity
+    val velocity: Float get() = velocityAnimation.value
 
-    /** Volume-preserving horizontal jelly factor (1f at rest; >1f stretched, <1f squashed). */
+    /** Velocity-driven horizontal stretch factor derived cleanly from [velocity]. */
     val jellyFactorX: Float
         get() {
-            val speedStretch = (abs(currentVelocity) * 0.028f).fastCoerceIn(0f, 0.14f)
-            return (1f + speedStretch + jellyDeform).fastCoerceIn(0.76f, 1.32f)
+            val normV = velocity / 10f
+            return 1f / (1f - (normV * 0.75f).fastCoerceIn(-0.2f, 0.2f))
         }
 
-    /** Volume-preserving vertical jelly factor moving in opposite phase to [jellyFactorX]. */
+    /** Velocity-driven vertical compression factor derived cleanly from [velocity]. */
     val jellyFactorY: Float
         get() {
-            val speedStretch = (abs(currentVelocity) * 0.028f).fastCoerceIn(0f, 0.14f)
-            val combined = (speedStretch + jellyDeform).fastCoerceIn(-0.22f, 0.24f)
-            return (1f / (1f + combined * 0.78f)).fastCoerceIn(0.78f, 1.28f)
+            val normV = velocity / 10f
+            return 1f - (normV * 0.25f).fastCoerceIn(-0.2f, 0.2f)
         }
 
-    /** Magnitude of active jelly oscillation (0f..0.24f), useful for subtle optical lens breathing. */
-    val jellyAmount: Float get() = abs(jellyDeform).fastCoerceIn(0f, 0.24f)
+    /** Magnitude of active velocity deformation (0f..0.25f). */
+    val jellyAmount: Float get() = abs(velocity / 10f).fastCoerceIn(0f, 0.25f)
 
-    /** Subtle directional inertia tilt in degrees (clamped to ±2.0°). */
-    val tiltDegrees: Float get() = tiltDeform.fastCoerceIn(-2.0f, 2.0f)
+    /** Kept at rest for compatibility with callers such as the top action pill. */
+    val tiltDegrees: Float get() = 0f
 
     val modifier: Modifier = Modifier.pointerInput(Unit) {
         var downPosition = Offset.Zero
@@ -164,8 +163,7 @@ class DampedDragAnimation(
 
     fun press() {
         pressReleaseJob?.cancel()
-        jellyVelocity = (jellyVelocity + 1.9f).coerceIn(-8f, 8f)
-        ensureSpringRunning()
+        velocityTracker.resetTracking()
         pressReleaseJob = animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(pressedScaleX, scaleXAnimationSpec) }
@@ -175,138 +173,60 @@ class DampedDragAnimation(
 
     fun release() {
         pressReleaseJob?.cancel()
-        jellyVelocity = (jellyVelocity - 1.6f).coerceIn(-8f, 8f)
-        ensureSpringRunning()
         pressReleaseJob = animationScope.launch {
+            withFrameNanos { }
+            if (value != targetValue) {
+                val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1f)
+                val threshold = span * 0.025f
+                snapshotFlow { valueAnimation.value }
+                    .filter { abs(it - valueAnimation.targetValue) < threshold }
+                    .first()
+            }
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
+            launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
         }
     }
 
     fun updateValue(newValue: Float) {
-        targetPosition = newValue.coerceIn(valueRange)
-        ensureSpringRunning()
+        val clamped = newValue.coerceIn(valueRange)
+        animationScope.launch {
+            valueAnimation.animateTo(clamped, valueAnimationSpec) { updateVelocity() }
+        }
     }
 
     fun snapToValue(newValue: Float) {
-        springJob?.cancel()
         val clamped = newValue.coerceIn(valueRange)
-        targetPosition = clamped
-        currentPosition = clamped
-        currentVelocity = 0f
-        jellyDeform = 0f
-        jellyVelocity = 0f
-        tiltDeform = 0f
-        tiltVelocity = 0f
+        animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            valueAnimation.snapTo(clamped)
+            velocityAnimation.snapTo(0f)
+        }
     }
 
-    fun animateToValue(newValue: Float) {
-        targetPosition = newValue.coerceIn(valueRange)
-        ensureSpringRunning()
-    }
-
-    private fun ensureSpringRunning() {
-        if (springJob?.isActive == true) return
-        springJob = animationScope.launch {
-            val stiffness = 440f
-            val dampingRatio = 0.78f
-            val damping = 2f * dampingRatio * sqrt(stiffness)
-
-            val jellyStiffness = 260f
-            val jellyDampingRatio = 0.32f
-            val jellyDamping = 2f * jellyDampingRatio * sqrt(jellyStiffness)
-
-            val tiltStiffness = 240f
-            val tiltDampingRatio = 0.38f
-            val tiltDamping = 2f * tiltDampingRatio * sqrt(tiltStiffness)
-
-            var lastNanos = 0L
-            while (isActive) {
-                val frameNanos = withFrameNanos { it }
-                if (lastNanos == 0L) {
-                    lastNanos = frameNanos
-                    continue
-                }
-                val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0.001f, 0.033f)
-                lastNanos = frameNanos
-                val subDt = dt * 0.5f
-
-                var pos = currentPosition
-                var vel = currentVelocity
-                var jPos = jellyDeform
-                var jVel = jellyVelocity
-                var tPos = tiltDeform
-                var tVel = tiltVelocity
-
-                repeat(2) {
-                    val prevVel = vel
-                    val prevSpeed = abs(prevVel)
-
-                    val force = -stiffness * (pos - targetPosition) - damping * vel
-                    vel += force * subDt
-                    pos += vel * subDt
-
-                    // Boundary wall squish cushion.
-                    if (pos <= valueRange.start && vel < -0.5f) {
-                        jVel -= abs(vel) * 0.55f
-                        pos = valueRange.start
-                        vel *= -0.18f
-                    } else if (pos >= valueRange.endInclusive && vel > 0.5f) {
-                        jVel -= abs(vel) * 0.55f
-                        pos = valueRange.endInclusive
-                        vel *= -0.18f
+    fun animateToValue(newValue: Float, withPressPulse: Boolean = false) {
+        val clamped = newValue.coerceIn(valueRange)
+        animationScope.launch {
+            if (withPressPulse) {
+                mutatorMutex.mutate {
+                    press()
+                    launch { valueAnimation.animateTo(clamped, valueAnimationSpec) { updateVelocity() } }
+                    if (velocity != 0f) {
+                        launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
                     }
-
-                    // Sudden stop / launch / reversal jelly impulse.
-                    val currSpeed = abs(vel)
-                    val speedDrop = ((prevSpeed - currSpeed) / subDt).coerceIn(-55f, 55f)
-                    if (speedDrop > 1.5f) {
-                        jVel -= speedDrop * 0.015f
-                    } else if (speedDrop < -1.5f) {
-                        jVel += (-speedDrop) * 0.009f
-                    }
-                    if (prevVel * vel < -0.25f) {
-                        jVel -= (abs(prevVel) + abs(vel)) * 0.25f
-                    }
-
-                    // Underdamped soft-body jelly wobble spring.
-                    val jForce = -jellyStiffness * jPos - jellyDamping * jVel
-                    jVel = (jVel + jForce * subDt).coerceIn(-8f, 8f)
-                    jPos = (jPos + jVel * subDt).coerceIn(-0.22f, 0.22f)
-
-                    // Directional inertia tilt spring.
-                    val targetTilt = (vel * 0.22f).coerceIn(-1.6f, 1.6f)
-                    val accelTiltWhip = -((vel - prevVel) / subDt).coerceIn(-40f, 40f) * 0.014f
-                    tVel = (tVel + (-tiltStiffness * (tPos - targetTilt) - tiltDamping * tVel) * subDt + accelTiltWhip).coerceIn(-40f, 40f)
-                    tPos = (tPos + tVel * subDt).coerceIn(-2.0f, 2.0f)
+                    release()
                 }
-
-                currentPosition = pos.coerceIn(valueRange)
-                currentVelocity = vel
-                jellyDeform = jPos
-                jellyVelocity = jVel
-                tiltDeform = tPos
-                tiltVelocity = tVel
-
-                if (
-                    abs(currentPosition - targetPosition) < 0.0005f &&
-                    abs(currentVelocity) < 0.005f &&
-                    abs(jellyDeform) < 0.001f &&
-                    abs(jellyVelocity) < 0.01f &&
-                    abs(tiltDeform) < 0.02f &&
-                    abs(tiltVelocity) < 0.1f
-                ) {
-                    currentPosition = targetPosition
-                    currentVelocity = 0f
-                    jellyDeform = 0f
-                    jellyVelocity = 0f
-                    tiltDeform = 0f
-                    tiltVelocity = 0f
-                    break
-                }
+            } else {
+                valueAnimation.animateTo(clamped, valueAnimationSpec) { updateVelocity() }
             }
         }
+    }
+
+    private fun updateVelocity() {
+        val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1f)
+        velocityTracker.addPosition(currentTimeMillis(), Offset(value, 0f))
+        val targetVelocity = (velocityTracker.calculateVelocity().x / span).coerceIn(-10f, 10f)
+        animationScope.launch { velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec) }
     }
 }
 

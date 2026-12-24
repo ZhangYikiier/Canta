@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -36,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -85,8 +88,10 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.AppsType
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.math.tanh
 
 /** Shared pill capsule shape reused across Liquid Glass bars, buttons and badges. */
@@ -220,79 +225,13 @@ fun LiquidBottomNavBar(
         return mapped.fastCoerceIn(0f, (tabsCount - 1).toFloat())
     }
 
-    val drag = remember(animationScope, tabsCount) {
-        DampedDragAnimation(
-            animationScope = animationScope,
-            initialValue = selectedIndex.toFloat(),
-            valueRange = 0f..(tabsCount - 1).toFloat(),
-            initialScale = 1f,
-            pressedScaleX = 1.20f,
-            pressedScaleY = 1.40f,
-            onDragStarted = { pos ->
-                animateToValue(fingerToSlot(pos.x))
-            },
-            onDrag = { _, pos, _ ->
-                updateValue(fingerToSlot(pos.x))
-            },
-            onDragStopped = { totalDrag, tapPosition ->
-                val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
-                    val raw = if (isLtr) {
-                        (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
-                    } else {
-                        tabsCount - (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
-                    }
-                    raw.toInt().fastCoerceIn(0, tabsCount - 1)
-                } else {
-                    targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
-                }
-                committedIndex = targetIndex
-                animateToValue(targetIndex.toFloat())
-                currentOnSelect(targetIndex)
-            },
-        )
-    }
-
-    LaunchedEffect(selectedIndex) {
-        if (selectedIndex != committedIndex) {
-            committedIndex = selectedIndex
-            drag.animateToValue(selectedIndex.toFloat())
-        }
-    }
-
-    val interactiveHighlight = remember(animationScope) {
-        LiquidInteractiveHighlight(
-            animationScope = animationScope,
-            position = { size, _ ->
-                val x = if (isLtr) {
-                    innerPadPx + (drag.value + 0.5f) * tabWidthPx
-                } else {
-                    size.width - innerPadPx - (drag.value + 0.5f) * tabWidthPx
-                }
-                Offset(x, size.height / 2f)
-            },
-        )
-    }
+    val offsetAnimation = remember { Animatable(0f) }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 420.dp)
-            .height(64.dp)
-            .then(interactiveHighlight.gestureModifier)
-            .graphicsLayer {
-                val offset = interactiveHighlight.offset
-                val p = interactiveHighlight.pressProgress
-                val maxOffset = size.minDimension.coerceAtLeast(1f)
-                val dragX = maxOffset * tanh(0.05f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                translationX = dragX
-                translationY = dragY
-                scaleX = 1f + 0.025f * p + 0.018f * normX - 0.006f * normY
-                scaleY = 1f + 0.025f * p + 0.018f * normY - 0.006f * normX
-            },
+            .height(64.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         val maxWidthPx = constraints.maxWidth.toFloat()
@@ -300,10 +239,84 @@ fun LiquidBottomNavBar(
         val tabWidthDp = with(density) { computedTabWidthPx.toDp() }
         tabWidthPx = computedTabWidthPx.toInt().coerceAtLeast(1)
 
-        // Layer 1: Clear refractive glass track holding the base tab items.
+        val panelOffset by remember(density, maxWidthPx) {
+            derivedStateOf {
+                val fraction = (offsetAnimation.value / maxWidthPx.coerceAtLeast(1f)).fastCoerceIn(-1f, 1f)
+                with(density) {
+                    4f.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
+                }
+            }
+        }
+
+        val barDrag = remember(animationScope, tabsCount, isLtr, offsetAnimation) {
+            DampedDragAnimation(
+                animationScope = animationScope,
+                initialValue = selectedIndex.toFloat(),
+                valueRange = 0f..(tabsCount - 1).toFloat(),
+                initialScale = 1f,
+                pressedScaleX = 78f / 56f,
+                pressedScaleY = 78f / 56f,
+                onDragStarted = { pos ->
+                    val target = fingerToSlot(pos.x)
+                    if (target.fastRoundToInt() != committedIndex) {
+                        animateToValue(target)
+                    }
+                },
+                onDrag = { _, pos, dragAmount ->
+                    updateValue(fingerToSlot(pos.x))
+                    animationScope.launch {
+                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+                    }
+                },
+                onDragStopped = { totalDrag, tapPosition ->
+                    val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
+                        val raw = if (isLtr) {
+                            (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
+                        } else {
+                            tabsCount - (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
+                        }
+                        raw.toInt().fastCoerceIn(0, tabsCount - 1)
+                    } else {
+                        targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    }
+                    committedIndex = targetIndex
+                    animateToValue(targetIndex.toFloat())
+                    currentOnSelect(targetIndex)
+                    animationScope.launch {
+                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                    }
+                },
+            )
+        }
+
+        val interactiveHighlight = remember(animationScope, barDrag) {
+            LiquidInteractiveHighlight(
+                animationScope = animationScope,
+                position = { size, _ ->
+                    val x = if (isLtr) {
+                        innerPadPx + (barDrag.value + 0.5f) * tabWidthPx
+                    } else {
+                        size.width - innerPadPx - (barDrag.value + 0.5f) * tabWidthPx
+                    }
+                    Offset(x, size.height / 2f)
+                },
+            )
+        }
+
+        LaunchedEffect(selectedIndex) {
+            if (selectedIndex != committedIndex) {
+                committedIndex = selectedIndex
+                barDrag.animateToValue(selectedIndex.toFloat(), withPressPulse = true)
+            }
+        }
+
+        // Layer 1: Clear refractive glass track holding the base tab items (blur/lens/colors unchanged).
         Row(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    translationX = panelOffset
+                }
                 .then(
                     if (backdrop != null) {
                         Modifier.drawBackdrop(
@@ -335,6 +348,11 @@ fun LiquidBottomNavBar(
                                     alpha = 0.7f,
                                 )
                             },
+                            layerBlock = {
+                                val s = lerp(1f, 0.96f, barDrag.pressProgress)
+                                scaleX = s
+                                scaleY = s
+                            },
                             onDrawSurface = { drawRect(containerColor) },
                         )
                     } else {
@@ -343,7 +361,8 @@ fun LiquidBottomNavBar(
                 )
                 .clip(capsuleShape)
                 .then(interactiveHighlight.modifier)
-                .then(drag.modifier)
+                .then(interactiveHighlight.gestureModifier)
+                .then(barDrag.modifier)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -377,20 +396,46 @@ fun LiquidBottomNavBar(
             }
         }
 
-        // Layer 2: Transparent magnified & accent-tinted copy sampled by the sliding glass sphere.
+        // Layer 2: Transparent magnified & accent-tinted copy matching Layer 1's capsule bounds so
+        // the protruding outer edge of the 78dp sphere samples the raw backdrop (nearly transparent).
         if (backdrop != null) {
             Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
                     .alpha(0f)
                     .layerBackdrop(tabsBackdrop)
+                    .graphicsLayer {
+                        translationX = panelOffset
+                    }
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { capsuleShape },
+                        effects = {
+                            vibrancy()
+                            blur(3.5.dp.toPx())
+                            lens(
+                                refractionHeight = 9.dp.toPx(),
+                                refractionAmount = 13.dp.toPx(),
+                                depthEffect = true,
+                                chromaticAberration = false,
+                            )
+                        },
+                        highlight = { Highlight.Default.copy(alpha = barDrag.pressProgress) },
+                        layerBlock = {
+                            val s = lerp(1f, 0.96f, barDrag.pressProgress)
+                            scaleX = s
+                            scaleY = s
+                        },
+                        onDrawSurface = { drawRect(containerColor) },
+                    )
+                    .then(interactiveHighlight.modifier)
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 4.dp),
+                    .height(64.dp)
+                    .padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 tabs.forEach { tab ->
-                    val scale = lerp(1f, 1.12f, drag.pressProgress)
+                    val scale = lerp(1f, 1.18f, barDrag.pressProgress)
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -422,39 +467,15 @@ fun LiquidBottomNavBar(
             }
         }
 
-        // Layer 3a: Clean translucent resting pill that fades out smoothly as the glass sphere rises.
-        val dropletProgress = drag.pressProgress
-        val restAlpha = (1f - dropletProgress * 1.5f).fastCoerceIn(0f, 1f)
+        // Layer 3: Unified zhihu-plus-plus liquid glass sphere (resting pill seamlessly transforms
+        // into an oversized, nearly-transparent optical lens droplet on press/drag).
+        val dropletProgress = barDrag.pressProgress
         val indicatorTranslationX = if (isLtr) {
-            drag.value * computedTabWidthPx
+            barDrag.value * computedTabWidthPx
         } else {
-            (tabsCount - 1 - drag.value) * computedTabWidthPx
-        }
-        val indicatorBorderColor = if (isDark) {
-            Color.White.copy(alpha = 0.16f)
-        } else {
-            Color.White.copy(alpha = 0.60f)
+            (tabsCount - 1 - barDrag.value) * computedTabWidthPx
         }
 
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 4.dp)
-                .width(tabWidthDp)
-                .height(56.dp)
-                .graphicsLayer {
-                    translationX = indicatorTranslationX
-                    val subtleJellyX = lerp(1f, drag.jellyFactorX, 0.55f)
-                    val subtleJellyY = lerp(1f, drag.jellyFactorY, 0.55f)
-                    scaleX = lerp(1f, 1.04f, dropletProgress) * subtleJellyX
-                    scaleY = lerp(1f, 1.04f, dropletProgress) * subtleJellyY
-                }
-                .clip(capsuleShape)
-                .background(inactiveIndicatorColor.copy(alpha = inactiveIndicatorColor.alpha * restAlpha))
-                .border(0.75.dp, indicatorBorderColor.copy(alpha = indicatorBorderColor.alpha * restAlpha), capsuleShape),
-        )
-
-        // Layer 3b: Permanently mounted, crystal-clear optical glass sphere (no mount/unmount hitch,
-        // zero blur inside the lens, protrudes taller & wider than the track when pressed).
         if (backdrop != null) {
             val combinedBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
             Box(
@@ -463,49 +484,67 @@ fun LiquidBottomNavBar(
                     .width(tabWidthDp)
                     .height(56.dp)
                     .graphicsLayer {
-                        translationX = indicatorTranslationX
+                        translationX = indicatorTranslationX + panelOffset
                     }
                     .drawBackdrop(
                         backdrop = combinedBackdrop,
                         shape = { capsuleShape },
                         effects = {
                             if (dropletProgress > 0.005f) {
-                                val wobbleBoost = 1f + drag.jellyAmount * 0.75f
-                                vibrancy()
                                 lens(
-                                    refractionHeight = 14.dp.toPx() * dropletProgress * wobbleBoost,
-                                    refractionAmount = 22.dp.toPx() * dropletProgress * wobbleBoost,
-                                    depthEffect = true,
+                                    refractionHeight = 10f.dp.toPx() * dropletProgress,
+                                    refractionAmount = 14f.dp.toPx() * dropletProgress,
                                     chromaticAberration = true,
                                 )
                             }
                         },
-                        highlight = { Highlight.Default.copy(alpha = dropletProgress * 0.95f) },
+                        highlight = { Highlight.Default.copy(alpha = dropletProgress) },
                         shadow = {
                             Shadow(
-                                radius = 16.dp,
+                                radius = 24.dp,
                                 offset = DpOffset(0.dp, 4.dp),
-                                color = Color.Black.copy(alpha = (if (isDark) 0.34f else 0.14f) * dropletProgress),
+                                color = Color.Black.copy(alpha = (if (isDark) 0.24f else 0.10f) * dropletProgress),
                             )
                         },
                         innerShadow = {
                             InnerShadow(
                                 radius = 8.dp * dropletProgress,
                                 offset = DpOffset(0.dp, 1.dp),
-                                color = Color.White.copy(alpha = if (isDark) 0.20f else 0.55f),
-                                alpha = dropletProgress * 0.85f,
+                                color = Color.Black.copy(alpha = if (isDark) 0.20f else 0.12f),
+                                alpha = dropletProgress,
                             )
                         },
                         layerBlock = {
-                            alpha = dropletProgress
-                            scaleX = drag.scaleX * drag.jellyFactorX
-                            scaleY = drag.scaleY * drag.jellyFactorY
-                            rotationZ = drag.tiltDegrees
+                            scaleX = barDrag.scaleX
+                            scaleY = barDrag.scaleY
+                            val velocity = barDrag.velocity / 10f
+                            scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                            scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                         },
                         onDrawSurface = {
-                            drawRect(Color.White.copy(alpha = (if (isDark) 0.04f else 0.05f) * dropletProgress))
+                            val progress = barDrag.pressProgress
+                            drawRect(inactiveIndicatorColor, alpha = (1f - progress).fastCoerceIn(0f, 1f))
+                            drawRect(
+                                if (isDark) Color.White.copy(alpha = 0.03f * progress)
+                                else Color.Black.copy(alpha = 0.03f * progress),
+                            )
                         },
                     ),
+            )
+        } else {
+            val restAlpha = (1f - dropletProgress).fastCoerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .width(tabWidthDp)
+                    .height(56.dp)
+                    .graphicsLayer {
+                        translationX = indicatorTranslationX + panelOffset
+                        scaleX = barDrag.scaleX
+                        scaleY = barDrag.scaleY
+                    }
+                    .clip(capsuleShape)
+                    .background(inactiveIndicatorColor.copy(alpha = inactiveIndicatorColor.alpha * restAlpha)),
             )
         }
     }
