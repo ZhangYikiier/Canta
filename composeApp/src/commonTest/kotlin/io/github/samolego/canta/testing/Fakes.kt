@@ -14,6 +14,7 @@ import io.github.samolego.canta.packages.OperationResult
 import io.github.samolego.canta.packages.PackageDetails
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -137,5 +138,5 @@ class FakePlatform : CantaPlatform {
 suspend fun offlineBloatRepository(cachedList: String = "{}"): BloatRepository {
     val settings = CantaSettings(MemoryStorage()).apply { setAutoUpdateBloatList(false) }
     val noNetwork = HttpClient(MockEngine { error("tests must not use the network") })
-    return BloatRepository(noNetwork, MemoryStorage(cachedList.encodeToByteArray()), settings)
+    return BloatRepository(noNetwork, MemoryStorage(cachedList.encodeToByteArray()), settings, workDispatcher = Dispatchers.Unconfined)
 }

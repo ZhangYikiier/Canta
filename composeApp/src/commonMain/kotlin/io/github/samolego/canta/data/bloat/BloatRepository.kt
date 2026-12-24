@@ -9,6 +9,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -41,6 +42,7 @@ class BloatRepository(
     private val client: HttpClient,
     private val cache: AppBlobStorage,
     private val settings: CantaSettings,
+    private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private companion object {
         const val TAG = "BloatRepository"
@@ -55,7 +57,7 @@ class BloatRepository(
     fun peekCached(): Map<String, BloatData>? = memoryCache
 
     suspend fun load(): Map<String, BloatData> {
-        val cached = memoryCache ?: withContext(Dispatchers.Default) { readCache() }?.also { memoryCache = it }
+        val cached = memoryCache ?: withContext(workDispatcher) { readCache() }?.also { memoryCache = it }
         if (cached == null) {
             LogUtils.i(TAG, "本地无标注列表缓存，正在下载")
         } else if (!settings.autoUpdateBloatListFlow.first()) {
@@ -84,7 +86,7 @@ class BloatRepository(
         val start = currentTimeMillis()
         val raw = fetchBloatList() ?: return cached.orEmpty()
         val parsed = try {
-            withContext(Dispatchers.Default) { parseBloatList(raw) }
+            withContext(workDispatcher) { parseBloatList(raw) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
