@@ -1,7 +1,5 @@
 package io.github.samolego.canta.ui.component
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -38,7 +36,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -88,10 +85,8 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.ui.AppsType
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.sign
 import kotlin.math.tanh
 
 /** Shared pill capsule shape reused across Liquid Glass bars, buttons and badges. */
@@ -122,6 +117,7 @@ fun Modifier.liquidGlassSurface(
     shadowRadius: Dp = 18.dp,
     shadowOffsetY: Dp = 5.dp,
     shadowAlphaScale: Float = 1f,
+    layerScale: Float = 1f,
 ): Modifier {
     if (backdrop == null) return this
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -170,8 +166,12 @@ fun Modifier.liquidGlassSurface(
                 alpha = 0.7f * clampedAlpha,
             )
         },
-        layerBlock = if (clampedAlpha < 1f) {
-            { alpha = clampedAlpha }
+        layerBlock = if (clampedAlpha < 1f || layerScale != 1f) {
+            {
+                alpha = clampedAlpha
+                scaleX = layerScale
+                scaleY = layerScale
+            }
         } else {
             null
         },
@@ -225,13 +225,76 @@ fun LiquidBottomNavBar(
         return mapped.fastCoerceIn(0f, (tabsCount - 1).toFloat())
     }
 
-    val offsetAnimation = remember { Animatable(0f) }
+    val barDrag = remember(animationScope, tabsCount, isLtr) {
+        DampedDragAnimation(
+            animationScope = animationScope,
+            initialValue = selectedIndex.toFloat(),
+            valueRange = 0f..(tabsCount - 1).toFloat(),
+            initialScale = 1f,
+            pressedScaleX = 78f / 56f,
+            pressedScaleY = 78f / 56f,
+            onDragStarted = { pos ->
+                val target = fingerToSlot(pos.x)
+                if (target.fastRoundToInt() != committedIndex) {
+                    animateToValue(target)
+                }
+            },
+            onDrag = { _, pos, _ ->
+                updateValue(fingerToSlot(pos.x))
+            },
+            onDragStopped = { totalDrag, tapPosition ->
+                val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
+                    val raw = if (isLtr) {
+                        (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
+                    } else {
+                        tabsCount - (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
+                    }
+                    raw.toInt().fastCoerceIn(0, tabsCount - 1)
+                } else {
+                    targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                }
+                committedIndex = targetIndex
+                animateToValue(targetIndex.toFloat())
+                currentOnSelect(targetIndex)
+            },
+        )
+    }
+
+    val interactiveHighlight = remember(animationScope, barDrag) {
+        LiquidInteractiveHighlight(
+            animationScope = animationScope,
+            position = { size, _ ->
+                val x = if (isLtr) {
+                    innerPadPx + (barDrag.value + 0.5f) * tabWidthPx
+                } else {
+                    size.width - innerPadPx - (barDrag.value + 0.5f) * tabWidthPx
+                }
+                Offset(x, size.height / 2f)
+            },
+        )
+    }
+
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex != committedIndex) {
+            committedIndex = selectedIndex
+            barDrag.animateToValue(selectedIndex.toFloat(), withPressPulse = true)
+        }
+    }
+
+    val barScale = lerp(1f, 0.92f, barDrag.pressProgress)
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 420.dp)
-            .height(64.dp),
+            .height(64.dp)
+            .then(interactiveHighlight.gestureModifier)
+            .graphicsLayer {
+                val offset = interactiveHighlight.offset
+                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                translationX = maxOffset * tanh(0.05f * offset.x / maxOffset)
+                translationY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         val maxWidthPx = constraints.maxWidth.toFloat()
@@ -239,84 +302,10 @@ fun LiquidBottomNavBar(
         val tabWidthDp = with(density) { computedTabWidthPx.toDp() }
         tabWidthPx = computedTabWidthPx.toInt().coerceAtLeast(1)
 
-        val panelOffset by remember(density, maxWidthPx) {
-            derivedStateOf {
-                val fraction = (offsetAnimation.value / maxWidthPx.coerceAtLeast(1f)).fastCoerceIn(-1f, 1f)
-                with(density) {
-                    4f.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
-                }
-            }
-        }
-
-        val barDrag = remember(animationScope, tabsCount, isLtr, offsetAnimation) {
-            DampedDragAnimation(
-                animationScope = animationScope,
-                initialValue = selectedIndex.toFloat(),
-                valueRange = 0f..(tabsCount - 1).toFloat(),
-                initialScale = 1f,
-                pressedScaleX = 78f / 56f,
-                pressedScaleY = 78f / 56f,
-                onDragStarted = { pos ->
-                    val target = fingerToSlot(pos.x)
-                    if (target.fastRoundToInt() != committedIndex) {
-                        animateToValue(target)
-                    }
-                },
-                onDrag = { _, pos, dragAmount ->
-                    updateValue(fingerToSlot(pos.x))
-                    animationScope.launch {
-                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
-                    }
-                },
-                onDragStopped = { totalDrag, tapPosition ->
-                    val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
-                        val raw = if (isLtr) {
-                            (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
-                        } else {
-                            tabsCount - (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
-                        }
-                        raw.toInt().fastCoerceIn(0, tabsCount - 1)
-                    } else {
-                        targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
-                    }
-                    committedIndex = targetIndex
-                    animateToValue(targetIndex.toFloat())
-                    currentOnSelect(targetIndex)
-                    animationScope.launch {
-                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                    }
-                },
-            )
-        }
-
-        val interactiveHighlight = remember(animationScope, barDrag) {
-            LiquidInteractiveHighlight(
-                animationScope = animationScope,
-                position = { size, _ ->
-                    val x = if (isLtr) {
-                        innerPadPx + (barDrag.value + 0.5f) * tabWidthPx
-                    } else {
-                        size.width - innerPadPx - (barDrag.value + 0.5f) * tabWidthPx
-                    }
-                    Offset(x, size.height / 2f)
-                },
-            )
-        }
-
-        LaunchedEffect(selectedIndex) {
-            if (selectedIndex != committedIndex) {
-                committedIndex = selectedIndex
-                barDrag.animateToValue(selectedIndex.toFloat(), withPressPulse = true)
-            }
-        }
-
         // Layer 1: Clear refractive glass track holding the base tab items (blur/lens/colors unchanged).
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    translationX = panelOffset
-                }
                 .then(
                     if (backdrop != null) {
                         Modifier.drawBackdrop(
@@ -349,19 +338,20 @@ fun LiquidBottomNavBar(
                                 )
                             },
                             layerBlock = {
-                                val s = lerp(1f, 0.96f, barDrag.pressProgress)
-                                scaleX = s
-                                scaleY = s
+                                scaleX = barScale
+                                scaleY = barScale
                             },
                             onDrawSurface = { drawRect(containerColor) },
                         )
                     } else {
-                        Modifier
+                        Modifier.graphicsLayer {
+                            scaleX = barScale
+                            scaleY = barScale
+                        }
                     }
                 )
                 .clip(capsuleShape)
                 .then(interactiveHighlight.modifier)
-                .then(interactiveHighlight.gestureModifier)
                 .then(barDrag.modifier)
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -396,72 +386,72 @@ fun LiquidBottomNavBar(
             }
         }
 
-        // Layer 2: Transparent magnified & accent-tinted copy matching Layer 1's capsule bounds so
-        // the protruding outer edge of the 78dp sphere samples the raw backdrop (nearly transparent).
+        // Layer 2: Unscaled capture Box recording the shrunk 0.92x capsule with clean transparent margins
+        // so the 78dp sphere shows the shrunk bar inside and pure unblurred backdrop outside.
         if (backdrop != null) {
-            Row(
+            Box(
                 modifier = Modifier
                     .clearAndSetSemantics { }
                     .alpha(0f)
                     .layerBackdrop(tabsBackdrop)
-                    .graphicsLayer {
-                        translationX = panelOffset
-                    }
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { capsuleShape },
-                        effects = {
-                            vibrancy()
-                            blur(3.5.dp.toPx())
-                            lens(
-                                refractionHeight = 9.dp.toPx(),
-                                refractionAmount = 13.dp.toPx(),
-                                depthEffect = true,
-                                chromaticAberration = false,
-                            )
-                        },
-                        highlight = { Highlight.Default.copy(alpha = barDrag.pressProgress) },
-                        layerBlock = {
-                            val s = lerp(1f, 0.96f, barDrag.pressProgress)
-                            scaleX = s
-                            scaleY = s
-                        },
-                        onDrawSurface = { drawRect(containerColor) },
-                    )
-                    .then(interactiveHighlight.modifier)
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxSize(),
             ) {
-                tabs.forEach { tab ->
-                    val scale = lerp(1f, 1.18f, barDrag.pressProgress)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { capsuleShape },
+                            effects = {
+                                vibrancy()
+                                blur(3.5.dp.toPx())
+                                lens(
+                                    refractionHeight = 9.dp.toPx(),
+                                    refractionAmount = 13.dp.toPx(),
+                                    depthEffect = true,
+                                    chromaticAberration = false,
+                                )
                             },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(20.dp),
+                            highlight = { Highlight.Default.copy(alpha = barDrag.pressProgress) },
+                            layerBlock = {
+                                scaleX = barScale
+                                scaleY = barScale
+                            },
+                            onDrawSurface = { drawRect(containerColor) },
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(tab.label),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        .then(interactiveHighlight.modifier)
+                        .padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tabs.forEach { tab ->
+                        val scale = lerp(1f, 1.18f, barDrag.pressProgress)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(tab.label),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = accentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
@@ -484,7 +474,7 @@ fun LiquidBottomNavBar(
                     .width(tabWidthDp)
                     .height(56.dp)
                     .graphicsLayer {
-                        translationX = indicatorTranslationX + panelOffset
+                        translationX = indicatorTranslationX
                     }
                     .drawBackdrop(
                         backdrop = combinedBackdrop,
@@ -539,7 +529,7 @@ fun LiquidBottomNavBar(
                     .width(tabWidthDp)
                     .height(56.dp)
                     .graphicsLayer {
-                        translationX = indicatorTranslationX + panelOffset
+                        translationX = indicatorTranslationX
                         scaleX = barDrag.scaleX
                         scaleY = barDrag.scaleY
                     }

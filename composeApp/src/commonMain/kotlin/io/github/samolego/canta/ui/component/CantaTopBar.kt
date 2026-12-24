@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -404,8 +403,8 @@ private fun TopBarDraggableActionsPill(
             initialValue = (activeMenuIndex ?: 0).toFloat(),
             valueRange = 0f..(count - 1).toFloat(),
             initialScale = 1f,
-            pressedScaleX = 1.28f,
-            pressedScaleY = 1.46f,
+            pressedScaleX = 56f / 40f,
+            pressedScaleY = 56f / 40f,
             onDragStarted = { pos ->
                 val target = fingerToSlot(pos.x)
                 if (activeMenuIndex != null) {
@@ -444,7 +443,7 @@ private fun TopBarDraggableActionsPill(
         LiquidInteractiveHighlight(animationScope = animationScope)
     }
     val dropletProgress = drag.pressProgress
-    val staticHighlightAlpha = (1f - dropletProgress * 1.5f).fastCoerceIn(0f, 1f) * surfaceAlpha
+    val barScale = lerp(1f, 0.92f, dropletProgress)
 
     Box(
         modifier = Modifier
@@ -453,17 +452,9 @@ private fun TopBarDraggableActionsPill(
             .then(actionsHighlight.gestureModifier)
             .graphicsLayer {
                 val offset = actionsHighlight.offset
-                val p = actionsHighlight.pressProgress
                 val maxOffset = size.minDimension.coerceAtLeast(1f)
-                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                translationX = dragX
-                translationY = dragY
-                scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
-                scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
+                translationX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                translationY = maxOffset * tanh(0.06f * offset.y / maxOffset)
             },
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -479,6 +470,7 @@ private fun TopBarDraggableActionsPill(
                     refractionAmount = 12.dp,
                     chromaticAberration = false,
                     surfaceAlpha = surfaceAlpha,
+                    layerScale = barScale,
                 )
                 .clip(capsuleShape)
                 .then(actionsHighlight.modifier)
@@ -506,62 +498,57 @@ private fun TopBarDraggableActionsPill(
             }
         }
 
-        // Layer 2: Transparent magnified accent copy sampled by the moving droplet lens.
+        // Layer 2: Unscaled capture Box recording the shrunk 0.92x capsule with clean transparent margins.
         if (backdrop != null) {
-            Row(
+            Box(
                 modifier = Modifier
                     .clearAndSetSemantics { }
                     .alpha(0f)
                     .layerBackdrop(actionsBackdrop)
-                    .fillMaxWidth()
-                    .height(40.dp)
-                    .padding(horizontal = pad),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxSize(),
             ) {
-                items.forEach { (icon, _) ->
-                    val scale = lerp(1f, 1.14f, drag.pressProgress)
-                    Box(
-                        modifier = Modifier
-                            .width(slotWidth)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = accentColor,
-                            modifier = Modifier.size(22.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = capsuleShape,
+                            blurRadius = 3.dp,
+                            refractionHeight = 8.dp,
+                            refractionAmount = 12.dp,
+                            chromaticAberration = false,
+                            surfaceAlpha = surfaceAlpha,
+                            layerScale = barScale,
                         )
+                        .then(actionsHighlight.modifier)
+                        .padding(horizontal = pad),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEach { (icon, _) ->
+                        val scale = lerp(1f, 1.16f, drag.pressProgress)
+                        Box(
+                            modifier = Modifier
+                                .width(slotWidth)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Layer 3a: Clean translucent highlight while a menu is open, crossfading out when pressed.
-        if (activeMenuIndex != null && staticHighlightAlpha > 0.005f) {
-            val baseHighlightColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = pad)
-                    .width(slotWidth)
-                    .height(40.dp)
-                    .graphicsLayer {
-                        translationX = if (isLtr) {
-                            activeMenuIndex * slotWidthPx
-                        } else {
-                            (count - 1 - activeMenuIndex) * slotWidthPx
-                        }
-                    }
-                    .clip(capsuleShape)
-                    .background(baseHighlightColor.copy(alpha = baseHighlightColor.alpha * staticHighlightAlpha)),
-            )
-        }
-
-        // Layer 3b: Permanently mounted, crystal-clear oversized optical glass droplet lens.
+        // Layer 3: Unified zhihu-plus-plus liquid glass droplet lens.
         if (backdrop != null) {
             val combinedBackdrop = rememberCombinedBackdrop(backdrop, actionsBackdrop)
             val lensAlpha = (dropletProgress * surfaceAlpha).fastCoerceIn(0f, 1f)
@@ -582,40 +569,47 @@ private fun TopBarDraggableActionsPill(
                         shape = { capsuleShape },
                         effects = {
                             if (lensAlpha > 0.005f) {
-                                val wobbleBoost = 1f + drag.jellyAmount * 0.65f
-                                vibrancy()
                                 lens(
-                                    refractionHeight = 12.dp.toPx() * lensAlpha * wobbleBoost,
-                                    refractionAmount = 18.dp.toPx() * lensAlpha * wobbleBoost,
-                                    depthEffect = true,
+                                    refractionHeight = 10f.dp.toPx() * lensAlpha,
+                                    refractionAmount = 14f.dp.toPx() * lensAlpha,
                                     chromaticAberration = true,
                                 )
                             }
                         },
-                        highlight = { Highlight.Default.copy(alpha = lensAlpha * 0.95f) },
+                        highlight = { Highlight.Default.copy(alpha = lensAlpha) },
                         shadow = {
                             Shadow(
-                                radius = 14.dp,
+                                radius = 20.dp,
                                 offset = DpOffset(0.dp, 4.dp),
-                                color = Color.Black.copy(alpha = (if (isDark) 0.34f else 0.14f) * lensAlpha),
+                                color = Color.Black.copy(alpha = (if (isDark) 0.24f else 0.10f) * lensAlpha),
                             )
                         },
                         innerShadow = {
                             InnerShadow(
-                                radius = 6.dp * lensAlpha,
+                                radius = 7.dp * lensAlpha,
                                 offset = DpOffset(0.dp, 1.dp),
-                                color = Color.White.copy(alpha = if (isDark) 0.20f else 0.55f),
-                                alpha = lensAlpha * 0.85f,
+                                color = Color.Black.copy(alpha = if (isDark) 0.20f else 0.12f),
+                                alpha = lensAlpha,
                             )
                         },
                         layerBlock = {
-                            alpha = lensAlpha
-                            scaleX = drag.scaleX * drag.jellyFactorX
-                            scaleY = drag.scaleY * drag.jellyFactorY
-                            rotationZ = drag.tiltDegrees
+                            alpha = (if (activeMenuIndex != null) surfaceAlpha else lensAlpha).fastCoerceIn(0f, 1f)
+                            scaleX = drag.scaleX
+                            scaleY = drag.scaleY
+                            val velocity = drag.velocity / 10f
+                            scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                            scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                         },
                         onDrawSurface = {
-                            drawRect(Color.White.copy(alpha = (if (isDark) 0.04f else 0.05f) * lensAlpha))
+                            val progress = drag.pressProgress
+                            if (activeMenuIndex != null) {
+                                val restColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+                                drawRect(restColor, alpha = (1f - progress).fastCoerceIn(0f, 1f))
+                            }
+                            drawRect(
+                                if (isDark) Color.White.copy(alpha = 0.03f * progress)
+                                else Color.Black.copy(alpha = 0.03f * progress),
+                            )
                         },
                     ),
             )
