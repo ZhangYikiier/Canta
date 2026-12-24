@@ -1,8 +1,5 @@
 package io.github.samolego.canta.ui.menu
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -33,15 +31,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceIn
-import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.badge_info
@@ -58,7 +57,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * In-window Liquid Glass popover menu anchored below the top-right action pill.
- * Uses spring scale-from-corner expansion and supports live predictive-back dismissal.
+ * Uses ColorOS 17 three-wave Bezier gravity open/close motion, shared drag-highlight
+ * mask, and live predictive-back dismissal.
  */
 @Composable
 fun MoreOptionsMenu(
@@ -80,17 +80,26 @@ fun MoreOptionsMenu(
         },
     )
 
-    val menuProgress by animateFloatAsState(
-        targetValue = if (showMenu) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
-        label = "moreOptionsMenuProgress",
-    )
-    if (!showMenu && menuProgress <= 0.005f) return
+    val transition = rememberCouiPopupTransition(visible = showMenu, backProgress = backProgress)
+    if (!transition.isMounted) return
 
-    val effectiveAlpha = (menuProgress * (1f - 0.45f * backProgress)).fastCoerceIn(0f, 1f)
-    val appearScale = lerp(0.82f, 1f, menuProgress)
+    val effectiveAlpha = transition.effectiveAlpha
+    val density = LocalDensity.current
+    val gapPx = with(density) { 8.dp.toPx() }
+    var menuSize by remember { mutableStateOf(IntSize.Zero) }
+    val gravityPath = remember(menuSize, gapPx) {
+        if (menuSize.height <= 0) {
+            CouiBezierGravityPath.Zero
+        } else {
+            val anchorOffsetFromCenter = Offset(
+                x = menuSize.width * (0.90f - 0.5f),
+                y = -menuSize.height * 0.5f - gapPx,
+            )
+            buildCouiGravityPath(anchorOffsetFromCenter)
+        }
+    }
 
-    if (showMenu) {
+    if (!transition.passTouches) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -196,11 +205,13 @@ fun MoreOptionsMenu(
             Box(
                 modifier = Modifier
                     .width(210.dp)
+                    .onSizeChanged { menuSize = it }
                     .liquidMenuDragTransform(
                         highlight = menuHighlight,
-                        enterScale = appearScale,
+                        transition = transition,
+                        gravityPath = gravityPath,
                         backProgress = backProgress,
-                        restTransformOrigin = TransformOrigin(0.92f, 0f),
+                        restTransformOrigin = TransformOrigin(0.90f, 0f),
                     )
                     .liquidGlassSurface(
                         backdrop = backdrop,
@@ -220,6 +231,7 @@ fun MoreOptionsMenu(
                     GlassSlidingMenuList(
                         entries = menuEntries,
                         dividerColor = dividerColor,
+                        interactionEnabled = transition.interactionEnabled,
                     )
                 }
             }
@@ -233,18 +245,9 @@ private fun GlassMenuItemContent(
     label: String,
     isHovered: Boolean,
 ) {
-    val itemScale by animateFloatAsState(
-        targetValue = if (isHovered) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 850f),
-        label = "menuItemHoverScale",
-    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = itemScale
-                scaleY = itemScale
-            }
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -259,7 +262,7 @@ private fun GlassMenuItemContent(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isHovered) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (isHovered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

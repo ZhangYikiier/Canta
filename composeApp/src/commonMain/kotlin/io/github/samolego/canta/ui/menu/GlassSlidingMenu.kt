@@ -2,10 +2,8 @@ package io.github.samolego.canta.ui.menu
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -23,7 +21,6 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
@@ -35,10 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,13 +50,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -76,32 +75,42 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.liquidGlassSurface
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.tanh
 
 /**
- * Shared responsive 2D elastic drag transform for Liquid Glass popover menus.
- * Keeps [LiquidInteractiveHighlight.gestureModifier] outside [graphicsLayer] so
- * card displacement never feeds back into pointer coordinates.
+ * Thrown inside the highlight fade-out coroutine once [CouiPopupMotionDefaults.ItemPressMinVisibleProgress]
+ * has been reached so quick taps still flash before fading away.
+ */
+private class HighlightThresholdReached : CancellationException("Highlight min visible progress reached")
+
+/**
+ * Combines ColorOS 17's three-wave Bezier gravity open/close motion with our responsive
+ * 2D elastic press-and-drag transform. Keeps [LiquidInteractiveHighlight.gestureModifier]
+ * outside [graphicsLayer] so card displacement never feeds back into pointer coordinates.
  */
 internal fun Modifier.liquidMenuDragTransform(
     highlight: LiquidInteractiveHighlight,
-    enterScale: Float,
+    transition: CouiPopupTransitionState,
+    gravityPath: CouiBezierGravityPath,
     backProgress: Float,
     restTransformOrigin: TransformOrigin,
+    interactionEnabled: Boolean = transition.interactionEnabled,
 ): Modifier = this
-    .then(highlight.gestureModifier)
+    .then(if (interactionEnabled) highlight.gestureModifier else Modifier)
     .graphicsLayer {
         val offset = highlight.offset
         val p = highlight.pressProgress
@@ -113,12 +122,22 @@ internal fun Modifier.liquidMenuDragTransform(
         val stretchX = 0.022f * normX - 0.008f * normY
         val stretchY = 0.022f * normY - 0.008f * normX
 
-        val baseScale = enterScale * (1f - 0.12f * backProgress)
-        translationX = dragX
-        translationY = dragY
-        scaleX = baseScale * (1f + 0.018f * p + stretchX)
-        scaleY = baseScale * (1f + 0.018f * p + stretchY)
-        transformOrigin = if (enterScale < 0.999f || backProgress > 0.001f) {
+        // Clamp lower bound slightly above 0 to keep backdrop shader matrices invertible.
+        val rawScale = transition.effectiveScale
+        val safeScale = rawScale.coerceAtLeast(0.001f)
+        val pathPoint = gravityPath.pointAt(transition.effectivePath)
+        val pivotCompX = size.width * (0.5f - restTransformOrigin.pivotFractionX) * (1f - safeScale)
+        val pivotCompY = size.height * (0.5f - restTransformOrigin.pivotFractionY) * (1f - safeScale)
+
+        scaleX = safeScale * (1f + 0.018f * p + stretchX)
+        scaleY = safeScale * (1f + 0.018f * p + stretchY)
+        translationX = dragX + pathPoint.x + pivotCompX
+        translationY = dragY + pathPoint.y + pivotCompY
+        transformOrigin = if (
+            rawScale < 0.999f ||
+            transition.effectivePath < 0.999f ||
+            backProgress > 0.001f
+        ) {
             restTransformOrigin
         } else {
             TransformOrigin.Center
@@ -127,7 +146,7 @@ internal fun Modifier.liquidMenuDragTransform(
 
 /**
  * Entry rendered inside [GlassSlidingMenuList], supporting both instant taps and
- * vertical press-and-slide selection with a spring-animated floating highlight pill.
+ * ColorOS 17 shared-mask drag selection with haptic feedback.
  */
 data class GlassSlidingMenuEntry(
     val key: String,
@@ -137,8 +156,10 @@ data class GlassSlidingMenuEntry(
 )
 
 /**
- * Reusable popup menu container providing iOS / ColorOS–style vertical finger-sliding
- * highlight selection with haptic feedback and a smooth spring highlight pill.
+ * Reusable popup menu container porting ColorOS 17's `COUITouchRecyclerView` shared
+ * highlight mask: a single scalar center-to-center spring (`stiffness = 1754.6f`) that
+ * preserves velocity across retargets, flashes to at least `0.7f` on quick taps, uses
+ * soft hover tints (`#14000000` / `#26FFFFFF`), and draws directly via `drawWithContent`.
  */
 @Composable
 fun GlassSlidingMenuList(
@@ -146,6 +167,7 @@ fun GlassSlidingMenuList(
     modifier: Modifier = Modifier,
     verticalSpacing: Dp = 0.dp,
     dividerColor: Color = Color.Unspecified,
+    interactionEnabled: Boolean = true,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val density = LocalDensity.current
@@ -156,31 +178,117 @@ fun GlassSlidingMenuList(
     val itemBounds = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
     var hoveredIndex by remember { mutableStateOf<Int?>(null) }
 
-    val pillTopAnim = remember { Animatable(0f) }
-    val pillHeightAnim = remember { Animatable(0f) }
-    val pillAlphaAnim = remember { Animatable(0f) }
-    var pillJob by remember { mutableStateOf<Job?>(null) }
+    // Shared mask geometry driven by a single scalar spring over center-to-center distance.
+    var startTop by remember { mutableFloatStateOf(0f) }
+    var startBottom by remember { mutableFloatStateOf(0f) }
+    var endTop by remember { mutableFloatStateOf(0f) }
+    var endBottom by remember { mutableFloatStateOf(0f) }
+    var travelDistance by remember { mutableFloatStateOf(0f) }
+    var travelled by remember { mutableFloatStateOf(0f) }
+    val travelVelocityRef = remember { FloatArray(1) }
+    var geometryJob by remember { mutableStateOf<Job?>(null) }
+
+    val highlightAlpha = remember { Animatable(0f) }
+    var alphaJob by remember { mutableStateOf<Job?>(null) }
+    var exiting by remember { mutableStateOf(false) }
+
+    fun currentTop(): Float {
+        val frac = if (travelDistance > 0f) (travelled / travelDistance).coerceIn(0f, 1f) else 1f
+        return lerp(startTop, endTop, frac)
+    }
+
+    fun currentBottom(): Float {
+        val frac = if (travelDistance > 0f) (travelled / travelDistance).coerceIn(0f, 1f) else 1f
+        return lerp(startBottom, endBottom, frac)
+    }
+
+    fun fadeIn() {
+        exiting = false
+        alphaJob?.cancel()
+        alphaJob = coroutineScope.launch {
+            highlightAlpha.animateTo(1f, CouiPopupMotionDefaults.ItemPressSpring)
+        }
+    }
+
+    fun placeHighlight(top: Float, bottom: Float) {
+        geometryJob?.cancel()
+        startTop = top
+        startBottom = bottom
+        endTop = top
+        endBottom = bottom
+        travelDistance = 0f
+        travelled = 0f
+        travelVelocityRef[0] = 0f
+        fadeIn()
+    }
+
+    fun moveHighlight(top: Float, bottom: Float) {
+        if (exiting || highlightAlpha.value <= 0f) {
+            placeHighlight(top, bottom)
+            return
+        }
+        geometryJob?.cancel()
+        val fromTop = currentTop()
+        val fromBottom = currentBottom()
+        val distance = abs((top + bottom) * 0.5f - (fromTop + fromBottom) * 0.5f)
+        val velocity = travelVelocityRef[0]
+        startTop = fromTop
+        startBottom = fromBottom
+        endTop = top
+        endBottom = bottom
+        travelDistance = distance
+        travelled = 0f
+        if (distance > 0f) {
+            geometryJob = coroutineScope.launch {
+                animate(0f, distance, velocity, CouiPopupMotionDefaults.ItemMoveSpring) { value, v ->
+                    travelled = value
+                    travelVelocityRef[0] = v
+                }
+                travelVelocityRef[0] = 0f
+            }
+        } else {
+            travelVelocityRef[0] = 0f
+        }
+        fadeIn()
+    }
+
+    fun fadeHighlight() {
+        exiting = true
+        alphaJob?.cancel()
+        alphaJob = coroutineScope.launch {
+            if (highlightAlpha.value > 0f && highlightAlpha.value < CouiPopupMotionDefaults.ItemPressMinVisibleProgress) {
+                try {
+                    highlightAlpha.animateTo(1f, CouiPopupMotionDefaults.ItemPressSpring) {
+                        if (value >= CouiPopupMotionDefaults.ItemPressMinVisibleProgress) {
+                            throw HighlightThresholdReached()
+                        }
+                    }
+                } catch (_: HighlightThresholdReached) {
+                    // Minimum visible flash reached; continue fading out.
+                }
+            }
+            highlightAlpha.animateTo(0f, CouiPopupMotionDefaults.ItemPressSpring)
+        }
+    }
 
     LaunchedEffect(entries.size) {
         val staleKeys = itemBounds.keys.filter { it >= entries.size }
         staleKeys.forEach { itemBounds.remove(it) }
         if (hoveredIndex != null && (hoveredIndex ?: 0) >= entries.size) {
             hoveredIndex = null
-            pillAlphaAnim.animateTo(0f, spring(0.90f, 600f))
+            fadeHighlight()
         }
     }
 
-    val pillShape = RoundedCornerShape(14.dp)
-    val pillFillColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.14f)
-    val pillBorderColor = Color.White.copy(alpha = if (isDark) 0.18f else 0.65f)
+    val hoverColor = if (isDark) CouiPopupMotionDefaults.ItemPressDark else CouiPopupMotionDefaults.ItemPressLight
+    val singleLineThresholdPx = with(density) { 48.dp.toPx() }
+    val tallCornerRadiusPx = with(density) { 20.dp.toPx() }
     val resolvedDividerColor = if (dividerColor != Color.Unspecified) {
         dividerColor
     } else {
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
     }
 
-    val slideSpring = remember { spring<Float>(dampingRatio = 0.86f, stiffness = 1100f) }
-    val alphaSpring = remember { spring<Float>(dampingRatio = 0.90f, stiffness = 900f) }
     val enterMarginPx = with(density) { 6.dp.toPx() }
     val exitMarginPx = with(density) { 14.dp.toPx() }
 
@@ -213,113 +321,96 @@ fun GlassSlidingMenuList(
     }
 
     Box(
-        modifier = modifier.pointerInput(Unit) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                down.consume()
-                val downPos = down.position
-                val startIdx = hitTest(downPos, size, currentEntries.size, isCurrentlyInside = false)
-                hoveredIndex = startIdx
+        modifier = modifier
+            .then(
+                if (!interactionEnabled) {
+                    Modifier
+                } else {
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            val startIdx = hitTest(down.position, size, currentEntries.size, isCurrentlyInside = false)
+                            hoveredIndex = startIdx
 
-                if (startIdx != null) {
-                    itemBounds[startIdx]?.let { (top, height) ->
-                        pillJob?.cancel()
-                        pillJob = coroutineScope.launch {
-                            pillTopAnim.snapTo(top)
-                            pillHeightAnim.snapTo(height)
-                            pillAlphaAnim.animateTo(1f, alphaSpring)
-                        }
-                    }
-                }
-
-                try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (change.changedToUpIgnoreConsumed()) {
-                            val finalIdx = hoveredIndex
-                            hoveredIndex = null
-                            pillJob?.cancel()
-                            pillJob = coroutineScope.launch {
-                                pillAlphaAnim.animateTo(0f, alphaSpring)
-                            }
-                            change.consume()
-                            if (finalIdx != null && finalIdx in currentEntries.indices) {
-                                currentEntries[finalIdx].onActivate()
-                            }
-                            return@awaitEachGesture
-                        }
-
-                        val prevIdx = hoveredIndex
-                        val nextIdx = hitTest(
-                            change.position,
-                            size,
-                            currentEntries.size,
-                            isCurrentlyInside = prevIdx != null,
-                        )
-
-                        if (nextIdx != prevIdx) {
-                            hoveredIndex = nextIdx
-                            if (nextIdx != null) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                itemBounds[nextIdx]?.let { (top, height) ->
-                                    pillJob?.cancel()
-                                    val shouldSnap = prevIdx == null && pillAlphaAnim.value < 0.08f
-                                    pillJob = coroutineScope.launch {
-                                        if (shouldSnap) {
-                                            pillTopAnim.snapTo(top)
-                                            pillHeightAnim.snapTo(height)
-                                            pillAlphaAnim.animateTo(1f, alphaSpring)
-                                        } else {
-                                            launch { pillTopAnim.animateTo(top, slideSpring) }
-                                            launch { pillHeightAnim.animateTo(height, slideSpring) }
-                                            launch { pillAlphaAnim.animateTo(1f, alphaSpring) }
-                                        }
-                                    }
+                            if (startIdx != null) {
+                                itemBounds[startIdx]?.let { (top, height) ->
+                                    placeHighlight(top, top + height)
                                 }
                             } else {
-                                pillJob?.cancel()
-                                pillJob = coroutineScope.launch {
-                                    pillAlphaAnim.animateTo(0f, alphaSpring)
+                                fadeHighlight()
+                            }
+
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.changedToUpIgnoreConsumed()) {
+                                        val finalIdx = hoveredIndex
+                                        hoveredIndex = null
+                                        fadeHighlight()
+                                        change.consume()
+                                        if (finalIdx != null && finalIdx in currentEntries.indices) {
+                                            currentEntries[finalIdx].onActivate()
+                                        }
+                                        return@awaitEachGesture
+                                    }
+
+                                    val prevIdx = hoveredIndex
+                                    val nextIdx = hitTest(
+                                        change.position,
+                                        size,
+                                        currentEntries.size,
+                                        isCurrentlyInside = prevIdx != null,
+                                    )
+
+                                    if (nextIdx != prevIdx) {
+                                        hoveredIndex = nextIdx
+                                        if (nextIdx != null) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            itemBounds[nextIdx]?.let { (top, height) ->
+                                                moveHighlight(top, top + height)
+                                            }
+                                        } else {
+                                            fadeHighlight()
+                                        }
+                                    }
+
+                                    change.consume()
                                 }
+                                hoveredIndex = null
+                                fadeHighlight()
+                            } catch (_: Exception) {
+                                hoveredIndex = null
+                                fadeHighlight()
                             }
                         }
-
-                        change.consume()
                     }
-                    hoveredIndex = null
-                    pillJob?.cancel()
-                    pillJob = coroutineScope.launch {
-                        pillAlphaAnim.animateTo(0f, alphaSpring)
-                    }
-                } catch (_: Exception) {
-                    hoveredIndex = null
-                    pillJob?.cancel()
-                    pillJob = coroutineScope.launch {
-                        pillAlphaAnim.animateTo(0f, alphaSpring)
+                },
+            )
+            .drawWithContent {
+                val maskAlpha = highlightAlpha.value
+                if (maskAlpha > 0.001f) {
+                    val top = currentTop()
+                    val height = currentBottom() - top
+                    if (height > 0f && size.width > 0f) {
+                        val radius = if (height <= singleLineThresholdPx) {
+                            height * 0.5f
+                        } else {
+                            min(tallCornerRadiusPx, height * 0.5f)
+                        }
+                        drawRoundRect(
+                            color = hoverColor,
+                            topLeft = Offset(0f, top),
+                            size = Size(size.width, height),
+                            cornerRadius = CornerRadius(radius, radius),
+                            alpha = maskAlpha.coerceIn(0f, 1f),
+                        )
                     }
                 }
-            }
-        },
+                drawContent()
+            },
     ) {
-        // Sliding rounded highlight pill underneath hovered item.
-        if (pillHeightAnim.value > 0f || pillAlphaAnim.value > 0.005f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(with(density) { pillHeightAnim.value.coerceAtLeast(0f).toDp() })
-                    .graphicsLayer {
-                        val pillScale = lerp(0.95f, 1f, pillAlphaAnim.value)
-                        translationY = pillTopAnim.value
-                        scaleX = pillScale
-                        scaleY = pillScale
-                        alpha = pillAlphaAnim.value
-                    }
-                    .background(pillFillColor, pillShape)
-                    .border(0.75.dp, pillBorderColor, pillShape),
-            )
-        }
-
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(verticalSpacing),
@@ -478,8 +569,9 @@ fun GlassScrollableMenuList(
 
 /**
  * In-window Liquid Glass popover menu anchored below an arbitrary root coordinate
- * (`anchorBottomEnd`), matching `MoreOptionsMenu` / `FiltersMenu` with elastic 2D drag,
- * vertical sliding highlight (clears selection when dragged outside), spring expansion, and predictive back.
+ * (`anchorBottomEnd`), using ColorOS 17 three-wave Bezier gravity open/close motion,
+ * shared drag-highlight mask (clears selection when dragged outside), elastic 2D drag,
+ * and live predictive-back dismissal.
  */
 @Composable
 fun LiquidGlassAnchoredMenu(
@@ -502,12 +594,8 @@ fun LiquidGlassAnchoredMenu(
         },
     )
 
-    val menuProgress by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
-        label = "anchoredMenuProgress",
-    )
-    if (!visible && menuProgress <= 0.005f) return
+    val transition = rememberCouiPopupTransition(visible = visible, backProgress = backProgress)
+    if (!transition.isMounted) return
 
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -523,6 +611,30 @@ fun LiquidGlassAnchoredMenu(
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var menuSize by remember { mutableStateOf(IntSize.Zero) }
 
+    val menuW = if (menuSize.width > 0) menuSize.width else defaultWidthPx
+    val menuH = menuSize.height
+    val minX = safeStartPx + marginPx
+    val maxX = (rootSize.width - menuW - safeEndPx - marginPx).coerceAtLeast(minX)
+    val topMarginPx = statusBarTopPx + marginPx
+    val bottomMarginPx = navBottomPx + marginPx
+    val maxY = (rootSize.height - menuH - bottomMarginPx).coerceAtLeast(topMarginPx)
+    val placedX = (anchorBottomEnd.x.roundToInt() - menuW).coerceIn(minX, maxX)
+    val placedY = (anchorBottomEnd.y.roundToInt() + gapPx).coerceIn(topMarginPx, maxY)
+
+    val pivotFractionX = if (menuW > 0) {
+        ((anchorBottomEnd.x - placedX) / menuW.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0.92f
+    }
+    val gravityPath = remember(anchorBottomEnd, placedX, placedY, menuW, menuH) {
+        if (menuH <= 0) {
+            CouiBezierGravityPath.Zero
+        } else {
+            val menuCenter = Offset(placedX + menuW * 0.5f, placedY + menuH * 0.5f)
+            buildCouiGravityPath(anchorBottomEnd - menuCenter)
+        }
+    }
+
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val glassTint = if (isDark) {
         Color(0xFF181818).copy(alpha = 0.48f)
@@ -531,7 +643,7 @@ fun LiquidGlassAnchoredMenu(
     }
     val shape = RoundedCornerShape(22.dp)
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
-    val effectiveAlpha = (menuProgress * (1f - 0.45f * backProgress)).fastCoerceIn(0f, 1f)
+    val effectiveAlpha = transition.effectiveAlpha
 
     val animationScope = rememberCoroutineScope()
     val menuHighlight = remember(animationScope, isDark) {
@@ -547,7 +659,7 @@ fun LiquidGlassAnchoredMenu(
             .fillMaxSize()
             .onSizeChanged { rootSize = it },
     ) {
-        if (visible) {
+        if (!transition.passTouches) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -561,25 +673,15 @@ fun LiquidGlassAnchoredMenu(
 
         Box(
             modifier = Modifier
-                .offset {
-                    val menuW = if (menuSize.width > 0) menuSize.width else defaultWidthPx
-                    val menuH = menuSize.height
-                    val minX = safeStartPx + marginPx
-                    val maxX = (rootSize.width - menuW - safeEndPx - marginPx).coerceAtLeast(minX)
-                    val topMarginPx = statusBarTopPx + marginPx
-                    val bottomMarginPx = navBottomPx + marginPx
-                    val maxY = (rootSize.height - menuH - bottomMarginPx).coerceAtLeast(topMarginPx)
-                    val x = (anchorBottomEnd.x.roundToInt() - menuW).coerceIn(minX, maxX)
-                    val y = (anchorBottomEnd.y.roundToInt() + gapPx).coerceIn(topMarginPx, maxY)
-                    IntOffset(x, y)
-                }
+                .offset { IntOffset(placedX, placedY) }
                 .width(width)
                 .onSizeChanged { menuSize = it }
                 .liquidMenuDragTransform(
                     highlight = menuHighlight,
-                    enterScale = lerp(0.76f, 1f, menuProgress),
+                    transition = transition,
+                    gravityPath = gravityPath,
                     backProgress = backProgress,
-                    restTransformOrigin = TransformOrigin(0.92f, 0f),
+                    restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
                 )
                 .liquidGlassSurface(
                     backdrop = backdrop,
@@ -599,6 +701,7 @@ fun LiquidGlassAnchoredMenu(
                 GlassSlidingMenuList(
                     entries = entries,
                     dividerColor = dividerColor,
+                    interactionEnabled = transition.interactionEnabled,
                 )
             }
         }
@@ -606,8 +709,8 @@ fun LiquidGlassAnchoredMenu(
 }
 
 /**
- * Standard menu row for [LiquidGlassAnchoredMenu] with subtle hover scale and
- * optional destructive error styling or trailing checkmark icon.
+ * Standard menu row for [LiquidGlassAnchoredMenu] with optional destructive error
+ * styling or trailing checkmark icon, designed to sit cleanly over the COUI hover mask.
  */
 @Composable
 fun GlassMenuActionRow(
@@ -617,24 +720,11 @@ fun GlassMenuActionRow(
     isDestructive: Boolean = false,
     trailingIcon: ImageVector? = null,
 ) {
-    val itemScale by animateFloatAsState(
-        targetValue = if (isHovered) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 850f),
-        label = "anchoredMenuItemHoverScale",
-    )
     val accentColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    val textColor = when {
-        isDestructive -> MaterialTheme.colorScheme.error
-        isHovered -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val textColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = itemScale
-                scaleY = itemScale
-            }
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

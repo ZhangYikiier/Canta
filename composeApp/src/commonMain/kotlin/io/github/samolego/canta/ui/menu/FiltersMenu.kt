@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.menu
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,14 +40,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceIn
-import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
@@ -85,17 +85,26 @@ fun FiltersMenu(
         },
     )
 
-    val menuProgress by animateFloatAsState(
-        targetValue = if (showMenu) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
-        label = "filtersMenuProgress",
-    )
-    if (!showMenu && menuProgress <= 0.005f) return
+    val transition = rememberCouiPopupTransition(visible = showMenu, backProgress = backProgress)
+    if (!transition.isMounted) return
 
-    val effectiveAlpha = (menuProgress * (1f - 0.45f * backProgress)).fastCoerceIn(0f, 1f)
-    val appearScale = lerp(0.82f, 1f, menuProgress)
+    val effectiveAlpha = transition.effectiveAlpha
+    val density = LocalDensity.current
+    val gapPx = with(density) { 8.dp.toPx() }
+    var menuSize by remember { mutableStateOf(IntSize.Zero) }
+    val gravityPath = remember(menuSize, gapPx) {
+        if (menuSize.height <= 0) {
+            CouiBezierGravityPath.Zero
+        } else {
+            val anchorOffsetFromCenter = Offset(
+                x = menuSize.width * (0.80f - 0.5f),
+                y = -menuSize.height * 0.5f - gapPx,
+            )
+            buildCouiGravityPath(anchorOffsetFromCenter)
+        }
+    }
 
-    if (showMenu) {
+    if (!transition.passTouches) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -225,11 +234,13 @@ fun FiltersMenu(
                 modifier = Modifier
                     .width(216.dp)
                     .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
+                    .onSizeChanged { menuSize = it }
                     .liquidMenuDragTransform(
                         highlight = menuHighlight,
-                        enterScale = appearScale,
+                        transition = transition,
+                        gravityPath = gravityPath,
                         backProgress = backProgress,
-                        restTransformOrigin = TransformOrigin(0.82f, 0f),
+                        restTransformOrigin = TransformOrigin(0.80f, 0f),
                     )
                     .liquidGlassSurface(
                         backdrop = backdrop,
@@ -262,6 +273,7 @@ fun FiltersMenu(
                         GlassSlidingMenuList(
                             entries = entries,
                             verticalSpacing = 3.dp,
+                            interactionEnabled = transition.interactionEnabled,
                         )
                     }
                 }
@@ -282,20 +294,11 @@ private fun GlassFilterChipContent(
     val chipColor = when {
         isHovered -> Color.Transparent
         isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.12f)
-        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.05f else 0.03f)
+        else -> Color.Transparent
     }
-    val itemScale by animateFloatAsState(
-        targetValue = if (isHovered) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 850f),
-        label = "filterItemHoverScale",
-    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = itemScale
-                scaleY = itemScale
-            }
             .clip(RoundedCornerShape(14.dp))
             .background(chipColor)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -306,7 +309,7 @@ private fun GlassFilterChipContent(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isSelected || isHovered) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (isSelected || isHovered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         trailingContent?.invoke()
