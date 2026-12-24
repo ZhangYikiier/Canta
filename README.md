@@ -81,9 +81,8 @@
 
 ## 版本命名规范
 
-- **应用内版本号**（系统「应用详情」与应用内「设置 (Settings)」页）：始终仅保留与上游同步的基础版本（如 `4.1.0`）。
-- **发行版与安装包文件名**：仅在 GitHub [发行版 (Releases)](https://github.com/ZhangYikiier/CantaNeo/releases) 标签及 APK 文件名中使用两位补零后缀（如 `rc01`、`rc02` → `v4.1.0-rc01` / `cantaneo-v4.1.0-rc01-release.apk`），以确保 GitHub 页面严格按版本顺序排列。
-- 每次迭代都会持续递增 `versionCode`，确保旧版本可直接覆盖升级，无需卸载重装。
+- CantaNeo 自 **10.0** 起采用**独立递增版本号**（`10.0` → `10.1` → `10.2` ……），应用内版本号（系统「应用详情」与「设置 (Settings)」页）、GitHub [发行版 (Releases)](https://github.com/ZhangYikiier/CantaNeo/releases) 标签（如 `v10.0`）以及安装包文件名（如 `cantaneo-v10.0-release.apk`）保持一致；仅在需要预发布测试包时额外附加后缀。
+- 每次发布都会持续递增 `versionCode`，确保旧版本可直接覆盖升级，无需卸载重装。
 
 ## 安装包校验
 
@@ -101,7 +100,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\cantaneo-v4.1.0-rcXX-release.apk -Algorithm SHA256
+Get-FileHash .\cantaneo-v10.0-release.apk -Algorithm SHA256
 ```
 
 ## 构建说明
@@ -121,7 +120,7 @@ Get-FileHash .\cantaneo-v4.1.0-rcXX-release.apk -Algorithm SHA256
   - `KEYSTORE_KEY_ALIAS`
   - `KEYSTORE_PASSWORD`
   - `KEYSTORE_KEY_PASSWORD`
-- **发布工作流**：手动触发 `Build & prepare draft Android release`（`.github/workflows/release.yml`）时，可填入 `release_suffix`（如 `rc01`、`rc02`；留空则为正式版 `v4.1.0`）以及是否标记为 `prerelease`。
+- **发布工作流**：手动触发 `Build & prepare draft Android release`（`.github/workflows/release.yml`）时，可留空 `release_suffix` 直接发布对应正式版（如 `v10.0`），或在需要预发布包时填入后缀与 `prerelease`。
 
 ## 致谢与参考
 

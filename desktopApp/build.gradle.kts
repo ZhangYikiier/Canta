@@ -22,8 +22,9 @@ compose.desktop {
         mainClass = "io.github.samolego.canta.MainKt"
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb)
-            packageName = "canta"
-            packageVersion = providers.gradleProperty("version_name").get()
+            packageName = "cantaneo"
+            val rawVersion = providers.gradleProperty("version_name").get()
+            packageVersion = if (rawVersion.count { it == '.' } == 1) "$rawVersion.0" else rawVersion
             linux {
                 iconFile.set(project.file("icon.png"))
             }
