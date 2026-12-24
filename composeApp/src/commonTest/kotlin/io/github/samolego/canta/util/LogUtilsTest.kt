@@ -19,8 +19,8 @@ class LogUtilsTest {
         assertEquals("msg-25", entries.first().message)
         assertEquals("msg-${LogUtils.MAX_LOGS + 24}", entries.last().message)
         assertTrue(entries.zipWithNext().all { (a, b) -> b.id > a.id })
-        assertTrue(entries.first().formattedTime.isNotBlank())
-        assertEquals(entries.first().formattedTime, entries.first().getFormattedTime())
+        assertTrue(entries.first().getFormattedTime().isNotBlank())
+        assertTrue(entries.first().format().startsWith("[${entries.first().getFormattedTime()}]"))
 
         LogUtils.clear()
         assertTrue(LogUtils.getLogs().isEmpty())

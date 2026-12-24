@@ -59,7 +59,7 @@ object LogUtils {
                 message = text,
                 timestamp = now,
                 id = id,
-                formattedTime = formattedTime,
+                cachedFormattedTime = formattedTime,
             )
             val updated = if (current.entries.size >= MAX_LOGS) {
                 current.entries.subList(current.entries.size - MAX_LOGS + 1, current.entries.size) + entry
@@ -82,13 +82,13 @@ object LogUtils {
         val message: String,
         val timestamp: Long,
         val id: Long = 0L,
-        val formattedTime: String = formatTimestamp(timestamp),
+        private val cachedFormattedTime: String = formatTimestamp(timestamp),
     ) {
         /** Local wall-clock time, e.g. `13:07:57.528`. */
-        fun getFormattedTime(): String = formattedTime
+        fun getFormattedTime(): String = cachedFormattedTime
 
         /** The line shown on the logs page and copied to the clipboard. */
-        fun format(): String = "[$formattedTime] ${level.label} $tag: $message"
+        fun format(): String = "[$cachedFormattedTime] ${level.label} $tag: $message"
     }
 
     enum class LogLevel(val color: Color, val label: String) {
