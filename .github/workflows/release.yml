@@ -61,10 +61,10 @@ jobs:
           suffix=$(echo "${RELEASE_SUFFIX}" | tr -d '\r' | xargs)
           if [ -n "$suffix" ]; then
             release_tag="v${version}-${suffix}"
-            release_title="Canta v${version}-${suffix}"
+            release_title="CantaNeo v${version}-${suffix}"
           else
             release_tag="v${version}"
-            release_title="Canta v${version}"
+            release_title="CantaNeo v${version}"
           fi
           echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"
@@ -77,12 +77,12 @@ jobs:
       - name: 🏷️ Rename APK with release tag
         run: |
           cd androidApp/build/outputs/apk/release/
-          mv androidApp-release.apk "canta-${RELEASE_TAG}-release.apk"
+          mv androidApp-release.apk "cantaneo-${RELEASE_TAG}-release.apk"
 
       - name: 📝 Generate SHA-256 checksums
         run: |
           cd androidApp/build/outputs/apk/release/
-          sha256sum "canta-${RELEASE_TAG}-release.apk" > SHA256SUMS.txt
+          sha256sum "cantaneo-${RELEASE_TAG}-release.apk" > SHA256SUMS.txt
 
       - name: "Echo SHA-256 sums"
         run: cat androidApp/build/outputs/apk/release/SHA256SUMS.txt
@@ -97,7 +97,7 @@ jobs:
         id: attest
         uses: actions/attest-build-provenance@v3
         with:
-          subject-path: "androidApp/build/outputs/apk/release/canta-${{ env.RELEASE_TAG }}-release.apk"
+          subject-path: "androidApp/build/outputs/apk/release/cantaneo-${{ env.RELEASE_TAG }}-release.apk"
 
       - name: 📦 Create GitHub release draft
         env:
@@ -119,6 +119,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${RELEASE_TAG}" "androidApp/build/outputs/apk/release/canta-${RELEASE_TAG}-release.apk"
+          gh release upload "${RELEASE_TAG}" "androidApp/build/outputs/apk/release/cantaneo-${RELEASE_TAG}-release.apk"
           gh release upload "${RELEASE_TAG}" androidApp/build/outputs/apk/release/SHA256SUMS.txt
           gh release upload "${RELEASE_TAG}" "${{ steps.attest.outputs.bundle-path }}"

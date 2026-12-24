@@ -1,30 +1,30 @@
-# Privacy Policy for Canta
+# Privacy Policy for CantaNeo
 
 ## Introduction
-This Privacy Policy describes how Canta ("we", "our", or "app") handles information.
-Canta is a FOSS (Free and Open Source Software) debloater app powered by Shizuku that allows users to uninstall applications without root access.
+This Privacy Policy describes how CantaNeo ("we", "our", or "app") handles information.
+CantaNeo is a FOSS (Free and Open Source Software) debloater app powered by Shizuku and Dhizuku that allows users to uninstall, hide, disable, or suspend applications without root access.
 
 ## Information Collection and Use
-Canta does not collect, store, transmit, or share any personal information.
+CantaNeo does not collect, store, transmit, or share any personal information.
 The app functions entirely on your device and does not connect to any servers or third-party services for data processing.
 
 ## App Permissions
-Canta requires the following permissions:
+CantaNeo requires the following permissions:
 
-- **Shizuku API access**: Required to perform app uninstallation functions without root access. The Shizuku API allows Canta to execute commands with elevated privileges.
+- **Shizuku / Dhizuku API access**: Required to perform app management functions without root access. These APIs allow CantaNeo to execute authorized commands with elevated privileges.
 - **Package visibility**: Required to see and interact with other installed applications on your device.
 
 These permissions are used solely for the core functionality of the app and not for data collection.
 
 ## Third-Party Libraries & Data Sources
-Canta uses the following third-party libraries:
+CantaNeo uses the following third-party libraries:
 
-- **Shizuku**: An API that enables apps to perform operations that typically require elevated permissions. We do not share any data with Shizuku developers. For more information about Shizuku's privacy practices, please visit [https://shizuku.rikka.app/](https://shizuku.rikka.app/).
+- **Shizuku & Dhizuku**: APIs that enable apps to perform operations that typically require elevated permissions. We do not share any data with Shizuku or Dhizuku developers. For more information about Shizuku's privacy practices, please visit [https://shizuku.rikka.app/](https://shizuku.rikka.app/).
 
-Canta also uses **Universal Android Debloater**'s information about apps (app descriptions and badges).
+CantaNeo also uses **Universal Android Debloater**'s information about apps (app descriptions and badges).
 
 ## Data Storage
-Canta may store information on your device, e.g. app descriptions, versions etc.
+CantaNeo may store information on your device, e.g. app descriptions, versions etc.
 This information **never leaves your device** and is **not** accessible to us or any third parties.
 
 ## Changes to This Privacy Policy
@@ -33,4 +33,4 @@ Thus, you are advised to review this page periodically for any changes.
 We will notify you of any changes by posting the new Privacy Policy on this page.
 
 ## Contact Us
-If you have any questions or suggestions about this Privacy Policy, do not hesitate to contact us through our GitHub repository at [https://github.com/samolego/Canta](https://github.com/samolego/Canta).
+If you have any questions or suggestions about this Privacy Policy, do not hesitate to contact us through our GitHub repository at [https://github.com/ZhangYikiier/CantaNeo](https://github.com/ZhangYikiier/CantaNeo).

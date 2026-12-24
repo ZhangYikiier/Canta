@@ -1,14 +1,14 @@
 <div align="center">
 
-# Canta
+# CantaNeo
 
-[![Canta Icon](https://raw.githubusercontent.com/ZhangYikiier/Canta/master/androidApp/src/main/res/mipmap-xxxhdpi/ic_launcher.png)](https://github.com/ZhangYikiier/Canta/releases)
+[![CantaNeo Icon](https://raw.githubusercontent.com/ZhangYikiier/CantaNeo/master/androidApp/src/main/res/mipmap-xxxhdpi/ic_launcher.png)](https://github.com/ZhangYikiier/CantaNeo/releases)
 
 **免 Root 卸载、隐藏、停用、暂停任意\* Android 应用**  
-基于 [samolego/Canta](https://github.com/samolego/Canta) 的 **Dhizuku 权限加强**与**全简体中文精简版**
+独立演化自 [samolego/Canta](https://github.com/samolego/Canta) 的 **Dhizuku 权限加强**、**液态玻璃交互重构**与**全简体中文**版本
 
-[![Latest Release](https://img.shields.io/github/v/release/ZhangYikiier/Canta?include_prereleases&style=for-the-badge&logo=github&label=Release&color=blue)](https://github.com/ZhangYikiier/Canta/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/ZhangYikiier/Canta/total?style=for-the-badge&logo=github&label=Downloads&color=informational)](https://github.com/ZhangYikiier/Canta/releases)
+[![Latest Release](https://img.shields.io/github/v/release/ZhangYikiier/CantaNeo?include_prereleases&style=for-the-badge&logo=github&label=Release&color=blue)](https://github.com/ZhangYikiier/CantaNeo/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ZhangYikiier/CantaNeo/total?style=for-the-badge&logo=github&label=Downloads&color=informational)](https://github.com/ZhangYikiier/CantaNeo/releases)
 ![Android 9.0+](https://img.shields.io/badge/Android-9.0%2B%20(SDK%2028%2B)-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 [![License: LGPL-3.0](https://img.shields.io/badge/License-LGPL--3.0-green?style=for-the-badge)](LICENSE)
 
@@ -29,7 +29,7 @@
 - **非 Root 多模式控制（按干净程度排序）**：
   - 底部悬浮液态玻璃胶囊导航栏（**已安装 / 已受控 / 已卸载**），支持点击与按住拖动切换，各标签页独立保留滚动进度；「已受控」页按干净程度（**已隐藏 → 已停用 → 已暂停**）排序集中管理。
   - 支持单应用操作与多选批量一键冻结 / 解冻，执行期间显示液态玻璃进度胶囊并防止重复点击；操作未完成时展示各应用失败原因并提供「查看日志」快捷入口。
-  - **安全防误触保护**：卸载与重装已卸载应用始终提供二次确认；拦截对 Canta、Shizuku、Dhizuku 自身的破坏性操作。
+  - **安全防误触保护**：卸载与重装已卸载应用始终提供二次确认；拦截对 CantaNeo、Shizuku、Dhizuku 自身的破坏性操作。
 
 | 顺序 | 模式 | 干净程度 | 所需通道 | 说明 |
 | :---: | :---: | :---: | :---: | :--- |
@@ -49,7 +49,7 @@
   - **横屏与挖孔摄像头全面适配**：全应用顶栏、列表、底栏、悬浮按钮、锚定菜单与弹窗统一适配横向安全区（`WindowInsets.safeDrawing`），90° 与 270° 横屏下自动避让摄像头挖孔，背景与渐变模糊保持全屏无黑边沉浸；横屏筛选菜单切换为带 160dp 阻尼过冲容错的可滚动列表。
   - **更跟手连贯的交互细节**：弹出菜单（更多 / 筛选 / 预设 / 设置）移植 [Costben/coui17](https://github.com/Costben/coui17) 的三波独立弹簧与贝塞尔重力弧开合动画，搭配共享单遮罩标量弹簧拖动高亮（保留 retarget 速度与快点最小可见度），同时支持 `surfaceAlpha` 无伪影动画与同步零延迟 2D 弹性拖动；修复弹窗、对话框与搜索栏预测性返回手势提交时回弹至 100% 再收缩的闪烁问题，取消返回手势平滑回弹。搜索框（主界面与预设概览弹窗）均支持自动拉起输入法、有界弹性拖动与双向预测性返回；预设「添加应用」模式同步支持侧滑预测性返回预览；一屏能完整显示的弹窗自动禁用多余拖动；卡片与弹窗内按钮限制位移上限防止被圆角裁切。
   - **渐进模糊按需分布**：主界面与列表弹窗（预设概览 / 差异检测）按滚动状态按需开启顶部与底部 `ProgressiveEdgeBlur`，设置 / 日志 / 预设主页面仅保留顶部渐进模糊；「特殊标志」弹窗移除多余模糊，全部条目一屏清晰展示。
-  - 参考 `Moriafly/SaltUI` 的圆角分组设置卡片与 Tonal 风险徽章；应用详情弹窗优化包名胶囊复制反馈与已卸载应用关闭按钮；日志页支持 Tonal 明暗语义色、稳定 `key` 与空状态提示；支持双击左上角「Canta」平滑回顶、全局状态栏与导航栏全沉浸，以及多页面预测性返回圆角卡片动画。
+  - 参考 `Moriafly/SaltUI` 的圆角分组设置卡片与 Tonal 风险徽章；应用详情弹窗优化包名胶囊复制反馈与已卸载应用关闭按钮；日志页支持 Tonal 明暗语义色、稳定 `key` 与空状态提示；支持双击左上角「CantaNeo」平滑回顶、全局状态栏与导航栏全沉浸，以及多页面预测性返回圆角卡片动画。
 - **性能与高刷优化**：
   - 独立 `mutableStateMapOf` 图标缓存并由叶子 `AppIconImage` 按需读取，下拉刷新跳过已缓存及已尝试包名，流式图标到达零过滤、零重排；风险徽章引入内存缓存、5 分钟会话冷却、8 秒超时与后台解析，列表与徽章更新合并为单次快照写入。
   - `LiquidInteractiveHighlight` 延迟编译 AGSL `RuntimeShader`，并将 `gestureModifier` 统一置于 `graphicsLayer` 之前以消除坐标反馈震荡；`AppListViewModel` 单趟过滤并短路空搜索词，批量勾选/取消改用单次快照 `removeAll`；复用全局 `CAPSULE_SHAPE`、`Dropdown` 缓存 `BorderStroke`；`CantaApp` 消除切换标签页时的 `NavHost` 重组并跳过静止页多余裁切阴影；`LogUtils` 改为跨平台无锁 `StateFlow` 快照（上限 500 条并预格式化时间戳）。
@@ -75,14 +75,14 @@
 2. **Dhizuku**（权限加强 / 独立运行通道）
    - 安装并按说明激活 [Dhizuku](https://github.com/iamr0s/Dhizuku) 的 Device Owner 权限。
    - 在本应用设置 (Settings) 中确认「Dhizuku 权限加强」状态为已激活。
-3. **开始使用**：打开 Canta，授予所需权限，选择目标应用并执行卸载 / 隐藏 / 停用 / 暂停操作即可。
+3. **开始使用**：打开 CantaNeo，授予所需权限，选择目标应用并执行卸载 / 隐藏 / 停用 / 暂停操作即可。
 
 > \* **兼容性提示**：部分厂商定制系统（如 ColorOS 等）对个别核心系统包施加了额外策略保护，可能会拒绝隐藏或卸载请求。遇到此类应用时，可尝试切换权限通道或改用「暂停」模式。
 
 ## 版本命名规范
 
 - **应用内版本号**（系统「应用详情」与应用内「设置 (Settings)」页）：始终仅保留与上游同步的基础版本（如 `4.1.0`）。
-- **发行版与安装包文件名**：仅在 GitHub [发行版 (Releases)](https://github.com/ZhangYikiier/Canta/releases) 标签及 APK 文件名中使用两位补零后缀（如 `rc01`、`rc02` → `v4.1.0-rc01` / `canta-v4.1.0-rc01-release.apk`），以确保 GitHub 页面严格按版本顺序排列。
+- **发行版与安装包文件名**：仅在 GitHub [发行版 (Releases)](https://github.com/ZhangYikiier/CantaNeo/releases) 标签及 APK 文件名中使用两位补零后缀（如 `rc01`、`rc02` → `v4.1.0-rc01` / `cantaneo-v4.1.0-rc01-release.apk`），以确保 GitHub 页面严格按版本顺序排列。
 - 每次迭代都会持续递增 `versionCode`，确保旧版本可直接覆盖升级，无需卸载重装。
 
 ## 安装包校验
@@ -101,7 +101,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\canta-v4.1.0-rcXX-release.apk -Algorithm SHA256
+Get-FileHash .\cantaneo-v4.1.0-rcXX-release.apk -Algorithm SHA256
 ```
 
 ## 构建说明
@@ -125,7 +125,7 @@ Get-FileHash .\canta-v4.1.0-rcXX-release.apk -Algorithm SHA256
 
 ## 致谢与参考
 
-- [samolego/Canta](https://github.com/samolego/Canta) — 上游原版项目
+- [samolego/Canta](https://github.com/samolego/Canta) — 上游原版项目（CantaNeo 独立演化自该项目，遵循 LGPL-3.0 协议）
 - [iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku) & Dhizuku-API — Device Owner 权限共享框架
 - [Eynnzerr/TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner) — Dhizuku 权限调用参考
 - [303562915/unicanta](https://github.com/303562915/unicanta) — Canta 结合 Dhizuku 增强思路参考

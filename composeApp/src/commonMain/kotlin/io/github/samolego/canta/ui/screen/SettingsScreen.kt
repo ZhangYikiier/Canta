@@ -115,7 +115,7 @@ import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
 
-private const val CANTA_WEBSITE = "https://github.com/ZhangYikiier/Canta"
+private const val CANTA_WEBSITE = "https://github.com/ZhangYikiier/CantaNeo"
 
 @Composable
 fun SettingsScreen(
