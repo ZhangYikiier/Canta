@@ -191,12 +191,30 @@ object RootShell {
         }
     }
 
-    fun queryAllRestrictedStates(): Pair<Set<String>, Set<String>> {
+    fun queryAllStatesAndExtraRecords(knownPackages: Set<String>): RootDumpsysParser.DumpsysScanResult {
         return try {
-            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package packages")
+            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package p")
                 .redirectErrorStream(true)
                 .start()
-            val result = process.inputStream.bufferedReader().useLines { lines ->
+            val result = process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                RootDumpsysParser.parseAllStatesAndExtraRecords(lines, currentUserId, knownPackages)
+            }
+            if (!process.waitFor(15L, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+            }
+            result
+        } catch (e: Exception) {
+            LogUtils.w(TAG, "Root 全量扫描受控与隐藏包状态失败：${e.message}")
+            RootDumpsysParser.DumpsysScanResult(emptySet(), emptySet(), emptyMap())
+        }
+    }
+
+    fun queryAllRestrictedStates(): Pair<Set<String>, Set<String>> {
+        return try {
+            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package p")
+                .redirectErrorStream(true)
+                .start()
+            val result = process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
                 RootDumpsysParser.parseRestrictedStates(lines, currentUserId)
             }
             if (!process.waitFor(15L, TimeUnit.SECONDS)) {

@@ -72,6 +72,7 @@ android {
                 "/META-INF/native-image/**",
                 "/META-INF/version-control-info.textproto",
                 "DebugProbesKt.bin",
+                "kotlin/*.kotlin_builtins",
                 "kotlin/**/*.kotlin_builtins",
             )
         }

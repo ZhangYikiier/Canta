@@ -167,7 +167,10 @@ fun OpenSourceLicensesScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
-    val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+    val leftScrollState = rememberScrollState()
+    val showTopBlur by remember(scrollState, leftScrollState) {
+        derivedStateOf { scrollState.canScrollBackward || leftScrollState.canScrollBackward }
+    }
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
@@ -178,7 +181,6 @@ fun OpenSourceLicensesScreen(
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
-                val leftScrollState = rememberScrollState()
 
                 val projectLicenseCard: @Composable (Dp) -> Unit = { horizontalPadding ->
                     val projectCardShape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
@@ -274,7 +276,7 @@ fun OpenSourceLicensesScreen(
                                 .verticalScroll(leftScrollState)
                                 .padding(
                                     top = statusBarTop + 52.dp,
-                                    bottom = navBottom + 20.dp,
+                                    bottom = navBottom + 24.dp,
                                 ),
                         ) {
                             SaltSectionTitle(
@@ -295,7 +297,6 @@ fun OpenSourceLicensesScreen(
                                 ),
                         ) {
                             thirdPartyList(0.dp, 8.dp)
-                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
                 } else {

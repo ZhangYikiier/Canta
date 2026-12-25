@@ -1,11 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -13,11 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,14 +55,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,23 +67,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceIn
-import androidx.compose.ui.util.fastRoundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -135,7 +115,6 @@ import io.github.samolego.canta.generated.resources.telemetry_summary_counts
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
-import io.github.samolego.canta.ui.component.ExpressiveMotion
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
@@ -144,6 +123,7 @@ import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
 import io.github.samolego.canta.ui.component.SaltSectionTitle
 import io.github.samolego.canta.ui.component.ScreenTopBar
+import io.github.samolego.canta.ui.component.SegmentedPillSwitcher
 import io.github.samolego.canta.ui.component.SettingRowPosition
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
@@ -158,11 +138,9 @@ import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
 
 private enum class TelemetryInstallStatus {
     ACTIVE,
@@ -496,13 +474,13 @@ fun TelemetryCleanerScreen(
                                 }
                             }
 
-                            TelemetrySegmentedSwitcher(
-                                showAll = showAllVendors,
-                                matchedLabel = filteredMatchedLabel,
-                                allLabel = filteredAllLabel,
+                            SegmentedPillSwitcher(
+                                selectedIndex = if (showAllVendors) 1 else 0,
+                                labels = listOf(filteredMatchedLabel, filteredAllLabel),
+                                onSelect = { showAllVendors = it == 1 },
+                                height = 40.dp,
                                 isExpressive = isExpressive,
                                 isDark = isDark,
-                                onSelect = { showAllVendors = it },
                             )
 
                             @OptIn(ExperimentalLayoutApi::class)
@@ -1155,215 +1133,6 @@ private fun CompactPillButton(
                 fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.Medium,
                 color = if (isExpressive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
             )
-        }
-    }
-}
-
-@Composable
-private fun TelemetrySegmentedSwitcher(
-    showAll: Boolean,
-    matchedLabel: String,
-    allLabel: String,
-    isExpressive: Boolean,
-    isDark: Boolean,
-    onSelect: (Boolean) -> Unit,
-) {
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-    val labels = remember(matchedLabel, allLabel) { listOf(matchedLabel, allLabel) }
-    val selectedIndex = if (showAll) 1 else 0
-
-    if (!isExpressive) {
-        val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
-        val scope = rememberCoroutineScope()
-        val innerPadPx = with(density) { 3.dp.toPx() }
-        val tapSlopPx = with(density) { 10.dp.toPx() }
-        val settleSpring = remember { spring<Float>(dampingRatio = 0.82f, stiffness = 520f) }
-
-        val activeTextColor = if (isDark) Color.White else Color.Black
-        val inactiveTextColor = if (isDark) Color(0xFF98989F) else Color(0xFF6C6C70)
-        val trackColor = Color(0xFF787880).copy(alpha = if (isDark) 0.24f else 0.12f)
-        val trackBorderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
-        val pillColor = if (isDark) Color(0xFF48484A) else Color.White
-        val pillBorderColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.05f)
-
-        val position = remember { Animatable(selectedIndex.toFloat()) }
-        var committedIndex by remember { mutableIntStateOf(selectedIndex) }
-        var lastHapticSlot by remember { mutableIntStateOf(selectedIndex) }
-        var tabWidthPx by remember { mutableFloatStateOf(1f) }
-        val currentOnSelect by rememberUpdatedState(onSelect)
-
-        fun fingerToSlot(x: Float): Float {
-            val raw = (x - innerPadPx) / tabWidthPx.coerceAtLeast(1f) - 0.5f
-            val mapped = if (isLtr) raw else 1f - raw
-            return mapped.fastCoerceIn(0f, 1f)
-        }
-
-        LaunchedEffect(selectedIndex) {
-            if (selectedIndex != committedIndex) {
-                committedIndex = selectedIndex
-                lastHapticSlot = selectedIndex
-                position.animateTo(selectedIndex.toFloat(), settleSpring)
-            }
-        }
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .clip(CAPSULE_SHAPE)
-                .background(trackColor)
-                .border(0.75.dp, trackBorderColor, CAPSULE_SHAPE)
-                .pointerInput(isLtr) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val startX = down.position.x
-                        var hasDragged = false
-                        var pointerId = down.id
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == pointerId }
-                                ?: event.changes.firstOrNull()
-                                ?: break
-                            pointerId = change.id
-                            if (!change.pressed) break
-                            if (!hasDragged && abs(change.position.x - startX) > tapSlopPx) {
-                                hasDragged = true
-                            }
-                            if (hasDragged) {
-                                change.consume()
-                                val slot = fingerToSlot(change.position.x)
-                                val rounded = slot.fastRoundToInt()
-                                if (rounded != lastHapticSlot) {
-                                    lastHapticSlot = rounded
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                    position.snapTo(slot)
-                                }
-                            }
-                        }
-                        val targetIndex = if (!hasDragged) {
-                            val raw = if (isLtr) {
-                                (startX - innerPadPx) / tabWidthPx.coerceAtLeast(1f)
-                            } else {
-                                2f - (startX - innerPadPx) / tabWidthPx.coerceAtLeast(1f)
-                            }
-                            raw.toInt().fastCoerceIn(0, 1)
-                        } else {
-                            position.value.fastRoundToInt().fastCoerceIn(0, 1)
-                        }
-                        if (!hasDragged && targetIndex != committedIndex) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        committedIndex = targetIndex
-                        lastHapticSlot = targetIndex
-                        scope.launch { position.animateTo(targetIndex.toFloat(), settleSpring) }
-                        currentOnSelect(targetIndex == 1)
-                    }
-                }
-                .padding(3.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            val maxWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-            val computedTabWidthPx = (maxWidthPx / 2f).coerceAtLeast(1f)
-            val halfWidthDp = with(density) { computedTabWidthPx.toDp() }
-            tabWidthPx = computedTabWidthPx
-            val indicatorX = if (isLtr) position.value * computedTabWidthPx else (1f - position.value) * computedTabWidthPx
-
-            Surface(
-                modifier = Modifier
-                    .width(halfWidthDp)
-                    .fillMaxHeight()
-                    .graphicsLayer { translationX = indicatorX },
-                shape = CAPSULE_SHAPE,
-                color = pillColor,
-                border = BorderStroke(0.5.dp, pillBorderColor),
-                tonalElevation = 0.dp,
-                shadowElevation = if (isDark) 1.dp else 2.dp,
-            ) {}
-
-            Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                labels.forEachIndexed { index, label ->
-                    val activeWeight = (1f - abs(position.value - index)).fastCoerceIn(0f, 1f)
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (activeWeight >= 0.5f) FontWeight.SemiBold else FontWeight.Medium,
-                            color = lerpColor(inactiveTextColor, activeTextColor, activeWeight),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-        return
-    }
-
-    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-    val indicatorColor = MaterialTheme.colorScheme.secondaryContainer
-    val activeTextColor = MaterialTheme.colorScheme.onSecondaryContainer
-    val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .clip(CAPSULE_SHAPE)
-            .background(trackColor)
-            .padding(3.dp),
-    ) {
-        val totalWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val halfWidthPx = totalWidthPx / 2f
-        val halfWidthDp = with(density) { halfWidthPx.toDp() }
-        val indicatorProgress by animateFloatAsState(
-            targetValue = selectedIndex.toFloat(),
-            animationSpec = ExpressiveMotion.SpatialSpring,
-            label = "telemetryFilterIndicator",
-        )
-        Box(
-            modifier = Modifier
-                .width(halfWidthDp)
-                .fillMaxHeight()
-                .graphicsLayer { translationX = indicatorProgress * halfWidthPx }
-                .clip(CAPSULE_SHAPE)
-                .background(indicatorColor),
-        )
-        Row(modifier = Modifier.fillMaxSize()) {
-            labels.forEachIndexed { index, label ->
-                val isSelected = selectedIndex == index
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) activeTextColor else inactiveTextColor,
-                    animationSpec = tween(durationMillis = 160),
-                    label = "telemetryFilterTextColor",
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CAPSULE_SHAPE)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = {
-                                if (index != selectedIndex) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelect(index == 1)
-                                }
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = textColor,
-                        maxLines = 1,
-                    )
-                }
-            }
         }
     }
 }

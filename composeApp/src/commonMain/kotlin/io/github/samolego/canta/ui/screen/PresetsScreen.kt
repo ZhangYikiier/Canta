@@ -492,7 +492,7 @@ fun PresetsScreen(
                     PresetOverviewDialog(
                         preset = livePreset,
                         allApps = appListViewModel.apps,
-                        iconFor = { pkg -> appListViewModel.appIcons[pkg] },
+                        iconFor = appListViewModel::iconForPackage,
                         onDismiss = { overviewPresetUuid = null },
                         onChangeAppAction = { pkg, nextAction ->
                             presetViewModel.setPresetAppAction(
@@ -518,7 +518,7 @@ fun PresetsScreen(
                 ApplyPresetDiffDialog(
                     report = report,
                     allApps = appListViewModel.apps,
-                    iconFor = { pkg -> appListViewModel.appIcons[pkg] },
+                    iconFor = appListViewModel::iconForPackage,
                     shizukuAuthorized = shizukuAuthorized,
                     dhizukuAuthorized = dhizukuAuthorized,
                     rootAuthorized = rootAuthorized,

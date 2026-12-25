@@ -253,13 +253,16 @@ class AndroidCantaHandler(
         } else {
             emptySet<String>() to emptySet()
         }
-        val (rootHidden, rootSuspended) = if (isRootActive) {
-            runCatching { RootShell.queryAllRestrictedStates() }
-                .onFailure { LogUtils.w(TAG, "查询 Root 受控状态失败：$it") }
-                .getOrDefault(emptySet<String>() to emptySet<String>())
+        val foundPackages = raw.mapTo(HashSet(raw.size)) { it.first.packageName }
+        val rootScan = if (isRootActive) {
+            runCatching { RootShell.queryAllStatesAndExtraRecords(foundPackages) }
+                .onFailure { LogUtils.w(TAG, "查询 Root 受控状态与隐藏包失败：$it") }
+                .getOrNull()
         } else {
-            emptySet<String>() to emptySet<String>()
+            null
         }
+        val rootHidden = rootScan?.hiddenPackages.orEmpty()
+        val rootSuspended = rootScan?.suspendedPackages.orEmpty()
 
         val baseList = raw.map { (details, _) ->
             val pkg = details.packageName
@@ -269,17 +272,44 @@ class AndroidCantaHandler(
             )
             AppInfo(enriched)
         }
-        val foundPackages = baseList.mapTo(HashSet(baseList.size)) { it.packageName }
-        val missingTelemetry = TelemetryCatalog.packageNames - foundPackages
-        val cloaked = if (missingTelemetry.isNotEmpty()) {
-            probeCloakedPackages(missingTelemetry)
-        } else {
-            emptyMap()
+
+        // Discover ALL OEM-cloaked packages missing from regular getInstalledPackages(),
+        // reusing the single Root `dumpsys package p` pass when Root is active.
+        val cloakedRecords: Map<String, PackageDetails> = when {
+            rootScan != null -> buildMap {
+                rootScan.extraRecords.forEach { (pkg, record) ->
+                    put(pkg, dumpsysRecordToPackageDetails(pkg, record))
+                }
+                for (pkg in TelemetryCatalog.packageNames - foundPackages - keys) {
+                    packageManager.getInfoForPackage(pkg)?.toPackageDetails(packageManager)?.let { put(pkg, it) }
+                }
+            }
+            isShizukuUsable() -> buildMap {
+                val extra = shizukuOperations.streamPackagesDump { lines ->
+                    RootDumpsysParser.parsePackageRecords(
+                        lines = lines,
+                        userId = ShizukuServices.userId,
+                        excludePackages = foundPackages,
+                    )
+                }.orEmpty()
+                extra.forEach { (pkg, record) ->
+                    put(pkg, dumpsysRecordToPackageDetails(pkg, record))
+                }
+                for (pkg in TelemetryCatalog.packageNames - foundPackages - keys) {
+                    packageManager.getInfoForPackage(pkg)?.toPackageDetails(packageManager)?.let { put(pkg, it) }
+                }
+            }
+            else -> buildMap {
+                for (pkg in TelemetryCatalog.packageNames - foundPackages) {
+                    packageManager.getInfoForPackage(pkg)?.toPackageDetails(packageManager)?.let { put(pkg, it) }
+                }
+            }
         }
-        if (cloaked.isEmpty()) {
+
+        if (cloakedRecords.isEmpty()) {
             baseList
         } else {
-            baseList + cloaked.values.map { details ->
+            baseList + cloakedRecords.values.map { details ->
                 val pkg = details.packageName
                 AppInfo(
                     details.copy(
@@ -289,6 +319,39 @@ class AndroidCantaHandler(
                 )
             }
         }
+    }
+
+    private fun dumpsysRecordToPackageDetails(
+        packageName: String,
+        record: RootDumpsysParser.DumpsysPackageRecord,
+    ): PackageDetails {
+        val telemetryLabel = TelemetryCatalog.all.firstOrNull { it.packageName == packageName }?.displayName
+        val label = telemetryLabel
+            ?: runCatching {
+                packageManager.getInfoForPackage(packageName)?.applicationInfo?.loadLabel(packageManager)?.toString()
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: packageName
+        val apkSize = if (record.codePath.isNotBlank()) {
+            runCatching {
+                val path = File(record.codePath)
+                if (path.isFile) path.length()
+                else path.listFiles()?.filter { it.extension == "apk" }?.sumOf { it.length() } ?: 0L
+            }.getOrDefault(0L)
+        } else {
+            0L
+        }
+        return PackageDetails(
+            packageName = packageName,
+            label = label,
+            versionName = record.versionName,
+            versionCode = record.versionCode,
+            disabled = record.disabled,
+            apkSize = apkSize,
+            isSystem = record.isSystem,
+            installed = record.installed,
+            hidden = record.hidden,
+            suspended = record.suspended,
+        )
     }
 
     /**
@@ -310,35 +373,12 @@ class AndroidCantaHandler(
         val records = when {
             isRootActive -> RootShell.queryPackageRecords(stillMissing)
             isShizukuUsable() -> shizukuOperations.streamPackagesDump { lines ->
-                RootDumpsysParser.parsePackageRecords(lines, ShizukuServices.userId, stillMissing)
+                RootDumpsysParser.parsePackageRecords(lines, ShizukuServices.userId, filterPackages = stillMissing)
             }.orEmpty()
             else -> emptyMap()
         }
-        if (records.isNotEmpty()) {
-            val labelByPkg = TelemetryCatalog.all.associate { it.packageName to it.displayName }
-            records.forEach { (pkg, record) ->
-                val apkSize = if (record.codePath.isNotBlank()) {
-                    runCatching {
-                        val path = File(record.codePath)
-                        if (path.isFile) path.length()
-                        else path.listFiles()?.filter { it.extension == "apk" }?.sumOf { it.length() } ?: 0L
-                    }.getOrDefault(0L)
-                } else {
-                    0L
-                }
-                found[pkg] = PackageDetails(
-                    packageName = pkg,
-                    label = labelByPkg[pkg] ?: pkg,
-                    versionName = record.versionName,
-                    versionCode = record.versionCode,
-                    disabled = record.disabled,
-                    apkSize = apkSize,
-                    isSystem = record.isSystem,
-                    installed = record.installed,
-                    hidden = record.hidden,
-                    suspended = record.suspended,
-                )
-            }
+        records.forEach { (pkg, record) ->
+            found[pkg] = dumpsysRecordToPackageDetails(pkg, record)
         }
         return found
     }

@@ -96,4 +96,41 @@ class RootDumpsysParserTest {
         assertTrue(dis.installed)
         assertTrue(dis.disabled)
     }
+
+    @Test
+    fun parseAllStatesAndExtraRecordsFiltersPhantomAndFindsAllCloakedApps() {
+        val sample = sequenceOf(
+            "Packages:",
+            "  Package [com.known.hidden] (111):",
+            "    flags=[ SYSTEM ]",
+            "    User 0: installed=true hidden=true suspended=false enabled=0",
+            "  Package [com.cloaked.extra] (222):",
+            "    codePath=/product/app/Extra",
+            "    versionCode=42 minSdk=28 targetSdk=37",
+            "    versionName=2.0",
+            "    flags=[ UPDATED_SYSTEM_APP ]",
+            "    User 0: installed=true hidden=false suspended=true enabled=0",
+            "  Package [com.deleted.phantom] (333):",
+            "    pkg=null",
+            "    codePath=/data/app/gone",
+            "    User 0: installed=false hidden=false suspended=false enabled=0",
+            "Hidden system packages:",
+            "  Package [com.known.hidden] (444):",
+            "    User 0: installed=true hidden=false suspended=true enabled=0",
+        )
+
+        val scan = RootDumpsysParser.parseAllStatesAndExtraRecords(
+            lines = sample,
+            userId = 0,
+            knownPackages = setOf("com.known.hidden"),
+        )
+        assertEquals(setOf("com.known.hidden"), scan.hiddenPackages)
+        assertEquals(setOf("com.cloaked.extra"), scan.suspendedPackages)
+        assertEquals(setOf("com.cloaked.extra"), scan.extraRecords.keys)
+        val extra = scan.extraRecords.getValue("com.cloaked.extra")
+        assertTrue(extra.isSystem)
+        assertTrue(extra.installed)
+        assertTrue(extra.suspended)
+        assertEquals("2.0", extra.versionName)
+    }
 }

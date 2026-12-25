@@ -22,6 +22,12 @@ object RootDumpsysParser {
         val codePath: String,
     )
 
+    data class DumpsysScanResult(
+        val hiddenPackages: Set<String>,
+        val suspendedPackages: Set<String>,
+        val extraRecords: Map<String, DumpsysPackageRecord>,
+    )
+
     /**
      * Parses `dumpsys package` lines for [userId], returning `(hiddenPackages, suspendedPackages)`.
      */
@@ -33,6 +39,7 @@ object RootDumpsysParser {
 
         for (rawLine in lines) {
             val line = rawLine.trim()
+            if (line == "Hidden system packages:") break
             if (line.startsWith("Package [")) {
                 val closeIdx = line.indexOf(']')
                 currentPkg = if (closeIdx > 9) line.substring(9, closeIdx) else null
@@ -50,17 +57,55 @@ object RootDumpsysParser {
 
     /**
      * Streams `dumpsys package p` output to extract full per-package records for [userId].
-     * Stops at `Hidden system packages:` so factory copies never overwrite active records.
+     * Filters out deleted phantom records (`pkg=null` and `installed=false`), recognizes both
+     * `SYSTEM` and `UPDATED_SYSTEM_APP`, and stops at `Hidden system packages:`.
      */
     fun parsePackageRecords(
         lines: Sequence<String>,
         userId: Int,
         filterPackages: Set<String>? = null,
-    ): Map<String, DumpsysPackageRecord> {
+        excludePackages: Set<String> = emptySet(),
+    ): Map<String, DumpsysPackageRecord> =
+        parseInternal(
+            lines = lines,
+            userId = userId,
+            collectRestricted = false,
+            filterPackages = filterPackages,
+            excludePackages = excludePackages,
+        ).extraRecords
+
+    /**
+     * Single-pass streaming parser over `dumpsys package p`: collects `(hidden, suspended)`
+     * restricted states across ALL packages AND full records for every active package not in
+     * [knownPackages] (so OEM-cloaked packages beyond any static checklist are discovered too).
+     */
+    fun parseAllStatesAndExtraRecords(
+        lines: Sequence<String>,
+        userId: Int,
+        knownPackages: Set<String>,
+    ): DumpsysScanResult =
+        parseInternal(
+            lines = lines,
+            userId = userId,
+            collectRestricted = true,
+            filterPackages = null,
+            excludePackages = knownPackages,
+        )
+
+    private fun parseInternal(
+        lines: Sequence<String>,
+        userId: Int,
+        collectRestricted: Boolean,
+        filterPackages: Set<String>?,
+        excludePackages: Set<String>,
+    ): DumpsysScanResult {
+        val hiddenSet = mutableSetOf<String>()
+        val suspendedSet = mutableSetOf<String>()
         val results = mutableMapOf<String, DumpsysPackageRecord>()
         val userPrefix = "User $userId:"
 
         var currentPkg: String? = null
+        var wantRecord = false
         var versionName = ""
         var versionCode = 0L
         var codePath = ""
@@ -69,25 +114,31 @@ object RootDumpsysParser {
         var hidden = false
         var suspended = false
         var disabled = false
+        var pkgNull = false
         var hasUserState = false
         var hasMetadata = false
 
         fun flushCurrent() {
             val pkg = currentPkg ?: return
-            if ((filterPackages == null || pkg in filterPackages) && (hasUserState || hasMetadata)) {
-                results[pkg] = DumpsysPackageRecord(
-                    packageName = pkg,
-                    versionName = versionName,
-                    versionCode = versionCode,
-                    isSystem = isSystem,
-                    installed = if (hasUserState) installed else true,
-                    hidden = hidden,
-                    suspended = suspended,
-                    disabled = disabled,
-                    codePath = codePath,
-                )
+            if (wantRecord && (hasUserState || hasMetadata)) {
+                val effectiveInstalled = if (hasUserState) installed else true
+                // Skip deleted phantom records whose APK is gone (`pkg=null` and not installed).
+                if (!(pkgNull && !effectiveInstalled)) {
+                    results[pkg] = DumpsysPackageRecord(
+                        packageName = pkg,
+                        versionName = versionName,
+                        versionCode = versionCode,
+                        isSystem = isSystem,
+                        installed = effectiveInstalled,
+                        hidden = hidden,
+                        suspended = suspended,
+                        disabled = disabled,
+                        codePath = codePath,
+                    )
+                }
             }
             currentPkg = null
+            wantRecord = false
         }
 
         for (rawLine in lines) {
@@ -100,23 +151,36 @@ object RootDumpsysParser {
                 flushCurrent()
                 val closeIdx = line.indexOf(']')
                 val pkg = if (closeIdx > 9) line.substring(9, closeIdx) else null
-                if (pkg != null && (filterPackages == null || pkg in filterPackages)) {
-                    currentPkg = pkg
-                    versionName = ""
-                    versionCode = 0L
-                    codePath = ""
-                    isSystem = false
-                    installed = false
-                    hidden = false
-                    suspended = false
-                    disabled = false
-                    hasUserState = false
-                    hasMetadata = false
+                if (pkg != null) {
+                    val recordMatch = (filterPackages == null || pkg in filterPackages) && pkg !in excludePackages
+                    if (collectRestricted || recordMatch) {
+                        currentPkg = pkg
+                        wantRecord = recordMatch
+                        versionName = ""
+                        versionCode = 0L
+                        codePath = ""
+                        isSystem = false
+                        installed = false
+                        hidden = false
+                        suspended = false
+                        disabled = false
+                        pkgNull = false
+                        hasUserState = false
+                        hasMetadata = false
+                    }
                 }
                 continue
             }
-            if (currentPkg == null) continue
+            val pkg = currentPkg ?: continue
+            if (collectRestricted && line.startsWith(userPrefix)) {
+                if (line.contains("hidden=true")) hiddenSet.add(pkg)
+                if (line.contains("suspended=true")) suspendedSet.add(pkg)
+            }
+            if (!wantRecord) continue
             when {
+                line == "pkg=null" -> {
+                    pkgNull = true
+                }
                 line.startsWith("versionCode=") -> {
                     val token = line.removePrefix("versionCode=").substringBefore(' ')
                     versionCode = token.toLongOrNull() ?: versionCode
@@ -132,7 +196,7 @@ object RootDumpsysParser {
                 }
                 line.startsWith("flags=[") || line.startsWith("pkgFlags=[") -> {
                     val inside = line.substringAfter('[').substringBefore(']')
-                    if (inside.split(Regex("""\s+""")).any { it == "SYSTEM" }) {
+                    if (inside.split(Regex("""\s+""")).any { it == "SYSTEM" || it == "UPDATED_SYSTEM_APP" }) {
                         isSystem = true
                     }
                     hasMetadata = true
@@ -149,6 +213,10 @@ object RootDumpsysParser {
             }
         }
         flushCurrent()
-        return results
+        return DumpsysScanResult(
+            hiddenPackages = hiddenSet,
+            suspendedPackages = suspendedSet,
+            extraRecords = results,
+        )
     }
 }

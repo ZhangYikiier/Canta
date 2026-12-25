@@ -241,7 +241,8 @@ class PackageOperations(
 
     /**
      * Streams `dumpsys package p` through the privileged binder into [consumer].
-     * Used to detect OEM-cloaked packages hidden from regular `PackageManager` queries.
+     * Uses a hard timeout that closes the read end immediately (forcing EPIPE on
+     * a blocked remote writer) so stalled ROM services never wedge background threads.
      */
     fun <T> streamPackagesDump(consumer: (Sequence<String>) -> T): T? {
         return try {
@@ -259,11 +260,26 @@ class PackageOperations(
                 isDaemon = true
                 start()
             }
-            val result = ParcelFileDescriptor.AutoCloseInputStream(readEnd).bufferedReader(Charsets.UTF_8).useLines { lines ->
-                consumer(lines)
+            val readerTask = FutureTask<T> {
+                ParcelFileDescriptor.AutoCloseInputStream(readEnd).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    consumer(lines)
+                }
             }
-            dumpThread.join(15_000L)
-            result
+            val readerThread = Thread(readerTask, "canta-pm-dump-reader").apply {
+                isDaemon = true
+                start()
+            }
+            try {
+                readerTask.get(15L, TimeUnit.SECONDS)
+            } catch (_: TimeoutException) {
+                Log.w(TAG, "streamPackagesDump timed out after 15s")
+                runCatching { readEnd.close() }
+                null
+            } finally {
+                readerThread.interrupt()
+                dumpThread.interrupt()
+                runCatching { readEnd.close() }
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "streamPackagesDump failed: ${t.message}")
             null
