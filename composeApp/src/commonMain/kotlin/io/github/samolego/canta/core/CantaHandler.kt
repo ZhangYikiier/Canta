@@ -143,6 +143,13 @@ interface CantaHandler {
     val dhizukuStatus: PrivilegeStatus
         get() = PrivilegeStatus.NOT_AVAILABLE
 
+    /** Whether Dhizuku mode is currently enabled and authorized. */
+    val isDhizukuActive: Boolean
+        get() = dhizukuStatus == PrivilegeStatus.ACTIVE
+
+    /** Synchronizes the persisted Dhizuku mode toggle into the handler. */
+    fun setDhizukuModeEnabled(enabled: Boolean) {}
+
     /** Requests Dhizuku permission if available, returning whether authorization succeeded. */
     suspend fun requestDhizukuAuthorization(): Boolean = false
 

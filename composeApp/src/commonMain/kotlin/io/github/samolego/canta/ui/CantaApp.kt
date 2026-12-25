@@ -58,6 +58,7 @@ import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
 import io.github.samolego.canta.generated.resources.dhizuku_permission_granted
+import io.github.samolego.canta.generated.resources.dhizuku_status_not_available
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
 import io.github.samolego.canta.generated.resources.preset_edit_saved_summary
 import io.github.samolego.canta.generated.resources.preset_save_error
@@ -346,38 +347,51 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                         },
                         supportsDhizuku = handler.supportsDhizuku,
                         dhizukuStatus = dhizukuStatus,
-                        onDhizukuClick = {
+                        onDhizukuModeToggle = { enabled ->
                             coroutineScope.launch {
-                                when (dhizukuStatus) {
-                                    PrivilegeStatus.ACTIVE -> {
-                                        if (!platform.openDhizukuApp()) {
-                                            platform.openUrl(DHIZUKU_GITHUB_URL)
-                                        }
-                                    }
-                                    PrivilegeStatus.NOT_AUTHORIZED -> {
-                                        val granted = handler.requestDhizukuAuthorization()
-                                        dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
-                                        if (granted) {
+                                if (enabled) {
+                                    val current = withContext(Dispatchers.IO) { handler.dhizukuStatus }
+                                    dhizukuStatus = current
+                                    when (current) {
+                                        PrivilegeStatus.ACTIVE -> {
+                                            settingsViewModel.saveDhizukuModeEnabled(true)
+                                            handler.setDhizukuModeEnabled(true)
                                             appListViewModel.loadApps()
+                                            platform.showMessage(getString(Res.string.dhizuku_permission_granted))
                                         }
-                                        platform.showMessage(
-                                            getString(
-                                                if (granted) Res.string.dhizuku_permission_granted
-                                                else Res.string.dhizuku_permission_denied
+                                        PrivilegeStatus.NOT_AUTHORIZED -> {
+                                            val granted = handler.requestDhizukuAuthorization()
+                                            settingsViewModel.saveDhizukuModeEnabled(granted)
+                                            handler.setDhizukuModeEnabled(granted)
+                                            dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
+                                            if (granted) {
+                                                appListViewModel.loadApps()
+                                            }
+                                            platform.showMessage(
+                                                getString(
+                                                    if (granted) Res.string.dhizuku_permission_granted
+                                                    else Res.string.dhizuku_permission_denied
+                                                )
                                             )
-                                        )
-                                    }
-                                    PrivilegeStatus.NOT_RUNNING -> {
-                                        platform.showMessage(getString(Res.string.dhizuku_status_not_running))
-                                        if (!platform.openDhizukuApp()) {
-                                            platform.openUrl(DHIZUKU_GITHUB_URL)
+                                        }
+                                        PrivilegeStatus.NOT_RUNNING -> {
+                                            platform.showMessage(getString(Res.string.dhizuku_status_not_running))
+                                            if (!platform.openDhizukuApp()) {
+                                                platform.openUrl(DHIZUKU_GITHUB_URL)
+                                            }
+                                        }
+                                        PrivilegeStatus.NOT_AVAILABLE -> {
+                                            platform.showMessage(getString(Res.string.dhizuku_status_not_available))
+                                            if (!platform.openDhizukuApp()) {
+                                                platform.openUrl(DHIZUKU_GITHUB_URL)
+                                            }
                                         }
                                     }
-                                    PrivilegeStatus.NOT_AVAILABLE -> {
-                                        if (!platform.openDhizukuApp()) {
-                                            platform.openUrl(DHIZUKU_GITHUB_URL)
-                                        }
-                                    }
+                                } else {
+                                    settingsViewModel.saveDhizukuModeEnabled(false)
+                                    handler.setDhizukuModeEnabled(false)
+                                    dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
+                                    appListViewModel.loadApps()
                                 }
                             }
                         },
@@ -412,7 +426,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                         val statuses = withContext(Dispatchers.IO) {
                             Triple(
                                 handler.isShizukuActive,
-                                handler.dhizukuStatus == PrivilegeStatus.ACTIVE,
+                                handler.isDhizukuActive,
                                 handler.isRootActive,
                             )
                         }

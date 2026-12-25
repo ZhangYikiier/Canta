@@ -61,6 +61,9 @@ class AndroidCantaHandler(
     @Volatile
     private var shizukuModeEnabled: Boolean = true
 
+    @Volatile
+    private var dhizukuModeEnabled: Boolean = true
+
     init {
         if (settings != null) {
             handlerScope.launch {
@@ -76,10 +79,17 @@ class AndroidCantaHandler(
                     shizukuModeEnabled = enabled
                 }
             }
+            handlerScope.launch {
+                settings.dhizukuModeEnabledFlow.collect { enabled ->
+                    dhizukuModeEnabled = enabled
+                }
+            }
         }
     }
 
     private fun isShizukuUsable(): Boolean = shizukuModeEnabled && ShizukuPermission.isCantaAuthorized()
+
+    private fun isDhizukuUsable(): Boolean = dhizukuModeEnabled && DhizukuPermission.isAuthorized()
 
     private val packageManager: PackageManager get() = context.packageManager
 
@@ -113,7 +123,7 @@ class AndroidCantaHandler(
     private var packages: List<Pair<PackageDetails, ApplicationInfo?>> = emptyList()
 
     override val isAuthorized: Boolean
-        get() = isRootActive || isShizukuUsable() || DhizukuPermission.isAuthorized()
+        get() = isRootActive || isShizukuUsable() || isDhizukuUsable()
 
     override val privilegeStatus: PrivilegeStatus
         get() = ShizukuPermission.privilegeStatus(packageManager)
@@ -158,8 +168,20 @@ class AndroidCantaHandler(
     override val dhizukuStatus: PrivilegeStatus
         get() = DhizukuPermission.privilegeStatus(packageManager)
 
-    override suspend fun requestDhizukuAuthorization(): Boolean =
-        DhizukuPermission.requestPermission()
+    override val isDhizukuActive: Boolean
+        get() = isDhizukuUsable()
+
+    override fun setDhizukuModeEnabled(enabled: Boolean) {
+        dhizukuModeEnabled = enabled
+    }
+
+    override suspend fun requestDhizukuAuthorization(): Boolean {
+        val granted = DhizukuPermission.requestPermission()
+        if (granted) {
+            dhizukuModeEnabled = true
+        }
+        return granted
+    }
 
     override suspend fun loadApps(): List<AppInfo> = withContext(packageDispatcher) {
         // Reading labels loads each app's resources, which is slow on a cold
@@ -168,11 +190,15 @@ class AndroidCantaHandler(
             .map { info -> async { readSafely(info) { info.toPackageDetails(packageManager) to info.applicationInfo } } }
             .awaitAll()
             .filterNotNull()
-        val (dpmHidden, dpmSuspended) = runCatching {
-            DhizukuDevicePolicy.queryRestrictedStates(context, raw.map { it.first.packageName })
-        }.onFailure {
-            LogUtils.w(TAG, "查询 Dhizuku 受控状态失败：$it")
-        }.getOrDefault(emptySet<String>() to emptySet<String>())
+        val (dpmHidden, dpmSuspended) = if (isDhizukuUsable()) {
+            runCatching {
+                DhizukuDevicePolicy.queryRestrictedStates(context, raw.map { it.first.packageName })
+            }.onFailure {
+                LogUtils.w(TAG, "查询 Dhizuku 受控状态失败：$it")
+            }.getOrDefault(emptySet<String>() to emptySet<String>())
+        } else {
+            emptySet<String>() to emptySet()
+        }
         val (rootHidden, rootSuspended) = if (isRootActive) {
             runCatching { RootShell.queryAllRestrictedStates() }
                 .onFailure { LogUtils.w(TAG, "查询 Root 受控状态失败：$it") }
@@ -225,7 +251,7 @@ class AndroidCantaHandler(
             packageNames.forEach { packageName ->
                 if (isRootActive) {
                     val rootRes = RootShell.uninstall(packageManager, packageName, resetToFactory)
-                    if (rootRes.success || (!isShizukuUsable() && !DhizukuPermission.isAuthorized())) {
+                    if (rootRes.success || (!isShizukuUsable() && !isDhizukuUsable())) {
                         emit(rootRes)
                         return@forEach
                     }
@@ -235,7 +261,7 @@ class AndroidCantaHandler(
                     DualChannelPrivilege.executeWithFallback(
                         packageName = packageName,
                         isShizukuAuthorized = { isShizukuUsable() },
-                        isDhizukuAuthorized = { DhizukuPermission.isAuthorized() },
+                        isDhizukuAuthorized = { isDhizukuUsable() },
                         runShizuku = { shizukuOperations.uninstall(packageName, resetToFactory) },
                         runDhizuku = {
                             dhizukuOperations()?.uninstall(packageName, resetToFactory)
@@ -259,7 +285,7 @@ class AndroidCantaHandler(
             packageNames.forEach { packageName ->
                 if (isRootActive) {
                     val rootRes = RootShell.reinstall(packageManager, packageName)
-                    if (rootRes.success || (!isShizukuUsable() && !DhizukuPermission.isAuthorized())) {
+                    if (rootRes.success || (!isShizukuUsable() && !isDhizukuUsable())) {
                         emit(rootRes)
                         return@forEach
                     }
@@ -269,7 +295,7 @@ class AndroidCantaHandler(
                     DualChannelPrivilege.executeWithFallback(
                         packageName = packageName,
                         isShizukuAuthorized = { isShizukuUsable() },
-                        isDhizukuAuthorized = { DhizukuPermission.isAuthorized() },
+                        isDhizukuAuthorized = { isDhizukuUsable() },
                         runShizuku = { shizukuOperations.reinstall(packageName) },
                         runDhizuku = { DhizukuDevicePolicy.reinstall(context, packageName) },
                         onFallback = { failure ->
@@ -285,13 +311,24 @@ class AndroidCantaHandler(
             packageNames.forEach { packageName ->
                 if (isRootActive) {
                     val rootRes = RootShell.setHidden(packageManager, packageName, hidden)
-                    if (rootRes.success || !DhizukuPermission.isAuthorized()) {
+                    if (rootRes.success || !isDhizukuUsable()) {
                         emit(rootRes)
                         return@forEach
                     }
                     LogUtils.i(TAG, "Root 隐藏=$hidden「$packageName」失败（${rootRes.message}），正在回退至 Dhizuku")
                 }
-                emit(DhizukuDevicePolicy.setHidden(context, packageName, hidden))
+                if (!isDhizukuUsable()) {
+                    emit(
+                        OperationResult(
+                            packageName = packageName,
+                            success = false,
+                            status = OperationResult.STATUS_NO_RESULT,
+                            message = "隐藏或取消隐藏应用需要 Dhizuku 或 Root 权限",
+                        )
+                    )
+                } else {
+                    emit(DhizukuDevicePolicy.setHidden(context, packageName, hidden))
+                }
             }
         }.flowOn(Dispatchers.IO)
 
@@ -326,7 +363,7 @@ class AndroidCantaHandler(
             packageNames.forEach { packageName ->
                 if (isRootActive) {
                     val rootRes = RootShell.setSuspended(packageManager, packageName, suspended)
-                    if (rootRes.success || (!isShizukuUsable() && !DhizukuPermission.isAuthorized())) {
+                    if (rootRes.success || (!isShizukuUsable() && !isDhizukuUsable())) {
                         emit(rootRes)
                         return@forEach
                     }
@@ -336,7 +373,7 @@ class AndroidCantaHandler(
                     DualChannelPrivilege.executeSuspend(
                         packageName = packageName,
                         isShizukuAuthorized = { isShizukuUsable() },
-                        isDhizukuAuthorized = { DhizukuPermission.isAuthorized() },
+                        isDhizukuAuthorized = { isDhizukuUsable() },
                         runDhizuku = { DhizukuDevicePolicy.setSuspended(context, packageName, suspended) },
                         runShizuku = { shizukuOperations.setSuspendedViaShell(packageName, suspended) },
                         onFallback = { failure ->
@@ -362,7 +399,7 @@ class AndroidCantaHandler(
                         return@forEach
                     }
                     val suspendRes = RootShell.setSuspended(packageManager, packageName, suspended = true)
-                    if (suspendRes.success || (!isShizukuUsable() && !DhizukuPermission.isAuthorized())) {
+                    if (suspendRes.success || (!isShizukuUsable() && !isDhizukuUsable())) {
                         emit(suspendRes)
                         return@forEach
                     }
@@ -372,7 +409,7 @@ class AndroidCantaHandler(
                     DualChannelPrivilege.executeFreeze(
                         packageName = packageName,
                         isShizukuAuthorized = { isShizukuUsable() },
-                        isDhizukuAuthorized = { DhizukuPermission.isAuthorized() },
+                        isDhizukuAuthorized = { isDhizukuUsable() },
                         runHide = { DhizukuDevicePolicy.setHidden(context, packageName, hidden = true) },
                         runDisable = { shizukuOperations.setDisabled(packageName, disabled = true) },
                         runSuspendDhizuku = { DhizukuDevicePolicy.setSuspended(context, packageName, suspended = true) },
@@ -395,7 +432,7 @@ class AndroidCantaHandler(
     private fun unfreezeSingle(packageName: String): OperationResult {
         val details = packageManager.getInfoForPackage(packageName)?.toPackageDetails(packageManager)
         val rootReady = isRootActive
-        val dhizukuReady = DhizukuPermission.isAuthorized()
+        val dhizukuReady = isDhizukuUsable()
         val shizukuReady = isShizukuUsable()
         val (dpmHidden, dpmSuspended) = if (dhizukuReady) {
             DhizukuDevicePolicy.queryRestrictedStates(context, listOf(packageName))
@@ -424,8 +461,10 @@ class AndroidCantaHandler(
             val res = if (rootReady) {
                 val r = RootShell.setHidden(packageManager, packageName, hidden = false)
                 if (!r.success && dhizukuReady) DhizukuDevicePolicy.setHidden(context, packageName, hidden = false) else r
-            } else {
+            } else if (dhizukuReady) {
                 DhizukuDevicePolicy.setHidden(context, packageName, hidden = false)
+            } else {
+                OperationResult(packageName, success = false, status = OperationResult.STATUS_NO_RESULT, message = "取消隐藏失败：未授权 Dhizuku 或 Root")
             }
             if (!res.success) failures += "取消隐藏失败：${res.message}"
         }
@@ -473,9 +512,13 @@ class AndroidCantaHandler(
 
     override suspend fun readPackageDetails(packageName: String): PackageDetails? = withContext(Dispatchers.IO) {
         val base = packageManager.getInfoForPackage(packageName)?.toPackageDetails(packageManager) ?: return@withContext null
-        val (dpmHidden, dpmSuspended) = runCatching {
-            DhizukuDevicePolicy.queryRestrictedStates(context, listOf(packageName))
-        }.getOrDefault(emptySet<String>() to emptySet<String>())
+        val (dpmHidden, dpmSuspended) = if (isDhizukuUsable()) {
+            runCatching {
+                DhizukuDevicePolicy.queryRestrictedStates(context, listOf(packageName))
+            }.getOrDefault(emptySet<String>() to emptySet<String>())
+        } else {
+            emptySet<String>() to emptySet()
+        }
         val (rootHidden, rootSuspended) = if (isRootActive) {
             runCatching { RootShell.queryPackageRestrictedStates(packageName) }.getOrDefault(false to false)
         } else {

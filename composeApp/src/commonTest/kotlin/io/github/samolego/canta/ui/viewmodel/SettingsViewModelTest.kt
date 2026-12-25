@@ -132,4 +132,23 @@ class SettingsViewModelTest {
         reopenedSettings.shizukuModeEnabledFlow.first { it }
         assertEquals(true, reopened.shizukuModeEnabled.value)
     }
+
+    @Test
+    fun dhizukuModePersistsAcrossReopen() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(true, viewModel.dhizukuModeEnabled.value)
+
+        viewModel.saveDhizukuModeEnabled(false)
+        settings.dhizukuModeEnabledFlow.first { !it }
+
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
+        assertEquals(false, reopened.dhizukuModeEnabled.value)
+
+        reopened.saveDhizukuModeEnabled(true)
+        reopenedSettings.dhizukuModeEnabledFlow.first { it }
+        assertEquals(true, reopened.dhizukuModeEnabled.value)
+    }
 }

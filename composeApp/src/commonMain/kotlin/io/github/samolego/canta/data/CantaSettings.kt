@@ -62,6 +62,7 @@ class CantaSettings(storage: AppBlobStorage) {
     val uiStyleFlow: Flow<AppUiStyle> = field { AppUiStyle.fromProtoValue(it.uiStyle) }
     val rootModeEnabledFlow = field { it.rootModeEnabled }
     val shizukuModeEnabledFlow: Flow<Boolean> = field { !it.shizukuModeDisabled }
+    val dhizukuModeEnabledFlow: Flow<Boolean> = field { !it.dhizukuModeDisabled }
 
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setDisableRiskDialog(disable: Boolean) = update { it.copy(disableRiskDialog = disable) }
@@ -74,4 +75,5 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setUiStyle(style: AppUiStyle) = update { it.copy(uiStyle = style.protoValue) }
     suspend fun setRootModeEnabled(enabled: Boolean) = update { it.copy(rootModeEnabled = enabled) }
     suspend fun setShizukuModeEnabled(enabled: Boolean) = update { it.copy(shizukuModeDisabled = !enabled) }
+    suspend fun setDhizukuModeEnabled(enabled: Boolean) = update { it.copy(dhizukuModeDisabled = !enabled) }
 }

@@ -18,6 +18,10 @@ actual fun ShizukuRequirementDialog(
     onClose: (shouldProceed: Boolean) -> Unit,
     handler: CantaHandler,
     platform: CantaPlatform,
+    onOpenSettings: () -> Unit,
+    onEnableShizukuMode: () -> Unit,
+    onEnableDhizukuMode: () -> Unit,
+    onRootModeGranted: () -> Unit,
 ) {
     val context = LocalContext.current
     val isUsbDebuggingEnabled = try {
@@ -29,6 +33,10 @@ actual fun ShizukuRequirementDialog(
         onClose = onClose,
         handler = handler,
         platform = platform,
+        onOpenSettings = onOpenSettings,
+        onEnableShizukuMode = onEnableShizukuMode,
+        onEnableDhizukuMode = onEnableDhizukuMode,
+        onRootModeGranted = onRootModeGranted,
         usbRequirementRow = {
             // Prompt the user to enable USB debugging just in case,
             // if they'll need to rescue their device with a PC if

@@ -136,6 +136,9 @@ fun CantaDialog(
     val shape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
     val direction = if (backEdge == 0) 1f else -1f
 
+    val scrollState = rememberScrollState()
+    val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
+
     val cardBody: @Composable ColumnScope.() -> Unit = {
         if (title != null) {
             Text(
@@ -146,7 +149,17 @@ fun CantaDialog(
             )
             Spacer(modifier = Modifier.height(14.dp))
         }
-        content()
+        if (scrollable) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(scrollState, enabled = canScroll),
+                content = content,
+            )
+        } else {
+            content()
+        }
         if (buttons != null) {
             Spacer(modifier = Modifier.height(18.dp))
             Row(
@@ -170,8 +183,6 @@ fun CantaDialog(
     val motionModifier = baseMotionModifier.graphicsLayer {
         this.alpha = cardAlpha
     }
-    val scrollState = rememberScrollState()
-    val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
 
     if (backdrop != null || isExpressive) {
         val glassTint = if (isDark) {
@@ -219,7 +230,6 @@ fun CantaDialog(
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         )
-                        .then(if (scrollable) Modifier.verticalScroll(scrollState, enabled = canScroll) else Modifier)
                         .then(
                             if (isLandscape && contentPadding >= 20.dp) {
                                 Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
@@ -302,7 +312,6 @@ fun CantaDialog(
                                 stiffness = Spring.StiffnessMediumLow,
                             )
                         )
-                        .then(if (scrollable) Modifier.verticalScroll(scrollState, enabled = canScroll) else Modifier)
                         .padding(contentPadding),
                     content = cardBody,
                 )

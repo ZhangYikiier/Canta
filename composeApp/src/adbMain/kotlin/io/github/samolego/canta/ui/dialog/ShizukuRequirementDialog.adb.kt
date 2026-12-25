@@ -14,10 +14,18 @@ actual fun ShizukuRequirementDialog(
     onClose: (shouldProceed: Boolean) -> Unit,
     handler: CantaHandler,
     platform: CantaPlatform,
+    onOpenSettings: () -> Unit,
+    onEnableShizukuMode: () -> Unit,
+    onEnableDhizukuMode: () -> Unit,
+    onRootModeGranted: () -> Unit,
 ) {
     ShizukuRequirementDialogContent(
         onClose = onClose,
         handler = handler,
         platform = platform,
+        onOpenSettings = onOpenSettings,
+        onEnableShizukuMode = onEnableShizukuMode,
+        onEnableDhizukuMode = onEnableDhizukuMode,
+        onRootModeGranted = onRootModeGranted,
     )
 }

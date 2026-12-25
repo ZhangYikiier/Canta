@@ -96,6 +96,7 @@ import io.github.samolego.canta.generated.resources.device_user
 import io.github.samolego.canta.generated.resources.device_user_description
 import io.github.samolego.canta.generated.resources.dhizuku_setting_title
 import io.github.samolego.canta.generated.resources.dhizuku_status_active
+import io.github.samolego.canta.generated.resources.dhizuku_status_disabled
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_authorized
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_available
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
@@ -139,7 +140,6 @@ import io.github.samolego.canta.ui.component.SwitchSettingsItem
 import io.github.samolego.canta.ui.menu.GlassMenuActionRow
 import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
 import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
-import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -163,7 +163,7 @@ fun SettingsScreen(
     onShizukuModeToggle: (Boolean) -> Unit = {},
     supportsDhizuku: Boolean = false,
     dhizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
-    onDhizukuClick: () -> Unit = {},
+    onDhizukuModeToggle: (Boolean) -> Unit = {},
 ) {
     val autoUpdateBloatList by settingsViewModel.autoUpdateBloatList.collectAsStateWithLifecycle()
     val allowUnsafe by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
@@ -172,6 +172,7 @@ fun SettingsScreen(
     val uiStyle by settingsViewModel.uiStyle.collectAsStateWithLifecycle()
     val rootModeEnabled by settingsViewModel.rootModeEnabled.collectAsStateWithLifecycle()
     val shizukuModeEnabled by settingsViewModel.shizukuModeEnabled.collectAsStateWithLifecycle()
+    val dhizukuModeEnabled by settingsViewModel.dhizukuModeEnabled.collectAsStateWithLifecycle()
     val bloatListUrl by settingsViewModel.bloatListUrl.collectAsStateWithLifecycle()
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     var advancedSettingsExpanded by rememberSaveable { mutableStateOf(false) }
@@ -309,29 +310,25 @@ fun SettingsScreen(
                         }
                         if (supportsDhizuku) {
                             val dhizukuDescription = stringResource(
-                                when (dhizukuStatus) {
-                                    PrivilegeStatus.ACTIVE -> Res.string.dhizuku_status_active
-                                    PrivilegeStatus.NOT_AUTHORIZED -> Res.string.dhizuku_status_not_authorized
-                                    PrivilegeStatus.NOT_RUNNING -> Res.string.dhizuku_status_not_running
-                                    PrivilegeStatus.NOT_AVAILABLE -> Res.string.dhizuku_status_not_available
+                                if (!dhizukuModeEnabled && dhizukuStatus == PrivilegeStatus.ACTIVE) {
+                                    Res.string.dhizuku_status_disabled
+                                } else {
+                                    when (dhizukuStatus) {
+                                        PrivilegeStatus.ACTIVE -> Res.string.dhizuku_status_active
+                                        PrivilegeStatus.NOT_AUTHORIZED -> Res.string.dhizuku_status_not_authorized
+                                        PrivilegeStatus.NOT_RUNNING -> Res.string.dhizuku_status_not_running
+                                        PrivilegeStatus.NOT_AVAILABLE -> Res.string.dhizuku_status_not_available
+                                    }
                                 }
                             )
-                            SettingsItem(
+                            SwitchSettingsItem(
                                 title = stringResource(Res.string.dhizuku_setting_title),
                                 description = dhizukuDescription,
                                 icon = Icons.Default.Security,
                                 iconTint = Color(0xFF6366F1),
                                 position = privPos("dhizuku"),
-                                onClick = onDhizukuClick,
-                                trailing = {
-                                    if (dhizukuStatus == PrivilegeStatus.ACTIVE) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = GreenOk,
-                                        )
-                                    }
-                                },
+                                checked = dhizukuModeEnabled && dhizukuStatus == PrivilegeStatus.ACTIVE,
+                                onCheckedChange = onDhizukuModeToggle,
                             )
                         }
                     }

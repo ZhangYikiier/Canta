@@ -871,6 +871,7 @@ fun MainScreen(
                 settingsViewModel = settingsViewModel,
                 closeApp = closeApp,
                 onNavigateToLogs = { navigateToPage(Screen.Logs.route) },
+                onNavigateToSettings = { navigateToPage(Screen.Settings.route) },
             )
         }
     }
@@ -892,6 +893,7 @@ private fun MainDialogs(
     settingsViewModel: SettingsViewModel,
     closeApp: () -> Unit,
     onNavigateToLogs: () -> Unit,
+    onNavigateToSettings: () -> Unit,
 ) {
     val showRiskDialog by settingsViewModel.showRiskDialog.collectAsStateWithLifecycle()
 
@@ -905,8 +907,8 @@ private fun MainDialogs(
             val channelStatus by produceState(initialValue = Triple(false, false, false), key1 = dialog) {
                 value = withContext(Dispatchers.IO) {
                     Triple(
-                        handler.privilegeStatus == PrivilegeStatus.ACTIVE,
-                        handler.dhizukuStatus == PrivilegeStatus.ACTIVE,
+                        handler.isShizukuActive,
+                        handler.isDhizukuActive,
                         handler.isRootActive,
                     )
                 }
@@ -955,6 +957,22 @@ private fun MainDialogs(
             onClose = mainViewModel::onShizukuSetupClosed,
             handler = handler,
             platform = platform,
+            onOpenSettings = {
+                mainViewModel.dismissDialog()
+                onNavigateToSettings()
+            },
+            onEnableShizukuMode = {
+                settingsViewModel.saveShizukuModeEnabled(true)
+                handler.setShizukuModeEnabled(true)
+            },
+            onEnableDhizukuMode = {
+                settingsViewModel.saveDhizukuModeEnabled(true)
+                handler.setDhizukuModeEnabled(true)
+            },
+            onRootModeGranted = {
+                settingsViewModel.saveRootModeEnabled(true)
+                handler.setRootModeEnabled(true)
+            },
         )
         MainDialog.ExplainBadges -> ExplainBadgesDialog(onDismissRequest = mainViewModel::dismissDialog)
         is MainDialog.DeviceChooser -> DeviceChooserDialog(

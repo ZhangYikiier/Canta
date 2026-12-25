@@ -131,7 +131,7 @@ class MainViewModel(
                 return@launch
             }
             if (action == AppAction.HIDE &&
-                handler.dhizukuStatus != PrivilegeStatus.ACTIVE &&
+                !handler.isDhizukuActive &&
                 !handler.isRootActive
             ) {
                 platform.showMessage(getString(Res.string.action_hide_requires_dhizuku))

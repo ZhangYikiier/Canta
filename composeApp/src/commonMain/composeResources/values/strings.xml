@@ -224,8 +224,9 @@
     <string name="install_dhizuku">安装 Dhizuku 应用</string>
     <string name="start_dhizuku_service">激活 Dhizuku 服务（Device Owner）</string>
     <string name="grant_dhizuku_permission_to_canta">在 Dhizuku 中向 CantaNeo 授予权限</string>
-    <string name="dhizuku_setting_title">Dhizuku 权限加强</string>
+    <string name="dhizuku_setting_title">Dhizuku 模式</string>
     <string name="dhizuku_status_active">已激活 — Shizuku 受限时自动兜底加强，也可独立使用。</string>
+    <string name="dhizuku_status_disabled">已关闭 — 开启后使用 Dhizuku 权限通道</string>
     <string name="dhizuku_status_not_authorized">服务已运行 — 点击向 CantaNeo 授予 Dhizuku 权限。</string>
     <string name="dhizuku_status_not_running">已安装但未激活 — 请先在 Dhizuku 中激活 Device Owner 服务。</string>
     <string name="dhizuku_status_not_available">可选 — 安装 Dhizuku 以卸载更多系统限制应用。</string>
@@ -256,6 +257,10 @@
     <string name="shizuku_status_not_available">未安装 Shizuku</string>
     <string name="shizuku_permission_granted">已获得 Shizuku 权限</string>
     <string name="shizuku_permission_denied">Shizuku 权限被拒绝或未授权</string>
+    <string name="privilege_setup_in_app_hint">提示：如需使用 Shizuku、Dhizuku 或 Root，请同时在应用「设置 → 权限与通道」中开启对应服务。</string>
+    <string name="enable_shizuku_mode_in_app">在应用内开启 Shizuku 模式</string>
+    <string name="enable_dhizuku_mode_in_app">在应用内开启 Dhizuku 模式</string>
+    <string name="open_settings">前往设置</string>
     <string name="root_section_title">Root 模式（已 Root 设备）</string>
     <string name="root_requirement_description">若设备已获取 Root 权限（Magisk / KernelSU / APatch），可直接启用 Root 模式执行全部卸载、隐藏、停用与暂停操作。</string>
     <string name="grant_root_permission_to_canta">授权并启用 Root 模式</string>

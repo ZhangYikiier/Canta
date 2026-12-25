@@ -7,14 +7,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,11 +39,15 @@ import io.github.samolego.canta.generated.resources.close
 import io.github.samolego.canta.generated.resources.dhizuku_boost_section_title
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
 import io.github.samolego.canta.generated.resources.dhizuku_requirement_description
+import io.github.samolego.canta.generated.resources.enable_dhizuku_mode_in_app
+import io.github.samolego.canta.generated.resources.enable_shizuku_mode_in_app
 import io.github.samolego.canta.generated.resources.grant_dhizuku_permission_to_canta
 import io.github.samolego.canta.generated.resources.grant_root_permission_to_canta
 import io.github.samolego.canta.generated.resources.grant_shizuku_permission_to_canta
 import io.github.samolego.canta.generated.resources.install_dhizuku
 import io.github.samolego.canta.generated.resources.install_shizuku
+import io.github.samolego.canta.generated.resources.open_settings
+import io.github.samolego.canta.generated.resources.privilege_setup_in_app_hint
 import io.github.samolego.canta.generated.resources.root_permission_denied
 import io.github.samolego.canta.generated.resources.root_permission_granted
 import io.github.samolego.canta.generated.resources.root_requirement_description
@@ -78,6 +85,10 @@ expect fun ShizukuRequirementDialog(
     onClose: (shouldProceed: Boolean) -> Unit,
     handler: CantaHandler,
     platform: CantaPlatform,
+    onOpenSettings: () -> Unit = {},
+    onEnableShizukuMode: () -> Unit = {},
+    onEnableDhizukuMode: () -> Unit = {},
+    onRootModeGranted: () -> Unit = {},
 )
 
 /**
@@ -89,6 +100,10 @@ internal fun ShizukuRequirementDialogContent(
     onClose: (shouldProceed: Boolean) -> Unit,
     handler: CantaHandler,
     platform: CantaPlatform,
+    onOpenSettings: () -> Unit = {},
+    onEnableShizukuMode: () -> Unit = {},
+    onEnableDhizukuMode: () -> Unit = {},
+    onRootModeGranted: () -> Unit = {},
     usbRequirementRow: @Composable () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -96,15 +111,26 @@ internal fun ShizukuRequirementDialogContent(
     var status by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
     var dhizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
     var rootStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
+    var shizukuActive by remember { mutableStateOf(false) }
+    var dhizukuActive by remember { mutableStateOf(false) }
     var isAuthorized by remember { mutableStateOf(false) }
     LifecycleResumeEffect(handler) {
         coroutineScope.launch {
-            val (shizuku, dhizuku, root, auth) = withContext(Dispatchers.IO) {
-                listOf(handler.privilegeStatus, handler.dhizukuStatus, handler.rootStatus, handler.isAuthorized)
+            val (shizuku, dhizuku, root, szActive, dhActive, auth) = withContext(Dispatchers.IO) {
+                listOf(
+                    handler.privilegeStatus,
+                    handler.dhizukuStatus,
+                    handler.rootStatus,
+                    handler.isShizukuActive,
+                    handler.isDhizukuActive,
+                    handler.isAuthorized,
+                )
             }
             status = shizuku as PrivilegeStatus
             dhizukuStatus = dhizuku as PrivilegeStatus
             rootStatus = root as PrivilegeStatus
+            shizukuActive = szActive as Boolean
+            dhizukuActive = dhActive as Boolean
             isAuthorized = auth as Boolean
         }
         onPauseOrDispose {}
@@ -116,12 +142,40 @@ internal fun ShizukuRequirementDialogContent(
         widthFraction = WIDE_DIALOG_WIDTH,
         buttons = {
             LiquidDialogButton(
+                text = stringResource(Res.string.open_settings),
+                tone = LiquidButtonTone.Primary,
+                onClick = onOpenSettings,
+            )
+            LiquidDialogButton(
                 text = stringResource(Res.string.close),
                 tone = LiquidButtonTone.Neutral,
                 onClick = { onClose(false) },
             )
         },
     ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.privilege_setup_in_app_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
         val shizukuColumn: @Composable () -> Unit = {
             Column {
                 Text(
@@ -140,13 +194,33 @@ internal fun ShizukuRequirementDialogContent(
                     RequirementItem(
                         text = stringResource(Res.string.start_shizuku_service),
                         isCompleted = status == PrivilegeStatus.ACTIVE || status == PrivilegeStatus.NOT_AUTHORIZED,
-                        onActionClick = { platform.openUrl(SHIZUKU_GITHUB_URL) },
+                        onActionClick = {
+                            if (!platform.openShizukuApp()) {
+                                platform.openUrl(SHIZUKU_GITHUB_URL)
+                            }
+                        },
                     )
                     RequirementItem(
                         text = stringResource(Res.string.grant_shizuku_permission_to_canta),
                         isCompleted = status == PrivilegeStatus.ACTIVE || (isAuthorized && !handler.supportsDhizuku),
                         onActionClick = { onClose(true) },
                     )
+                    if (handler.supportsShizuku) {
+                        RequirementItem(
+                            text = stringResource(Res.string.enable_shizuku_mode_in_app),
+                            isCompleted = shizukuActive,
+                            onActionClick = {
+                                if (status == PrivilegeStatus.ACTIVE) {
+                                    onEnableShizukuMode()
+                                    shizukuActive = true
+                                    isAuthorized = true
+                                    onClose(true)
+                                } else {
+                                    onOpenSettings()
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -189,16 +263,32 @@ internal fun ShizukuRequirementDialogContent(
                         onActionClick = {
                             coroutineScope.launch {
                                 val granted = handler.requestDhizukuAuthorization()
-                                val (refreshedDhizuku, refreshedAuth) = withContext(Dispatchers.IO) {
-                                    handler.dhizukuStatus to handler.isAuthorized
+                                val (refreshedDhizuku, refreshedActive, refreshedAuth) = withContext(Dispatchers.IO) {
+                                    Triple(handler.dhizukuStatus, handler.isDhizukuActive, handler.isAuthorized)
                                 }
                                 dhizukuStatus = refreshedDhizuku
+                                dhizukuActive = refreshedActive
                                 isAuthorized = refreshedAuth
                                 if (granted) {
+                                    onEnableDhizukuMode()
                                     onClose(true)
                                 } else {
                                     platform.showMessage(getString(Res.string.dhizuku_permission_denied))
                                 }
+                            }
+                        },
+                    )
+                    RequirementItem(
+                        text = stringResource(Res.string.enable_dhizuku_mode_in_app),
+                        isCompleted = dhizukuActive,
+                        onActionClick = {
+                            if (dhizukuStatus == PrivilegeStatus.ACTIVE) {
+                                onEnableDhizukuMode()
+                                dhizukuActive = true
+                                isAuthorized = true
+                                onClose(true)
+                            } else {
+                                onOpenSettings()
                             }
                         },
                     )
@@ -229,6 +319,7 @@ internal fun ShizukuRequirementDialogContent(
                             rootStatus = handler.rootStatus
                             isAuthorized = handler.isAuthorized
                             if (granted) {
+                                onRootModeGranted()
                                 platform.showMessage(getString(Res.string.root_permission_granted))
                                 onClose(true)
                             } else {

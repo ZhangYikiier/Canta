@@ -37,6 +37,7 @@ class SettingsViewModel(
     val uiStyle = settingsStore.uiStyleFlow.state(AppUiStyle.LIQUID_GLASS)
     val rootModeEnabled = settingsStore.rootModeEnabledFlow.state(false)
     val shizukuModeEnabled = settingsStore.shizukuModeEnabledFlow.state(true)
+    val dhizukuModeEnabled = settingsStore.dhizukuModeEnabledFlow.state(true)
 
     /** Set once the user accepted the disclaimer without "never show again". */
     private val riskAcceptedThisSession = MutableStateFlow(false)
@@ -64,5 +65,6 @@ class SettingsViewModel(
     fun saveUiStyle(style: AppUiStyle) = save { setUiStyle(style) }
     fun saveRootModeEnabled(enabled: Boolean) = save { setRootModeEnabled(enabled) }
     fun saveShizukuModeEnabled(enabled: Boolean) = save { setShizukuModeEnabled(enabled) }
+    fun saveDhizukuModeEnabled(enabled: Boolean) = save { setDhizukuModeEnabled(enabled) }
 
 }
