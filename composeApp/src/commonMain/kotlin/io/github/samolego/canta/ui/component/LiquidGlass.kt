@@ -564,7 +564,7 @@ fun LiquidVerticalNavRail(
     val animationScope = rememberCoroutineScope()
     val innerPadPx = with(density) { 4.dp.toPx() }
     val tapSlopPx = with(density) { 12.dp.toPx() }
-    val verticalExpansionPx = with(density) { 22.dp.toPx() }
+    val verticalExpansionPx = with(density) { 30.dp.toPx() }
 
     var committedIndex by remember { mutableIntStateOf(selectedIndex) }
     var slotHeightPx by remember { mutableIntStateOf(1) }
@@ -582,7 +582,7 @@ fun LiquidVerticalNavRail(
             valueRange = 0f..(tabsCount - 1).toFloat(),
             initialScale = 1f,
             pressedScaleX = 88f / 66f,
-            pressedScaleY = 96f / 74f,
+            pressedScaleY = 103.33f / 73.33f,
             onDragStarted = { pos ->
                 val target = fingerToSlot(pos.y)
                 if (target.fastRoundToInt() != committedIndex) {
@@ -644,7 +644,7 @@ fun LiquidVerticalNavRail(
         val slotHeightDp = with(density) { computedSlotHeightPx.toDp() }
         slotHeightPx = computedSlotHeightPx.toInt().coerceAtLeast(1)
         railDrag.pressedScaleX = 88f / 66f
-        railDrag.pressedScaleY = 1f + (verticalExpansionPx / computedSlotHeightPx).fastCoerceIn(0.22f, 0.36f)
+        railDrag.pressedScaleY = 1f + (verticalExpansionPx / computedSlotHeightPx).fastCoerceIn(0.25f, 0.50f)
 
         // Layer 1: Clear vertical refractive glass track holding the base tab items.
         Column(

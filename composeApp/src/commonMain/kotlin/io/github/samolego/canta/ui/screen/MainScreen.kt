@@ -701,7 +701,7 @@ fun MainScreen(
                         .horizontalSafeDrawingPadding()
                         .padding(
                             start = 12.dp,
-                            top = statusBarTop + 48.dp,
+                            top = statusBarTop + 58.dp,
                             bottom = navBarBottom + 8.dp,
                         ),
                 )

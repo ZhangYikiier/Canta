@@ -335,7 +335,7 @@ fun CantaTopBar(
                 activeMenuIndex = landscapeActiveIndex,
                 pillHeight = 44.dp,
                 slotWidth = 46.dp,
-                pressedScaleX = 1.48f,
+                pressedScaleX = 70f / 46f,
                 pressedScaleY = 52f / 36f,
                 onActionSelected = { index ->
                     when (index) {
