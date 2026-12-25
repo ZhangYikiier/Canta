@@ -91,6 +91,7 @@ import io.github.samolego.canta.ui.component.ExpressiveBottomNavBar
 import io.github.samolego.canta.ui.component.ExpressiveVerticalNavRail
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidBottomNavBar
+import io.github.samolego.canta.ui.component.LiquidPullToRefreshIndicator
 import io.github.samolego.canta.ui.component.LiquidVerticalNavRail
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
@@ -315,6 +316,14 @@ fun MainScreen(
                 },
             )
 
+            // Hoisted outside layerBackdrop so the Liquid Glass refresh droplet can refract content cleanly.
+            val installedRefreshState = rememberPullToRefreshState()
+            val restrictedRefreshState = rememberPullToRefreshState()
+            val uninstalledRefreshState = rememberPullToRefreshState()
+            val refreshStates = remember(installedRefreshState, restrictedRefreshState, uninstalledRefreshState) {
+                listOf(installedRefreshState, restrictedRefreshState, uninstalledRefreshState)
+            }
+
             // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
             val pageBackProgress = maxOf(tabBackProgress, presetEditBackProgress)
             val pageBackEdge = if (presetEditBackProgress >= tabBackProgress) presetEditBackEdge else tabBackEdge
@@ -332,23 +341,25 @@ fun MainScreen(
                     }
                     .then(if (isExpressive) Modifier else Modifier.layerBackdrop(backdrop)),
             ) { page ->
-                val refreshState = rememberPullToRefreshState()
+                val refreshState = refreshStates[page]
                 PullToRefreshBox(
                     isRefreshing = appListViewModel.isLoading,
                     onRefresh = appListViewModel::loadApps,
                     state = refreshState,
                     indicator = {
-                        PullToRefreshDefaults.Indicator(
-                            state = refreshState,
-                            isRefreshing = appListViewModel.isLoading,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(
-                                    top = statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp,
-                                    start = railStartClearance,
-                                    end = animatedInspectorClearance,
-                                ),
-                        )
+                        if (isExpressive) {
+                            PullToRefreshDefaults.Indicator(
+                                state = refreshState,
+                                isRefreshing = appListViewModel.isLoading,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(
+                                        top = statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp,
+                                        start = railStartClearance,
+                                        end = animatedInspectorClearance,
+                                    ),
+                            )
+                        }
                     },
                 ) {
                     AppList(
@@ -397,6 +408,21 @@ fun MainScreen(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(navBarBottom + 88.dp),
+                )
+            }
+
+            if (!isExpressive) {
+                LiquidPullToRefreshIndicator(
+                    state = refreshStates[pagerState.currentPage],
+                    isRefreshing = appListViewModel.isLoading,
+                    backdrop = activeBackdrop,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(
+                            top = statusBarTop + if (isLandscapeLayout) 64.dp else 78.dp,
+                            start = railStartClearance,
+                            end = animatedInspectorClearance,
+                        ),
                 )
             }
 

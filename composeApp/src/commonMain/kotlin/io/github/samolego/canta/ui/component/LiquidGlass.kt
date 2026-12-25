@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,10 +34,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,11 +62,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -1567,5 +1575,154 @@ fun ProgressiveEdgeBlur(
                     drawRect(brush = tintBrush, alpha = blurAlpha)
                 },
         )
+    }
+}
+
+/**
+ * Optically refractive Liquid Glass pull-to-refresh droplet indicator.
+ * Emerges smoothly from beneath the top bar with teardrop over-pull stretch,
+ * chromatic-aberration lens refraction, subtle haptic threshold feedback, and a
+ * rounded progress arc that transitions into an indeterminate spinner while loading.
+ *
+ * Must be placed *outside* the sampled `layerBackdrop` container to avoid self-sampling cycles.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LiquidPullToRefreshIndicator(
+    state: PullToRefreshState,
+    isRefreshing: Boolean,
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+) {
+    val distanceFraction = state.distanceFraction.coerceAtLeast(0f)
+    if (!isRefreshing && distanceFraction <= 0.005f) return
+
+    val thresholdReached = !isRefreshing && distanceFraction >= 1f
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(thresholdReached) {
+        if (thresholdReached) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    val pullProgress = if (isRefreshing) 1f else distanceFraction.coerceIn(0f, 1f)
+    val overPull = if (isRefreshing) 0f else (distanceFraction - 1f).coerceAtLeast(0f)
+    val dropletAlpha = if (isRefreshing) 1f else (distanceFraction / 0.35f).coerceIn(0f, 1f)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    val baseScale = lerp(0.56f, 1f, pullProgress)
+    val stretchFactor = tanh(overPull * 0.85f)
+    val scaleXVal = baseScale * (1f - 0.07f * stretchFactor)
+    val scaleYVal = baseScale * (1f + 0.14f * stretchFactor)
+
+    val accentColor = MaterialTheme.colorScheme.primary
+    val restingIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+    val orbTint = if (isDark) {
+        Color(0xFF1A1A1E).copy(alpha = 0.28f)
+    } else {
+        Color.White.copy(alpha = 0.26f)
+    }
+    val fallbackBorder = if (isDark) {
+        Color.White.copy(alpha = 0.22f * dropletAlpha)
+    } else {
+        Color.White.copy(alpha = 0.82f * dropletAlpha)
+    }
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                translationY = lerp(-26.dp.toPx(), 0f, pullProgress) +
+                    22.dp.toPx() * tanh(overPull * 0.7f)
+            }
+            .size(46.dp)
+            .then(
+                if (backdrop != null) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { CAPSULE_SHAPE },
+                        effects = {
+                            if (dropletAlpha > 0.01f) {
+                                vibrancy()
+                                blur(2.5.dp.toPx() * dropletAlpha)
+                                lens(
+                                    refractionHeight = 10.dp.toPx() * dropletAlpha,
+                                    refractionAmount = 14.dp.toPx() * dropletAlpha,
+                                    depthEffect = true,
+                                    chromaticAberration = true,
+                                )
+                            }
+                        },
+                        highlight = {
+                            Highlight.Default.copy(alpha = (if (isDark) 0.60f else 0.95f) * dropletAlpha)
+                        },
+                        shadow = {
+                            Shadow(
+                                radius = 18.dp,
+                                offset = DpOffset(0.dp, 6.dp),
+                                color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.12f) * dropletAlpha),
+                            )
+                        },
+                        innerShadow = {
+                            InnerShadow(
+                                radius = 7.dp,
+                                offset = DpOffset(0.dp, 1.dp),
+                                color = Color.White.copy(alpha = (if (isDark) 0.14f else 0.45f) * dropletAlpha),
+                                alpha = 0.75f * dropletAlpha,
+                            )
+                        },
+                        layerBlock = {
+                            alpha = dropletAlpha
+                            scaleX = scaleXVal
+                            scaleY = scaleYVal
+                        },
+                        onDrawSurface = {
+                            drawRect(orbTint.copy(alpha = orbTint.alpha * dropletAlpha))
+                        },
+                    )
+                } else {
+                    Modifier
+                        .graphicsLayer {
+                            alpha = dropletAlpha
+                            scaleX = scaleXVal
+                            scaleY = scaleYVal
+                        }
+                        .shadow(
+                            elevation = 8.dp * dropletAlpha,
+                            shape = CAPSULE_SHAPE,
+                            ambientColor = Color.Black.copy(alpha = if (isDark) 0.32f else 0.14f),
+                            spotColor = Color.Black.copy(alpha = if (isDark) 0.32f else 0.14f),
+                        )
+                        .background(orbTint.copy(alpha = (if (isDark) 0.72f else 0.88f) * dropletAlpha), CAPSULE_SHAPE)
+                        .border(0.85.dp, fallbackBorder, CAPSULE_SHAPE)
+                }
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isRefreshing) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp).alpha(dropletAlpha),
+                strokeWidth = 2.4.dp,
+                strokeCap = StrokeCap.Round,
+                color = accentColor,
+                trackColor = accentColor.copy(alpha = 0.16f),
+            )
+        } else {
+            val arcTintFraction = ((distanceFraction - 0.85f) / 0.15f).coerceIn(0f, 1f)
+            val arcColor = lerpColor(restingIconColor, accentColor, arcTintFraction)
+            Canvas(modifier = Modifier.size(20.dp)) {
+                val strokeWidthPx = 2.4.dp.toPx()
+                drawCircle(
+                    color = restingIconColor.copy(alpha = 0.14f * dropletAlpha),
+                    style = Stroke(width = strokeWidthPx),
+                )
+                drawArc(
+                    color = arcColor.copy(alpha = arcColor.alpha * dropletAlpha),
+                    startAngle = -90f + distanceFraction * 165f,
+                    sweepAngle = pullProgress * 285f,
+                    useCenter = false,
+                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
+                )
+            }
+        }
     }
 }
