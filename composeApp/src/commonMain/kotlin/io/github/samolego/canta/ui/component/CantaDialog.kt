@@ -86,7 +86,7 @@ fun CantaDialog(
     dismissible: Boolean = true,
     contentPadding: Dp = 24.dp,
     scrollable: Boolean = contentPadding > 0.dp,
-    progressiveEdgeBlur: Boolean = false,
+    progressiveEdgeBlur: Boolean = scrollable,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -280,12 +280,17 @@ fun CantaDialog(
                         label = "dialogBottomEdgeAlpha",
                     )
 
+                    val topFadeHeight = if (title != null) topContentPad + 8.dp else 40.dp
+                    val bottomFadeHeight = if (buttons != null) bottomContentPad + 8.dp else 40.dp
+                    val topBlurHeight = if (title != null) topContentPad + 14.dp else 44.dp
+                    val bottomBlurHeight = if (buttons != null) bottomContentPad + 14.dp else 44.dp
+
                     val scrollFadeModifier = if (!isExpressive) {
                         Modifier.progressiveScrollEdgeFade(
                             topEdgeAlpha = topEdgeAlpha,
                             bottomEdgeAlpha = bottomEdgeAlpha,
-                            topFadeHeight = topContentPad + 8.dp,
-                            bottomFadeHeight = bottomContentPad + 8.dp,
+                            topFadeHeight = topFadeHeight,
+                            bottomFadeHeight = bottomFadeHeight,
                         )
                     } else {
                         Modifier
@@ -296,7 +301,7 @@ fun CantaDialog(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .layerBackdrop(innerDialogBackdrop),
+                                    .then(if (canScroll) Modifier.layerBackdrop(innerDialogBackdrop) else Modifier),
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -313,30 +318,26 @@ fun CantaDialog(
                             }
                         }
 
-                        if (title != null) {
-                            ProgressiveEdgeBlur(
-                                backdrop = innerDialogBackdrop,
-                                isTop = true,
-                                tintColor = edgeTint,
-                                visible = showTopBlur,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .fillMaxWidth()
-                                    .height(topContentPad + 14.dp),
-                            )
-                        }
-                        if (buttons != null) {
-                            ProgressiveEdgeBlur(
-                                backdrop = innerDialogBackdrop,
-                                isTop = false,
-                                tintColor = edgeTint,
-                                visible = showBottomBlur,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(bottomContentPad + 14.dp),
-                            )
-                        }
+                        ProgressiveEdgeBlur(
+                            backdrop = innerDialogBackdrop,
+                            isTop = true,
+                            tintColor = edgeTint,
+                            visible = showTopBlur,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(topBlurHeight),
+                        )
+                        ProgressiveEdgeBlur(
+                            backdrop = innerDialogBackdrop,
+                            isTop = false,
+                            tintColor = edgeTint,
+                            visible = showBottomBlur,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(bottomBlurHeight),
+                        )
 
                         if (title != null) {
                             Text(
@@ -358,7 +359,7 @@ fun CantaDialog(
                         }
                         if (buttons != null) {
                             CompositionLocalProvider(
-                                LocalLiquidBackdrop provides if (isExpressive) null else innerDialogBackdrop,
+                                LocalLiquidBackdrop provides if (isExpressive) null else if (canScroll) innerDialogBackdrop else backdrop,
                             ) {
                                 Row(
                                     modifier = Modifier

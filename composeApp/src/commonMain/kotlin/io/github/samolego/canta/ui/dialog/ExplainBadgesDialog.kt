@@ -9,17 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
@@ -33,7 +27,7 @@ import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import org.jetbrains.compose.resources.stringResource
 
-/** Explains what each bloat-list badge means, disabling vertical scroll when all rows fit on screen. */
+/** Explains what each bloat-list badge means, enabling progressive edge blur automatically when scrollable. */
 @Composable
 fun ExplainBadgesDialog(
     onDismissRequest: () -> Unit
@@ -41,11 +35,16 @@ fun ExplainBadgesDialog(
     CantaDialog(
         onDismissRequest = onDismissRequest,
         widthFraction = WIDE_DIALOG_WIDTH,
-        contentPadding = 0.dp,
-        scrollable = false,
+        contentPadding = 20.dp,
+        scrollable = true,
+        buttons = {
+            LiquidDialogButton(
+                text = stringResource(Res.string.got_it),
+                tone = LiquidButtonTone.Primary,
+                onClick = onDismissRequest,
+            )
+        },
     ) {
-        val scrollState = rememberScrollState()
-        val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
         BoxWithConstraints(
@@ -55,15 +54,7 @@ fun ExplainBadgesDialog(
             val entries = AppBadgeInfo.entries
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(scrollState, enabled = canScroll)
-                    .padding(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = if (useTwoColumns) 16.dp else 20.dp,
-                        bottom = 64.dp,
-                    ),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = if (useTwoColumns) Arrangement.spacedBy(10.dp) else Arrangement.Top,
             ) {
                 if (useTwoColumns) {
@@ -117,15 +108,6 @@ fun ExplainBadgesDialog(
                     }
                 }
             }
-
-            LiquidDialogButton(
-                text = stringResource(Res.string.got_it),
-                tone = LiquidButtonTone.Primary,
-                onClick = onDismissRequest,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-            )
         }
     }
 }
