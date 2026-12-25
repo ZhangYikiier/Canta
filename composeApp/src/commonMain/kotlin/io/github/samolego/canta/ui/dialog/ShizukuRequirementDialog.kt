@@ -116,7 +116,6 @@ internal fun ShizukuRequirementDialogContent(
         onDismissRequest = { onClose(false) },
         title = stringResource(Res.string.shizuku_required),
         widthFraction = WIDE_DIALOG_WIDTH,
-        progressiveEdgeBlur = true,
         buttons = {
             LiquidDialogButton(
                 text = stringResource(Res.string.open_settings),

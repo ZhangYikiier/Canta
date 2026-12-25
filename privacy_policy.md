@@ -2,29 +2,30 @@
 
 ## Introduction
 This Privacy Policy describes how CantaNeo ("we", "our", or "app") handles information.
-CantaNeo is a FOSS (Free and Open Source Software) debloater app powered by Shizuku and Dhizuku that allows users to uninstall, hide, disable, or suspend applications without root access.
+CantaNeo is a FOSS (Free and Open Source Software) debloater app supporting **Root**, **Shizuku**, and **Dhizuku** that allows users to uninstall, hide, disable, or suspend applications and clean OEM telemetry components locally on their device.
 
 ## Information Collection and Use
 CantaNeo does not collect, store, transmit, or share any personal information.
-The app functions entirely on your device and does not connect to any servers or third-party services for data processing.
+The app includes **no** analytics, advertising, or telemetry SDKs. Aside from optionally fetching the public Universal Android Debloater list from GitHub (which can be disabled in Settings), all processing happens locally on your device.
 
 ## App Permissions
-CantaNeo requires the following permissions:
+CantaNeo may use the following permissions/capabilities:
 
-- **Shizuku / Dhizuku API access**: Required to perform app management functions without root access. These APIs allow CantaNeo to execute authorized commands with elevated privileges.
-- **Package visibility**: Required to see and interact with other installed applications on your device.
+- **Root / Shizuku / Dhizuku access**: Required only when enabled by the user to perform authorized app management operations (uninstall, hide, disable, suspend, restore, and hidden-package/telemetry detection).
+- **Package visibility**: Required to list installed, restricted, uninstalled, and OEM telemetry packages locally on your device.
+- **Media save (user-initiated only)**: When the user long-presses a QR code on the Sponsor screen to save it to the gallery, the image is written strictly to local device storage.
 
-These permissions are used solely for the core functionality of the app and not for data collection.
+These permissions are used solely for the core functionality of the app and never for data collection.
 
 ## Third-Party Libraries & Data Sources
-CantaNeo uses the following third-party libraries:
+CantaNeo uses the following third-party libraries and public reference lists:
 
-- **Shizuku & Dhizuku**: APIs that enable apps to perform operations that typically require elevated permissions. We do not share any data with Shizuku or Dhizuku developers. For more information about Shizuku's privacy practices, please visit [https://shizuku.rikka.app/](https://shizuku.rikka.app/).
-
-CantaNeo also uses **Universal Android Debloater**'s information about apps (app descriptions and badges).
+- **Shizuku & Dhizuku**: APIs that enable apps to perform operations requiring elevated permissions without root. We do not share any data with Shizuku or Dhizuku developers. For more information about Shizuku's privacy practices, please visit [https://shizuku.rikka.app/](https://shizuku.rikka.app/).
+- **Universal Android Debloater Next Generation**: Public app descriptions and safety badges, optionally downloaded from GitHub and stored compressed (GZIP) on-device.
+- **TelemetryCleaner**: Reference list of OEM carrier-registration and telemetry package names checked strictly offline on your device.
 
 ## Data Storage
-CantaNeo may store information on your device, e.g. app descriptions, versions etc.
+CantaNeo stores settings, presets, and the optional compressed bloat-list cache locally on your device. In-app diagnostic logs are kept in memory for the current session only and cleared automatically when the app closes.
 This information **never leaves your device** and is **not** accessible to us or any third parties.
 
 ## Changes to This Privacy Policy

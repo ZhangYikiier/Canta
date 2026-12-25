@@ -1360,7 +1360,7 @@ private fun PresetOverviewDialog(
                             scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
                         }
                     }
-                    val searchChildAlpha = if (isExpressive || activeOverviewBackdrop == null) {
+                    val searchChildAlpha = if (isExpressive) {
                         Modifier.alpha(searchAlpha)
                     } else {
                         Modifier
@@ -1370,7 +1370,7 @@ private fun PresetOverviewDialog(
                             .fillMaxWidth()
                             .height(46.dp)
                             .then(if (isExpressive) Modifier else searchHighlight.gestureModifier)
-                            .then(if (isExpressive || activeOverviewBackdrop == null) Modifier.graphicsLayer(overviewSearchTransform) else Modifier)
+                            .then(if (isExpressive) Modifier.graphicsLayer(overviewSearchTransform) else Modifier)
                             .then(
                                 if (isExpressive) {
                                     Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest, pillShape)

@@ -95,7 +95,7 @@ class CantaDhizukuService(private val context: Context) : Binder() {
         val admin = ownerAdmin(manager) ?: return@runCatching false to "未找到已激活的设备所有者组件"
         val refused = manager.setPackagesSuspended(admin, arrayOf(packageName), suspended)
         val actual = runCatching { manager.isPackageSuspended(admin, packageName) }.getOrNull()
-        val ok = (refused == null || packageName !in refused) || actual == suspended
+        val ok = (packageName !in refused) || actual == suspended
         ok to if (ok) "" else if (suspended) "系统策略拒绝暂停该应用" else "系统策略拒绝取消暂停"
     }.getOrElse { error ->
         false to (error.message ?: error.javaClass.simpleName)

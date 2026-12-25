@@ -362,7 +362,6 @@ fun AboutScreen(
                     onDismissRequest = { showDisclaimerDialog = false },
                     title = stringResource(Res.string.about_disclaimer),
                     scrollable = true,
-                    progressiveEdgeBlur = true,
                     buttons = {
                         LiquidDialogButton(
                             text = stringResource(Res.string.close),

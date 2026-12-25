@@ -4,13 +4,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.util.zip.GZIPInputStream
 
 internal actual fun createPlatformHttpTextFetcher(): HttpTextFetcher = HttpTextFetcher { url, timeoutMs ->
     withContext(Dispatchers.IO) {
         val timeout = timeoutMs.coerceIn(1_000L, 60_000L).toInt()
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val connection = (URI.create(url).toURL().openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = timeout
             readTimeout = timeout

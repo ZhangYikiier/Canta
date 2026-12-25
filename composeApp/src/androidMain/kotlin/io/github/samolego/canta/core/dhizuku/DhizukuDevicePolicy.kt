@@ -209,7 +209,7 @@ internal object DhizukuDevicePolicy {
         return runWrappedDpm(context, packageName) { dpm, admin ->
             val refused = dpm.setPackagesSuspended(admin, arrayOf(packageName), suspended)
             val actualSuspended = runCatching { dpm.isPackageSuspended(admin, packageName) }.getOrNull()
-            val notRefused = refused == null || packageName !in refused
+            val notRefused = packageName !in refused
             if (notRefused || actualSuspended == suspended) {
                 OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
             } else {

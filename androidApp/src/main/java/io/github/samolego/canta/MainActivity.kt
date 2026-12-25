@@ -23,10 +23,7 @@ class MainActivity : FragmentActivity() {
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isStatusBarContrastEnforced = false
-            window.isNavigationBarContrastEnforced = false
-        }
+        disableBarContrastEnforcement()
         super.onCreate(savedInstanceState)
 
         app.platform.attachActivity(this)
@@ -48,12 +45,17 @@ class MainActivity : FragmentActivity() {
                         statusBarStyle = barStyle,
                         navigationBarStyle = barStyle,
                     )
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        window.isStatusBarContrastEnforced = false
-                        window.isNavigationBarContrastEnforced = false
-                    }
+                    disableBarContrastEnforcement()
                 },
             )
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun disableBarContrastEnforcement() {
+        if (Build.VERSION.SDK_INT in Build.VERSION_CODES.Q..Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
         }
     }
 

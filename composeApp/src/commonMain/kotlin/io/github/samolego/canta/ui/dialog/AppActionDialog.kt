@@ -88,7 +88,6 @@ fun AppActionDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.choose_action_title, appCount),
         widthFraction = WIDE_DIALOG_WIDTH,
-        progressiveEdgeBlur = true,
         buttons = {
             LiquidDialogButton(
                 text = stringResource(Res.string.cancel),
