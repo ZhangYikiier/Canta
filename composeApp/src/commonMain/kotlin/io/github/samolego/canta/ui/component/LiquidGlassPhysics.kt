@@ -25,7 +25,9 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
@@ -237,8 +239,10 @@ class DampedDragAnimation(
 class LiquidInteractiveHighlight(
     private val animationScope: CoroutineScope,
     private val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset },
-    private val ambientAlpha: Float = 0.08f,
+    private val ambientAlpha: Float = 0.03f,
     private val maxHighlightAlpha: Float = 0.16f,
+    private val radiusScale: Float = 1.05f,
+    private val maxRadius: Dp = 72.dp,
 ) {
     private val pressProgressAnimationSpec = spring(0.65f, 480f, 0.001f)
     private val releaseOffsetAnimationSpec = spring(0.66f, 420f, Offset.VisibilityThreshold)
@@ -266,7 +270,7 @@ uniform float2 position;
 
 half4 main(float2 coord) {
     float dist = distance(coord, position);
-    float intensity = smoothstep(radius, radius * 0.45, dist);
+    float intensity = smoothstep(radius, 0.0, dist);
     return color * intensity;
 }"""
             )
@@ -288,7 +292,8 @@ half4 main(float2 coord) {
                         val pos = position(size, startPosition + offset)
                         setFloatUniform("size", size.width, size.height)
                         setColorUniform("color", Color.White.copy(alpha = maxHighlightAlpha * progress))
-                        setFloatUniform("radius", size.minDimension * 1.45f)
+                        val effectiveRadius = minOf(size.minDimension * radiusScale, maxRadius.toPx()).coerceAtLeast(1f)
+                        setFloatUniform("radius", effectiveRadius)
                         setFloatUniform(
                             "position",
                             pos.x.fastCoerceIn(0f, size.width),
@@ -298,7 +303,7 @@ half4 main(float2 coord) {
                     drawRect(ShaderBrush(activeShader.asComposeShader()), blendMode = BlendMode.Plus)
                 }
             } else {
-                val fallbackAlpha = (ambientAlpha + maxHighlightAlpha).coerceAtMost(0.22f)
+                val fallbackAlpha = (ambientAlpha + maxHighlightAlpha * 0.55f).coerceAtMost(0.14f)
                 if (fallbackAlpha > 0f) {
                     drawRect(Color.White.copy(alpha = fallbackAlpha * progress), blendMode = BlendMode.Plus)
                 }
