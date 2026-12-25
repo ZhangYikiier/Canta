@@ -4,8 +4,8 @@
 
 [![CantaNeo Icon](https://raw.githubusercontent.com/ZhangYikiier/CantaNeo/master/androidApp/src/main/res/mipmap-xxxhdpi/ic_launcher.png)](https://github.com/ZhangYikiier/CantaNeo/releases)
 
-**免 Root 卸载、隐藏、停用、暂停任意\* Android 应用**  
-独立演化自 [samolego/Canta](https://github.com/samolego/Canta) 的 **Dhizuku 权限加强**、**液态玻璃交互重构**与**全简体中文**版本
+**免 Root / Root 卸载、隐藏、停用、暂停任意\* Android 应用**  
+独立演化自 [samolego/Canta](https://github.com/samolego/Canta) 的 **Root / Shizuku / Dhizuku 三通道**、**Liquid Glass & Material 3 Expressive 双风格重构**与**全简体中文**版本
 
 [![Latest Release](https://img.shields.io/github/v/release/ZhangYikiier/CantaNeo?include_prereleases&style=for-the-badge&logo=github&label=Release&color=blue)](https://github.com/ZhangYikiier/CantaNeo/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ZhangYikiier/CantaNeo/total?style=for-the-badge&logo=github&label=Downloads&color=informational)](https://github.com/ZhangYikiier/CantaNeo/releases)
@@ -27,17 +27,17 @@
   - **Root 模式（Magisk / KernelSU / APatch）**：多路径自动探测并缓存可用 `su` 二进制（含 `/data/adb/ksu/bin/su`、`/data/adb/ap/bin/su` 直接 `execve` 兜底），开启后可执行卸载、重装、隐藏、停用与暂停全部操作。
   - **Shizuku / Dhizuku 通道**：实时检测 Binder 状态并兼容 Stellar 等分支；默认以 Shizuku 为主通道，受限时自动回退至 Dhizuku (Device Owner) 兜底加强，也支持关闭 Shizuku 纯 Dhizuku 独立运行。
   - **授权引导弹窗优化**：顶部内置「前往设置 → 权限与通道」提示与快捷按钮，固定标题与底部操作栏防止长列表裁切，并支持在应用内直接完成各通道开启。
-- **非 Root 多模式控制（按干净程度排序）**：
-  - 底部悬浮液态玻璃胶囊导航栏（**已安装 / 已受控 / 已卸载**），支持点击与按住拖动切换，各标签页独立保留滚动进度；「已受控」页按干净程度（**已隐藏 → 已停用 → 已暂停**）排序集中管理。
-  - 支持单应用操作与多选批量一键冻结 / 解冻，执行期间显示液态玻璃进度胶囊并防止重复点击；操作未完成时展示各应用失败原因并提供「查看日志」快捷入口。
+- **多模式应用控制（按干净程度排序）**：
+  - 底部悬浮胶囊导航栏（**已安装 / 已受控 / 已卸载**，适配 Liquid Glass 液态玻璃折射球与 Material 3 Expressive 弹簧指示胶囊），支持点击与按住拖动切换（含触觉反馈），各标签页独立保留滚动进度；「已受控」页按干净程度（**已隐藏 → 已停用 → 已暂停**）排序集中管理。
+  - 支持单应用操作与多选批量一键冻结 / 解冻，执行期间显示悬浮进度胶囊并防止重复点击；操作未完成时展示各应用失败原因并提供「查看日志」快捷入口。
   - **安全防误触保护**：卸载与重装已卸载应用始终提供二次确认；拦截对 CantaNeo、Shizuku、Dhizuku 自身的破坏性操作。
 
 | 顺序 | 模式 | 干净程度 | 所需通道 | 说明 |
 | :---: | :---: | :---: | :---: | :--- |
-| 1 | **卸载** | 最彻底 | Shizuku / Dhizuku（自动兜底） | 从当前用户移除应用，可在「已卸载」列表恢复安装 |
-| 2 | **隐藏** | 较彻底 | Dhizuku | 对系统及桌面完全不可见，可在「已受控」列表恢复 |
-| 3 | **停用** | 中等 | Shizuku | 将应用设为停用状态，阻止自启与后台运行 |
-| 4 | **暂停** | 轻量 | Dhizuku 优先 / Shizuku 备用 | 挂起应用与通知，图标置灰，不移除数据 |
+| 1 | **卸载** | 最彻底 | Root / Shizuku / Dhizuku（自动兜底） | 从当前用户移除应用，可在「已卸载」列表恢复安装 |
+| 2 | **隐藏** | 较彻底 | Root / Dhizuku | 对系统及桌面完全不可见，可在「已受控」列表恢复 |
+| 3 | **停用** | 中等 | Root / Shizuku | 将应用设为停用状态，阻止自启与后台运行 |
+| 4 | **暂停** | 轻量 | Root / Dhizuku 优先 / Shizuku 备用 | 挂起应用与通知，图标置灰，不移除数据 |
 | — | **一键冻结 / 解冻** | 快捷批量 | 自动择优通道 | 自动按可用通道批量冻结（优先隐藏/停用，兜底暂停）或恢复 |
 
 - **多模式预设与差异自动检测**：
@@ -54,6 +54,8 @@
   - **渐进模糊按需分布**：主界面与列表弹窗（预设概览 / 差异检测）按滚动状态按需开启顶部与底部 `ProgressiveEdgeBlur`，设置 / 日志 / 预设主页面仅保留顶部渐进模糊；「特殊标志」弹窗移除多余模糊，全部条目一屏清晰展示。
   - 参考 `Moriafly/SaltUI` 的圆角分组设置卡片与 Tonal 风险徽章；应用详情弹窗优化包名胶囊复制反馈与已卸载应用关闭按钮；日志页支持 Tonal 明暗语义色、稳定 `key` 与空状态提示；支持双击左上角「CantaNeo」平滑回顶、全局状态栏与导航栏全沉浸，以及多页面预测性返回圆角卡片动画。
 - **性能与高刷优化**：
+  - `LiquidGlassSwitch` 仅在按住/拖动过渡时计算 `blur`/`lens`，静止态零离屏模糊开销；**Material 3 Expressive** 模式下跳过全部 `rememberLayerBackdrop` 离屏图层分配。
+  - `AppTile` 仅在 M3E 下启用圆角形变动画并复用静态圆角形状，`AppBadge` 静态复用 `BADGE_SHAPE` 并按 `(color, isDark)` 缓存配色；`PrivilegeSnapshot` 后台串行预热消除设置页闪烁；修复冷启动双加载转圈并消除 `MainScreen` 组合期状态写入。
   - 独立 `mutableStateMapOf` 图标缓存并由叶子 `AppIconImage` 按需读取，下拉刷新跳过已缓存及已尝试包名，流式图标到达零过滤、零重排；风险徽章引入内存缓存、5 分钟会话冷却、8 秒超时与后台解析，列表与徽章更新合并为单次快照写入。
   - `LiquidInteractiveHighlight` 延迟编译 AGSL `RuntimeShader`，并将 `gestureModifier` 统一置于 `graphicsLayer` 之前以消除坐标反馈震荡；`AppListViewModel` 单趟过滤并短路空搜索词，批量勾选/取消改用单次快照 `removeAll`；复用全局 `CAPSULE_SHAPE`、`Dropdown` 缓存 `BorderStroke`；`CantaApp` 消除切换标签页时的 `NavHost` 重组并跳过静止页多余裁切阴影；`LogUtils` 改为跨平台无锁 `StateFlow` 快照（上限 500 条并预格式化时间戳）。
   - 全应用 `ProgressiveEdgeBlur` 统一使用 `derivedStateOf` 监听滚动状态（`canScrollBackward` / `canScrollForward`），静止或短列表时跳过离屏模糊 Pass，降低 GPU 功耗并提升帧时间稳定性；各标签页共享托管滚动状态并常驻保活，跨标签或往返设置/预设/日志页均完整保留滚动进度。
@@ -68,17 +70,21 @@
 ### 系统要求
 
 - **Android 9.0 及以上（SDK 28+）**
-- 无需 Root 权限
+- 无需 Root 权限（已 Root 设备亦可选用内置 Root 模式）
 
-### 激活权限通道（二选一或同时启用）
+### 激活权限通道（三选一或组合启用）
 
-1. **Shizuku**（推荐基础通道）
+1. **Root 模式（已 Root 设备可选）**
+   - 兼容 Magisk、KernelSU（含 KernelSU Next / SukiSU）、APatch 等提供标准 `su` 的管理器。
+   - 在本应用「设置 (Settings) → 权限与通道」开启「Root 模式」即可（KernelSU / APatch 需先在管理器超级用户列表中为 CantaNeo 授权）。
+2. **Shizuku（免 Root 推荐基础通道）**
    - 安装并激活 [Shizuku](https://github.com/RikkaApps/Shizuku)（参考 [官方激活指南](https://shizuku.rikka.app/guide/setup/)）。
    - **Android 16+** 设备可使用适配分支：[roro2239/Stellar](https://github.com/roro2239/Stellar)。
-2. **Dhizuku**（权限加强 / 独立运行通道）
+   - 可在「设置 (Settings) → 权限与通道」独立开关「Shizuku 模式」。
+3. **Dhizuku（免 Root 权限加强 / 独立运行通道）**
    - 安装并按说明激活 [Dhizuku](https://github.com/iamr0s/Dhizuku) 的 Device Owner 权限。
-   - 在本应用设置 (Settings) 中确认「Dhizuku 权限加强」状态为已激活。
-3. **开始使用**：打开 CantaNeo，授予所需权限，选择目标应用并执行卸载 / 隐藏 / 停用 / 暂停操作即可。
+   - 在本应用「设置 (Settings) → 权限与通道」开启「Dhizuku 模式」并确认状态为已激活。
+4. **开始使用**：打开 CantaNeo，在「设置 (Settings) → 权限与通道」确认对应通道开关已开启并完成授权，选择目标应用并执行卸载 / 隐藏 / 停用 / 暂停操作即可。
 
 > \* **兼容性提示**：部分厂商定制系统（如 ColorOS 等）对个别核心系统包施加了额外策略保护，可能会拒绝隐藏或卸载请求。遇到此类应用时，可尝试切换权限通道或改用「暂停」模式。
 
@@ -103,7 +109,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\cantaneo-v10.0-release.apk -Algorithm SHA256
+Get-FileHash .\cantaneo-v10.5-release.apk -Algorithm SHA256
 ```
 
 ## 构建说明
