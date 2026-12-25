@@ -67,6 +67,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
@@ -403,7 +404,7 @@ private fun TopBarDraggableActionsPill(
             initialValue = (activeMenuIndex ?: 0).toFloat(),
             valueRange = 0f..(count - 1).toFloat(),
             initialScale = 1f,
-            pressedScaleX = 56f / 40f,
+            pressedScaleX = 1.50f,
             pressedScaleY = 56f / 40f,
             onDragStarted = { pos ->
                 val target = fingerToSlot(pos.x)
@@ -443,7 +444,12 @@ private fun TopBarDraggableActionsPill(
         LiquidInteractiveHighlight(animationScope = animationScope)
     }
     val dropletProgress = drag.pressProgress
-    val barScale = lerp(1f, 0.92f, dropletProgress)
+    val clampedSurfaceAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
+    val containerColor = (if (isDark) {
+        Color(0xFF181818).copy(alpha = 0.38f)
+    } else {
+        Color(0xFFFCFCFC).copy(alpha = 0.34f)
+    }).let { it.copy(alpha = it.alpha * clampedSurfaceAlpha) }
 
     Box(
         modifier = Modifier
@@ -470,7 +476,6 @@ private fun TopBarDraggableActionsPill(
                     refractionAmount = 12.dp,
                     chromaticAberration = false,
                     surfaceAlpha = surfaceAlpha,
-                    layerScale = barScale,
                 )
                 .clip(capsuleShape)
                 .then(actionsHighlight.modifier)
@@ -498,51 +503,59 @@ private fun TopBarDraggableActionsPill(
             }
         }
 
-        // Layer 2: Unscaled capture Box recording the shrunk 0.92x capsule with clean transparent margins.
+        // Layer 2: zhihu-plus-plus concentric 40dp inner capsule backdrop (4dp top/bottom step-in
+        // with crisp Highlight.Default rim) for balanced 8dp crystal margins on all 4 sides.
         if (backdrop != null) {
-            Box(
+            Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
                     .alpha(0f)
                     .layerBackdrop(actionsBackdrop)
-                    .fillMaxSize(),
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { capsuleShape },
+                        effects = {
+                            if (clampedSurfaceAlpha > 0.01f) {
+                                vibrancy()
+                                blur(3.dp.toPx() * clampedSurfaceAlpha)
+                                val lensAlpha = drag.pressProgress * clampedSurfaceAlpha
+                                if (lensAlpha > 0.005f) {
+                                    lens(
+                                        refractionHeight = 8.dp.toPx() * lensAlpha,
+                                        refractionAmount = 12.dp.toPx() * lensAlpha,
+                                        depthEffect = true,
+                                        chromaticAberration = false,
+                                    )
+                                }
+                            }
+                        },
+                        highlight = { Highlight.Default.copy(alpha = drag.pressProgress * clampedSurfaceAlpha) },
+                        onDrawSurface = { drawRect(containerColor) },
+                    )
+                    .then(actionsHighlight.modifier)
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .padding(horizontal = pad),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .liquidGlassSurface(
-                            backdrop = backdrop,
-                            shape = capsuleShape,
-                            blurRadius = 3.dp,
-                            refractionHeight = 8.dp,
-                            refractionAmount = 12.dp,
-                            chromaticAberration = false,
-                            surfaceAlpha = surfaceAlpha,
-                            layerScale = barScale,
+                items.forEach { (icon, _) ->
+                    val scale = lerp(1f, 1.16f, drag.pressProgress)
+                    Box(
+                        modifier = Modifier
+                            .width(slotWidth)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(22.dp),
                         )
-                        .then(actionsHighlight.modifier)
-                        .padding(horizontal = pad),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    items.forEach { (icon, _) ->
-                        val scale = lerp(1f, 1.16f, drag.pressProgress)
-                        Box(
-                            modifier = Modifier
-                                .width(slotWidth)
-                                .fillMaxHeight()
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
                     }
                 }
             }

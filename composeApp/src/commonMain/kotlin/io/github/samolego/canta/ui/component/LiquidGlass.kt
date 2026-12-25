@@ -281,7 +281,7 @@ fun LiquidBottomNavBar(
         }
     }
 
-    val barScale = lerp(1f, 0.92f, barDrag.pressProgress)
+    val horizontalExpansionPx = with(density) { 34.dp.toPx() }
 
     BoxWithConstraints(
         modifier = modifier
@@ -301,6 +301,8 @@ fun LiquidBottomNavBar(
         val computedTabWidthPx = ((maxWidthPx - innerPadPx * 2f) / tabsCount).coerceAtLeast(1f)
         val tabWidthDp = with(density) { computedTabWidthPx.toDp() }
         tabWidthPx = computedTabWidthPx.toInt().coerceAtLeast(1)
+        barDrag.pressedScaleX = 1f + (horizontalExpansionPx / computedTabWidthPx).fastCoerceIn(0.16f, 0.42f)
+        barDrag.pressedScaleY = 78f / 56f
 
         // Layer 1: Clear refractive glass track holding the base tab items (blur/lens/colors unchanged).
         Row(
@@ -337,17 +339,10 @@ fun LiquidBottomNavBar(
                                     alpha = 0.7f,
                                 )
                             },
-                            layerBlock = {
-                                scaleX = barScale
-                                scaleY = barScale
-                            },
                             onDrawSurface = { drawRect(containerColor) },
                         )
                     } else {
-                        Modifier.graphicsLayer {
-                            scaleX = barScale
-                            scaleY = barScale
-                        }
+                        Modifier
                     }
                 )
                 .clip(capsuleShape)
@@ -386,72 +381,68 @@ fun LiquidBottomNavBar(
             }
         }
 
-        // Layer 2: Unscaled capture Box recording the shrunk 0.92x capsule with clean transparent margins
-        // so the 78dp sphere shows the shrunk bar inside and pure unblurred backdrop outside.
+        // Layer 2: zhihu-plus-plus concentric 56dp inner capsule backdrop (4dp top/bottom step-in
+        // with crisp Highlight.Default rim) so the glass sphere refracts the inner bar and leaves
+        // a balanced transparent crystal rim around all 4 sides.
         if (backdrop != null) {
-            Box(
+            Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
                     .alpha(0f)
                     .layerBackdrop(tabsBackdrop)
-                    .fillMaxSize(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .drawBackdrop(
-                            backdrop = backdrop,
-                            shape = { capsuleShape },
-                            effects = {
-                                vibrancy()
-                                blur(3.5.dp.toPx())
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { capsuleShape },
+                        effects = {
+                            val progress = barDrag.pressProgress
+                            vibrancy()
+                            blur(3.5.dp.toPx())
+                            if (progress > 0.005f) {
                                 lens(
-                                    refractionHeight = 9.dp.toPx(),
-                                    refractionAmount = 13.dp.toPx(),
+                                    refractionHeight = 9.dp.toPx() * progress,
+                                    refractionAmount = 13.dp.toPx() * progress,
                                     depthEffect = true,
                                     chromaticAberration = false,
                                 )
+                            }
+                        },
+                        highlight = { Highlight.Default.copy(alpha = barDrag.pressProgress) },
+                        onDrawSurface = { drawRect(containerColor) },
+                    )
+                    .then(interactiveHighlight.modifier)
+                    .height(56.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { tab ->
+                    val scale = lerp(1f, 1.18f, barDrag.pressProgress)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
                             },
-                            highlight = { Highlight.Default.copy(alpha = barDrag.pressProgress) },
-                            layerBlock = {
-                                scaleX = barScale
-                                scaleY = barScale
-                            },
-                            onDrawSurface = { drawRect(containerColor) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(20.dp),
                         )
-                        .then(interactiveHighlight.modifier)
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    tabs.forEach { tab ->
-                        val scale = lerp(1f, 1.18f, barDrag.pressProgress)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = stringResource(tab.label),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = accentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(tab.label),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
