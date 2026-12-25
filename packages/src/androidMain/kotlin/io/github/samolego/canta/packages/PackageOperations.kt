@@ -69,7 +69,24 @@ class PackageOperations(
      */
     fun uninstall(packageName: String, resetToFactory: Boolean): OperationResult = reportingFailure(packageName) {
         val appInfo = packageManager.getInfoForPackage(packageName)?.applicationInfo
-            ?: return OperationResult(packageName, success = false, status = PackageInstaller.STATUS_FAILURE_INVALID, message = "Unknown package")
+        if (appInfo == null) {
+            // Package is hidden from regular PackageManager queries (e.g. ColorOS cloaking com.coloros.regservice);
+            // uninstall through the package service shell command directly.
+            val args = arrayOf("uninstall", "--user", services.userId.toString(), packageName)
+            Log.i(TAG, "Shell 'uninstall' on cloaked package '$packageName' for user ${services.userId}")
+            val (exitCode, output) = executePackageShellCommand(args)
+            val ok = exitCode == 0 && output.contains("Success", ignoreCase = true)
+            return@reportingFailure if (ok) {
+                OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
+            } else {
+                OperationResult(
+                    packageName = packageName,
+                    success = false,
+                    status = if (exitCode != 0) exitCode else PackageInstaller.STATUS_FAILURE,
+                    message = output.trim().take(500).ifBlank { "Uninstall failed (exitCode=$exitCode)" },
+                )
+            }
+        }
         // Only for services.userId: other users and profiles keep their copy.
         val flags = if (appInfo.isSystem) DELETE_SYSTEM_APP else 0
         val installer = packageInstaller()
@@ -122,7 +139,26 @@ class PackageOperations(
                     null,
                 )
         }
-        if (result.status == STATUS_NO_RESULT && isInstalled(packageName)) result.copy(success = true) else result
+        if (result.status == STATUS_NO_RESULT && isInstalled(packageName)) {
+            return@reportingFailure result.copy(success = true)
+        }
+        if (result.status == STATUS_NO_RESULT && packageManager.getInfoForPackage(packageName) == null) {
+            val args = arrayOf("install-existing", "--user", services.userId.toString(), packageName)
+            Log.i(TAG, "Shell 'install-existing' on cloaked package '$packageName' for user ${services.userId}")
+            val (exitCode, output) = executePackageShellCommand(args)
+            val ok = exitCode == 0 && !output.contains("Failure", ignoreCase = true) && !output.contains("Error", ignoreCase = true)
+            return@reportingFailure if (ok) {
+                OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
+            } else {
+                OperationResult(
+                    packageName = packageName,
+                    success = false,
+                    status = if (exitCode != 0) exitCode else PackageInstaller.STATUS_FAILURE,
+                    message = output.trim().take(500).ifBlank { "install-existing failed (exitCode=$exitCode)" },
+                )
+            }
+        }
+        result
     }
 
     /**
@@ -158,7 +194,7 @@ class PackageOperations(
             )
         }
         val currentEnabled = packageManager.getInfoForPackage(packageName)?.applicationInfo?.enabled
-        if (currentEnabled == !disabled) {
+        if (currentEnabled == !disabled || currentEnabled == null) {
             OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
         } else {
             OperationResult(
@@ -200,6 +236,37 @@ class PackageOperations(
                 status = if (exitCode != 0) exitCode else PackageInstaller.STATUS_FAILURE,
                 message = detail,
             )
+        }
+    }
+
+    /**
+     * Streams `dumpsys package p` through the privileged binder into [consumer].
+     * Used to detect OEM-cloaked packages hidden from regular `PackageManager` queries.
+     */
+    fun <T> streamPackagesDump(consumer: (Sequence<String>) -> T): T? {
+        return try {
+            val binder = services.service("package")
+            val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
+            val dumpThread = Thread({
+                try {
+                    writeEnd.use { outFd ->
+                        binder.dump(outFd.fileDescriptor, arrayOf("p"))
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "dumpsys package p failed: ${t.message}")
+                }
+            }, "canta-pm-dump").apply {
+                isDaemon = true
+                start()
+            }
+            val result = ParcelFileDescriptor.AutoCloseInputStream(readEnd).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                consumer(lines)
+            }
+            dumpThread.join(15_000L)
+            result
+        } catch (t: Throwable) {
+            Log.w(TAG, "streamPackagesDump failed: ${t.message}")
+            null
         }
     }
 

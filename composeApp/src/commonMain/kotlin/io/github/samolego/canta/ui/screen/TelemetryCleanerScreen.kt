@@ -2,9 +2,8 @@ package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -45,10 +44,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Checkbox
@@ -458,7 +457,7 @@ fun TelemetryCleanerScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Security,
+                                        imageVector = Icons.Default.CleaningServices,
                                         contentDescription = null,
                                         tint = Color(0xFF0EA5E9),
                                         modifier = Modifier.size(21.dp),
@@ -686,7 +685,7 @@ fun TelemetryCleanerScreen(
                             .verticalScroll(scrollState)
                             .horizontalSafeDrawingPadding()
                             .padding(
-                                top = statusBarTop + 72.dp,
+                                top = statusBarTop + 76.dp,
                                 bottom = navBottom + if (selectedPackages.isNotEmpty()) 96.dp else 36.dp,
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -908,9 +907,6 @@ private fun TelemetryComponentRow(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                )
                 .clickable(onClick = onToggleExpand)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
@@ -995,21 +991,32 @@ private fun TelemetryComponentRow(
                     }
                 }
                 Spacer(modifier = Modifier.width(6.dp))
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = if (isPresent) onToggleSelect else null,
-                    enabled = isPresent,
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = MaterialTheme.colorScheme.primary,
-                        uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                    ),
-                )
+                Box(
+                    modifier = Modifier.size(48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = onToggleSelect,
+                        enabled = isPresent,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = MaterialTheme.colorScheme.primary,
+                            uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        ),
+                    )
+                }
             }
 
             AnimatedVisibility(
                 visible = isExpanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
+                enter = expandVertically(
+                    animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+                    expandFrom = Alignment.Top,
+                ) + fadeIn(tween(durationMillis = 150)),
+                exit = shrinkVertically(
+                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+                    shrinkTowards = Alignment.Top,
+                ) + fadeOut(tween(durationMillis = 90)),
             ) {
                 Column(
                     modifier = Modifier.padding(top = 10.dp),

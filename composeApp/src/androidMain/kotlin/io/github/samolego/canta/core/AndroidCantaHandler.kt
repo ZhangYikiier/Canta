@@ -14,6 +14,7 @@ import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuServices
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.data.telemetry.TelemetryCatalog
 import io.github.samolego.canta.packages.OperationResult
 import io.github.samolego.canta.packages.PackageDetails
 import io.github.samolego.canta.packages.PackageOperations
@@ -43,6 +44,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.roundToInt
 
 /**
@@ -259,7 +261,7 @@ class AndroidCantaHandler(
             emptySet<String>() to emptySet<String>()
         }
 
-        raw.map { (details, _) ->
+        val baseList = raw.map { (details, _) ->
             val pkg = details.packageName
             val enriched = details.copy(
                 hidden = pkg in dpmHidden || pkg in rootHidden,
@@ -267,6 +269,78 @@ class AndroidCantaHandler(
             )
             AppInfo(enriched)
         }
+        val foundPackages = baseList.mapTo(HashSet(baseList.size)) { it.packageName }
+        val missingTelemetry = TelemetryCatalog.packageNames - foundPackages
+        val cloaked = if (missingTelemetry.isNotEmpty()) {
+            probeCloakedPackages(missingTelemetry)
+        } else {
+            emptyMap()
+        }
+        if (cloaked.isEmpty()) {
+            baseList
+        } else {
+            baseList + cloaked.values.map { details ->
+                val pkg = details.packageName
+                AppInfo(
+                    details.copy(
+                        hidden = details.hidden || pkg in dpmHidden || pkg in rootHidden,
+                        suspended = details.suspended || pkg in dpmSuspended || pkg in rootSuspended,
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * Probes OEM-cloaked packages (e.g. ColorOS hiding `com.coloros.regservice` from
+     * `getInstalledPackages` / `pm list packages`) using a single `dumpsys package p` stream.
+     */
+    private fun probeCloakedPackages(targetPackages: Set<String>): Map<String, PackageDetails> {
+        val found = mutableMapOf<String, PackageDetails>()
+        val stillMissing = mutableSetOf<String>()
+        for (pkg in targetPackages) {
+            val direct = packageManager.getInfoForPackage(pkg)?.toPackageDetails(packageManager)
+            if (direct != null) {
+                found[pkg] = direct
+            } else {
+                stillMissing += pkg
+            }
+        }
+        if (stillMissing.isEmpty()) return found
+        val records = when {
+            isRootActive -> RootShell.queryPackageRecords(stillMissing)
+            isShizukuUsable() -> shizukuOperations.streamPackagesDump { lines ->
+                RootDumpsysParser.parsePackageRecords(lines, ShizukuServices.userId, stillMissing)
+            }.orEmpty()
+            else -> emptyMap()
+        }
+        if (records.isNotEmpty()) {
+            val labelByPkg = TelemetryCatalog.all.associate { it.packageName to it.displayName }
+            records.forEach { (pkg, record) ->
+                val apkSize = if (record.codePath.isNotBlank()) {
+                    runCatching {
+                        val path = File(record.codePath)
+                        if (path.isFile) path.length()
+                        else path.listFiles()?.filter { it.extension == "apk" }?.sumOf { it.length() } ?: 0L
+                    }.getOrDefault(0L)
+                } else {
+                    0L
+                }
+                found[pkg] = PackageDetails(
+                    packageName = pkg,
+                    label = labelByPkg[pkg] ?: pkg,
+                    versionName = record.versionName,
+                    versionCode = record.versionCode,
+                    disabled = record.disabled,
+                    apkSize = apkSize,
+                    isSystem = record.isSystem,
+                    installed = record.installed,
+                    hidden = record.hidden,
+                    suspended = record.suspended,
+                )
+            }
+        }
+        return found
     }
 
     override suspend fun loadIcon(packageName: String): ImageBitmap? = withContext(packageDispatcher) {
@@ -575,7 +649,9 @@ class AndroidCantaHandler(
     }
 
     override suspend fun readPackageDetails(packageName: String): PackageDetails? = withContext(Dispatchers.IO) {
-        val base = packageManager.getInfoForPackage(packageName)?.toPackageDetails(packageManager) ?: return@withContext null
+        val base = packageManager.getInfoForPackage(packageName)?.toPackageDetails(packageManager)
+            ?: probeCloakedPackages(setOf(packageName))[packageName]
+            ?: return@withContext null
         val (dpmHidden, dpmSuspended) = if (isDhizukuUsable()) {
             runCatching {
                 DhizukuDevicePolicy.queryRestrictedStates(context, listOf(packageName))

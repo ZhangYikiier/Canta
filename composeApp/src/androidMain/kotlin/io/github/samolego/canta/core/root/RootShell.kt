@@ -172,6 +172,25 @@ object RootShell {
     fun exec(command: String, timeoutSeconds: Long = 20L): Pair<Int, String> =
         execWithBinary(resolveSuExecutable(), command, timeoutSeconds)
 
+    fun queryPackageRecords(filterPackages: Set<String>): Map<String, RootDumpsysParser.DumpsysPackageRecord> {
+        if (filterPackages.isEmpty()) return emptyMap()
+        return try {
+            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package p")
+                .redirectErrorStream(true)
+                .start()
+            val result = process.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                RootDumpsysParser.parsePackageRecords(lines, currentUserId, filterPackages)
+            }
+            if (!process.waitFor(15L, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+            }
+            result
+        } catch (e: Exception) {
+            LogUtils.w(TAG, "Root 查询隐藏包记录失败：${e.message}")
+            emptyMap()
+        }
+    }
+
     fun queryAllRestrictedStates(): Pair<Set<String>, Set<String>> {
         return try {
             val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package packages")
@@ -238,10 +257,15 @@ object RootShell {
             }
         }
         val (exitCode, output) = exec("pm uninstall --user $currentUserId $packageName")
-        val stillInstalled = pm.getInfoForPackage(packageName)?.applicationInfo?.isInstalledForUser == true
-        return if (!stillInstalled && (exitCode == 0 || !hasShellError(output))) {
-            OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
-        } else if (!stillInstalled) {
+        val afterInfo = pm.getInfoForPackage(packageName)?.applicationInfo
+        val stillInstalled = afterInfo?.isInstalledForUser == true
+        val cloaked = appInfo == null && afterInfo == null
+        val success = if (cloaked) {
+            exitCode == 0 && (output.contains("Success", ignoreCase = true) || !hasShellError(output))
+        } else {
+            !stillInstalled
+        }
+        return if (success) {
             OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
         } else {
             OperationResult(

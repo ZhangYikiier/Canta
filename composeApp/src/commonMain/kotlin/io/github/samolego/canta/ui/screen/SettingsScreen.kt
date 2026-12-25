@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Info
@@ -433,7 +434,7 @@ fun SettingsScreen(
                                 SettingsItem(
                                     title = stringResource(Res.string.telemetry_cleaner_title),
                                     description = stringResource(Res.string.telemetry_cleaner_desc),
-                                    icon = Icons.Default.Security,
+                                    icon = Icons.Default.CleaningServices,
                                     iconTint = Color(0xFF0EA5E9),
                                     position = SettingRowPosition.MIDDLE,
                                     onClick = onNavigateToTelemetryCleaner,
