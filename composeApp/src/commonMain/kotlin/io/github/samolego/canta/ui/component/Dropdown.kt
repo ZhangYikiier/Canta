@@ -22,9 +22,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 
 private val DROPDOWN_SHAPE = RoundedCornerShape(18.dp)
+private val EXPRESSIVE_DROPDOWN_SHAPE = RoundedCornerShape(24.dp)
 
 /** A modern rounded card with a [title]/[subtitle] header that expands smoothly to show [content]. */
 @Composable
@@ -36,22 +40,43 @@ fun Dropdown(
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-    val border = remember(borderColor) { BorderStroke(0.75.dp, borderColor) }
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shape = if (isExpressive) EXPRESSIVE_DROPDOWN_SHAPE else DROPDOWN_SHAPE
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = when {
+            isExpressive && isDark -> 0.16f
+            isExpressive -> 0.22f
+            else -> 0.4f
+        },
+    )
+    val border = remember(isExpressive, borderColor) {
+        BorderStroke(if (isExpressive) 0.5.dp else 0.75.dp, borderColor)
+    }
 
     Column(modifier = modifier) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = DROPDOWN_SHAPE,
-            color = backgroundColor,
-            border = border,
-        ) {
+        if (isExpressive) {
             SettingsItem(
                 title = title,
                 description = subtitle,
+                position = SettingRowPosition.SINGLE,
                 onClick = { expanded = !expanded },
                 trailing = { ExpandIcon(expanded) },
             )
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = shape,
+                color = backgroundColor,
+                border = border,
+            ) {
+                SettingsItem(
+                    title = title,
+                    description = subtitle,
+                    onClick = { expanded = !expanded },
+                    trailing = { ExpandIcon(expanded) },
+                )
+            }
         }
 
         AnimatedVisibility(
@@ -65,7 +90,7 @@ fun Dropdown(
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                shape = DROPDOWN_SHAPE,
+                shape = shape,
                 color = backgroundColor,
                 border = border,
             ) {

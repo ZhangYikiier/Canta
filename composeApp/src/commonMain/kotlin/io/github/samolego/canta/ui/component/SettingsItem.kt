@@ -337,8 +337,10 @@ fun LiquidGlassSwitch(
                     shape = { CAPSULE_SHAPE },
                     effects = {
                         val progress = dampedDragAnimation.pressProgress
-                        blur(8f.dp.toPx() * (1f - progress))
                         if (progress > 0.005f) {
+                            if (progress < 0.995f) {
+                                blur(8f.dp.toPx() * (1f - progress))
+                            }
                             lens(
                                 refractionHeight = 5f.dp.toPx() * progress,
                                 refractionAmount = 10f.dp.toPx() * progress,

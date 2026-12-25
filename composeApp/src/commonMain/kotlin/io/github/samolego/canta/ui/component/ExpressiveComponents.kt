@@ -43,8 +43,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,6 +112,7 @@ fun ExpressiveBottomNavBar(
             val totalWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             val slotWidthPx = totalWidthPx / tabsCount
             val slotWidthDp = with(density) { slotWidthPx.toDp() }
+            val haptic = LocalHapticFeedback.current
             var dragSlot by remember { mutableFloatStateOf(-1f) }
             val indicatorTarget = if (dragSlot >= 0f) dragSlot else selectedIndex.toFloat()
             val indicatorPosition by animateFloatAsState(
@@ -134,20 +137,33 @@ fun ExpressiveBottomNavBar(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(tabsCount, slotWidthPx) {
+                        var lastHapticSlot = -1
                         detectHorizontalDragGestures(
                             onDragStart = { offset ->
-                                dragSlot = (offset.x / slotWidthPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                                val slot = (offset.x / slotWidthPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                                dragSlot = slot
+                                lastHapticSlot = slot.fastRoundToInt()
                             },
                             onDragEnd = {
                                 if (dragSlot >= 0f) {
                                     onSelect(dragSlot.fastRoundToInt().coerceIn(0, tabsCount - 1))
                                 }
                                 dragSlot = -1f
+                                lastHapticSlot = -1
                             },
-                            onDragCancel = { dragSlot = -1f },
+                            onDragCancel = {
+                                dragSlot = -1f
+                                lastHapticSlot = -1
+                            },
                         ) { change, _ ->
                             change.consume()
-                            dragSlot = (change.position.x / slotWidthPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                            val slot = (change.position.x / slotWidthPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                            dragSlot = slot
+                            val rounded = slot.fastRoundToInt()
+                            if (rounded != lastHapticSlot) {
+                                lastHapticSlot = rounded
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
                         }
                     },
                 verticalAlignment = Alignment.CenterVertically,
@@ -247,6 +263,7 @@ fun ExpressiveVerticalNavRail(
             val totalHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
             val slotHeightPx = totalHeightPx / tabsCount
             val slotHeightDp = with(density) { slotHeightPx.toDp() }
+            val haptic = LocalHapticFeedback.current
             var dragSlot by remember { mutableFloatStateOf(-1f) }
             val indicatorTarget = if (dragSlot >= 0f) dragSlot else selectedIndex.toFloat()
             val indicatorPosition by animateFloatAsState(
@@ -270,20 +287,33 @@ fun ExpressiveVerticalNavRail(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(tabsCount, slotHeightPx) {
+                        var lastHapticSlot = -1
                         detectVerticalDragGestures(
                             onDragStart = { offset ->
-                                dragSlot = (offset.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                                val slot = (offset.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                                dragSlot = slot
+                                lastHapticSlot = slot.fastRoundToInt()
                             },
                             onDragEnd = {
                                 if (dragSlot >= 0f) {
                                     onSelect(dragSlot.fastRoundToInt().coerceIn(0, tabsCount - 1))
                                 }
                                 dragSlot = -1f
+                                lastHapticSlot = -1
                             },
-                            onDragCancel = { dragSlot = -1f },
+                            onDragCancel = {
+                                dragSlot = -1f
+                                lastHapticSlot = -1
+                            },
                         ) { change, _ ->
                             change.consume()
-                            dragSlot = (change.position.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                            val slot = (change.position.y / slotHeightPx - 0.5f).coerceIn(0f, (tabsCount - 1).toFloat())
+                            dragSlot = slot
+                            val rounded = slot.fastRoundToInt()
+                            if (rounded != lastHapticSlot) {
+                                lastHapticSlot = rounded
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
                         }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,

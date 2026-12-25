@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -83,6 +84,8 @@ fun CantaBadge() {
     )
 }
 
+private val BADGE_SHAPE = RoundedCornerShape(10.dp)
+
 @Composable
 private fun AppBadgeContent(
     label: String,
@@ -90,18 +93,17 @@ private fun AppBadgeContent(
     color: Color,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerColor = color.copy(alpha = if (isDark) 0.22f else 0.12f)
-    val contentColor = if (isDark) {
-        lerp(color, Color.White, 0.42f)
-    } else {
-        lerp(color, Color.Black, 0.20f)
+    val (containerColor, contentColor) = remember(color, isDark) {
+        val bg = color.copy(alpha = if (isDark) 0.22f else 0.12f)
+        val fg = if (isDark) lerp(color, Color.White, 0.42f) else lerp(color, Color.Black, 0.20f)
+        bg to fg
     }
 
     Row(
         modifier = Modifier
             .background(
                 color = containerColor,
-                shape = RoundedCornerShape(10.dp),
+                shape = BADGE_SHAPE,
             )
             .padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,

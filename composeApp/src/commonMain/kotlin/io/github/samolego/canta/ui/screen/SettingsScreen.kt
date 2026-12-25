@@ -203,11 +203,14 @@ fun SettingsScreen(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val settingsBackdrop = rememberLayerBackdrop {
-        drawRect(pageBg)
-        drawContent()
+    val activeBackdrop = if (isExpressive) {
+        null
+    } else {
+        rememberLayerBackdrop {
+            drawRect(pageBg)
+            drawContent()
+        }
     }
-    val activeBackdrop = if (isExpressive) null else settingsBackdrop
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
@@ -219,7 +222,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
-                    .then(if (isExpressive) Modifier else Modifier.layerBackdrop(settingsBackdrop)),
+                    .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
                 val hasPrivilegeGroup = supportsRoot || supportsShizuku || supportsDhizuku || deviceUsers.size > 1

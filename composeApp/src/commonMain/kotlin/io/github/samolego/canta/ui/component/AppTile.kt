@@ -52,6 +52,7 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 
 private val APP_TILE_SHAPE = RoundedCornerShape(18.dp)
+private val EXPRESSIVE_TILE_SHAPE_REST = RoundedCornerShape(24.dp)
 private val APP_ICON_SHAPE = RoundedCornerShape(12.dp)
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -105,17 +106,20 @@ fun AppTile(
         animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
         label = "appTilePressScale",
     )
-    val cardCorner by animateDpAsState(
-        targetValue = when {
-            !isExpressive -> 18.dp
-            pressed -> 19.dp
-            isSelected || isInspected -> 16.dp
-            else -> 24.dp
-        },
-        animationSpec = ExpressiveMotion.SpatialDpSpring,
-        label = "appTileCorner",
-    )
-    val tileShape = if (isExpressive) RoundedCornerShape(cardCorner) else APP_TILE_SHAPE
+    val tileShape = if (isExpressive) {
+        val cardCorner by animateDpAsState(
+            targetValue = when {
+                pressed -> 19.dp
+                isSelected || isInspected -> 16.dp
+                else -> 24.dp
+            },
+            animationSpec = ExpressiveMotion.SpatialDpSpring,
+            label = "appTileCorner",
+        )
+        if (cardCorner == 24.dp) EXPRESSIVE_TILE_SHAPE_REST else RoundedCornerShape(cardCorner)
+    } else {
+        APP_TILE_SHAPE
+    }
 
     val borderWidth = when {
         showBorder -> if (isExpressive) 1.75.dp else 1.5.dp

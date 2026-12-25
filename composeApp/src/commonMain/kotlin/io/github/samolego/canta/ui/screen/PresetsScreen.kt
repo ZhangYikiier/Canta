@@ -244,11 +244,14 @@ fun PresetsScreen(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val presetsBackdrop = rememberLayerBackdrop {
-        drawRect(pageBg)
-        drawContent()
+    val activeBackdrop = if (isExpressive) {
+        null
+    } else {
+        rememberLayerBackdrop {
+            drawRect(pageBg)
+            drawContent()
+        }
     }
-    val activeBackdrop = if (isExpressive) null else presetsBackdrop
 
     val createConfigDialog =
         @Composable {
@@ -296,7 +299,7 @@ fun PresetsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
-                    .then(if (isExpressive) Modifier else Modifier.layerBackdrop(presetsBackdrop)),
+                    .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 if (presets.isEmpty()) {
                     Box(
@@ -653,11 +656,14 @@ private fun ApplyPresetDiffDialog(
     } else {
         Color(0xFFFAF9FC)
     }
-    val diffListBackdrop = rememberLayerBackdrop {
-        drawRect(edgeTint)
-        drawContent()
+    val activeDiffBackdrop = if (isExpressive) {
+        null
+    } else {
+        rememberLayerBackdrop {
+            drawRect(edgeTint)
+            drawContent()
+        }
     }
-    val activeDiffBackdrop = if (isExpressive) null else diffListBackdrop
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -683,7 +689,7 @@ private fun ApplyPresetDiffDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dialogBodyHeight)
-                        .then(if (isExpressive) Modifier else Modifier.layerBackdrop(diffListBackdrop)),
+                        .then(if (activeDiffBackdrop != null) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
                 ) {
                     LazyVerticalGrid(
                         state = diffListState,
@@ -1008,11 +1014,14 @@ private fun PresetOverviewDialog(
     } else {
         Color(0xFFFAF9FC)
     }
-    val overviewListBackdrop = rememberLayerBackdrop {
-        drawRect(edgeTint)
-        drawContent()
+    val activeOverviewBackdrop = if (isExpressive) {
+        null
+    } else {
+        rememberLayerBackdrop {
+            drawRect(edgeTint)
+            drawContent()
+        }
     }
-    val activeOverviewBackdrop = if (isExpressive) null else overviewListBackdrop
 
     val itemCountForHeight = if (searchActive) sortedPackages.size.coerceAtLeast(3) else filteredPackages.size.coerceAtLeast(1)
 
@@ -1041,7 +1050,7 @@ private fun PresetOverviewDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dialogBodyHeight)
-                        .then(if (isExpressive) Modifier else Modifier.layerBackdrop(overviewListBackdrop)),
+                        .then(if (activeOverviewBackdrop != null) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
                 ) {
                     if (filteredPackages.isEmpty()) {
                         Box(

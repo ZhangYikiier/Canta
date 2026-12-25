@@ -61,9 +61,11 @@ import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.pluralStringResource
@@ -331,11 +333,20 @@ fun SelectAllOption(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(if (isExpressive) 24.dp else 18.dp),
+        color = when {
+            isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isDark -> MaterialTheme.colorScheme.surfaceContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        border = BorderStroke(
+            if (isExpressive) 0.5.dp else 0.75.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.35f),
+        ),
     ) {
         CheckboxRow(
             checked = checked,

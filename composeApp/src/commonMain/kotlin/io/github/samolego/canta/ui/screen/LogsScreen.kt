@@ -89,18 +89,21 @@ fun LogsScreen(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val logsBackdrop = rememberLayerBackdrop {
-        drawRect(pageBg)
-        drawContent()
+    val activeBackdrop = if (isExpressive) {
+        null
+    } else {
+        rememberLayerBackdrop {
+            drawRect(pageBg)
+            drawContent()
+        }
     }
-    val activeBackdrop = if (isExpressive) null else logsBackdrop
 
     Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBg)
-                .then(if (isExpressive) Modifier else Modifier.layerBackdrop(logsBackdrop)),
+                .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
         ) {
             if (logs.isEmpty()) {
                 Box(

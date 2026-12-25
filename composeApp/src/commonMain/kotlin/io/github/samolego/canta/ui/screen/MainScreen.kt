@@ -47,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,7 +68,6 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
-import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
@@ -119,11 +117,9 @@ import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
@@ -163,22 +159,31 @@ fun MainScreen(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val backdrop = rememberLayerBackdrop {
-        drawRect(pageBg)
-        drawContent()
+    val activeBackdrop = if (isExpressive) {
+        null
+    } else {
+        rememberLayerBackdrop {
+            drawRect(pageBg)
+            drawContent()
+        }
     }
-    val activeBackdrop = if (isExpressive) null else backdrop
 
     var showFiltersMenu by remember { mutableStateOf(false) }
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
     var selectedAppForInfo by remember { mutableStateOf<AppInfo?>(null) }
     var lastInspectedApp by remember { mutableStateOf<AppInfo?>(null) }
 
-    val inspectedApp = selectedAppForInfo?.let { sel ->
-        appListViewModel.apps.firstOrNull { it.packageName == sel.packageName } ?: sel
+    val inspectedApp by remember(appListViewModel) {
+        derivedStateOf {
+            selectedAppForInfo?.let { sel ->
+                appListViewModel.apps.firstOrNull { it.packageName == sel.packageName } ?: sel
+            }
+        }
     }
-    if (inspectedApp != null) {
-        lastInspectedApp = inspectedApp
+    LaunchedEffect(inspectedApp) {
+        if (inspectedApp != null) {
+            lastInspectedApp = inspectedApp
+        }
     }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -324,6 +329,8 @@ fun MainScreen(
                 listOf(installedRefreshState, restrictedRefreshState, uninstalledRefreshState)
             }
 
+            val showPullRefreshSpinner = appListViewModel.isLoading && appListViewModel.apps.isNotEmpty()
+
             // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
             val pageBackProgress = maxOf(tabBackProgress, presetEditBackProgress)
             val pageBackEdge = if (presetEditBackProgress >= tabBackProgress) presetEditBackEdge else tabBackEdge
@@ -339,18 +346,18 @@ fun MainScreen(
                         scaleY = scale
                         translationX = pageBackDirection * 22.dp.toPx() * pageBackProgress
                     }
-                    .then(if (isExpressive) Modifier else Modifier.layerBackdrop(backdrop)),
+                    .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) { page ->
                 val refreshState = refreshStates[page]
                 PullToRefreshBox(
-                    isRefreshing = appListViewModel.isLoading,
+                    isRefreshing = showPullRefreshSpinner,
                     onRefresh = appListViewModel::loadApps,
                     state = refreshState,
                     indicator = {
                         if (isExpressive) {
                             PullToRefreshDefaults.Indicator(
                                 state = refreshState,
-                                isRefreshing = appListViewModel.isLoading,
+                                isRefreshing = showPullRefreshSpinner,
                                 modifier = Modifier
                                     .align(Alignment.TopCenter)
                                     .padding(
@@ -414,7 +421,7 @@ fun MainScreen(
             if (!isExpressive) {
                 LiquidPullToRefreshIndicator(
                     state = refreshStates[pagerState.currentPage],
-                    isRefreshing = appListViewModel.isLoading,
+                    isRefreshing = showPullRefreshSpinner,
                     backdrop = activeBackdrop,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
