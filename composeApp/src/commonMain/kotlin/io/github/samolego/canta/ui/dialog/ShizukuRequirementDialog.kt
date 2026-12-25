@@ -37,9 +37,14 @@ import io.github.samolego.canta.generated.resources.dhizuku_boost_section_title
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
 import io.github.samolego.canta.generated.resources.dhizuku_requirement_description
 import io.github.samolego.canta.generated.resources.grant_dhizuku_permission_to_canta
+import io.github.samolego.canta.generated.resources.grant_root_permission_to_canta
 import io.github.samolego.canta.generated.resources.grant_shizuku_permission_to_canta
 import io.github.samolego.canta.generated.resources.install_dhizuku
 import io.github.samolego.canta.generated.resources.install_shizuku
+import io.github.samolego.canta.generated.resources.root_permission_denied
+import io.github.samolego.canta.generated.resources.root_permission_granted
+import io.github.samolego.canta.generated.resources.root_requirement_description
+import io.github.samolego.canta.generated.resources.root_section_title
 import io.github.samolego.canta.generated.resources.shizuku_required
 import io.github.samolego.canta.generated.resources.shizuku_requirement_description
 import io.github.samolego.canta.generated.resources.start_dhizuku_service
@@ -90,15 +95,17 @@ internal fun ShizukuRequirementDialogContent(
     // Re-read on resume: the user fixes these steps in Shizuku / Dhizuku and comes back.
     var status by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
     var dhizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
+    var rootStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
     var isAuthorized by remember { mutableStateOf(false) }
     LifecycleResumeEffect(handler) {
         coroutineScope.launch {
-            val (shizuku, dhizuku, auth) = withContext(Dispatchers.IO) {
-                Triple(handler.privilegeStatus, handler.dhizukuStatus, handler.isAuthorized)
+            val (shizuku, dhizuku, root, auth) = withContext(Dispatchers.IO) {
+                listOf(handler.privilegeStatus, handler.dhizukuStatus, handler.rootStatus, handler.isAuthorized)
             }
-            status = shizuku
-            dhizukuStatus = dhizuku
-            isAuthorized = auth
+            status = shizuku as PrivilegeStatus
+            dhizukuStatus = dhizuku as PrivilegeStatus
+            rootStatus = root as PrivilegeStatus
+            isAuthorized = auth as Boolean
         }
         onPauseOrDispose {}
     }
@@ -199,15 +206,55 @@ internal fun ShizukuRequirementDialogContent(
             }
         }
 
+        val rootBlock: @Composable () -> Unit = {
+            Column {
+                Text(
+                    text = stringResource(Res.string.root_section_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Text(
+                    text = stringResource(Res.string.root_requirement_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+                RequirementItem(
+                    text = stringResource(Res.string.grant_root_permission_to_canta),
+                    isCompleted = rootStatus == PrivilegeStatus.ACTIVE,
+                    onActionClick = {
+                        coroutineScope.launch {
+                            val granted = handler.requestRootAuthorization()
+                            rootStatus = handler.rootStatus
+                            isAuthorized = handler.isAuthorized
+                            if (granted) {
+                                platform.showMessage(getString(Res.string.root_permission_granted))
+                                onClose(true)
+                            } else {
+                                platform.showMessage(getString(Res.string.root_permission_denied))
+                            }
+                        }
+                    },
+                )
+            }
+        }
+
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             if (maxWidth >= 520.dp && handler.supportsDhizuku) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) { shizukuColumn() }
-                    Column(modifier = Modifier.weight(1f)) { dhizukuColumn() }
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) { shizukuColumn() }
+                        Column(modifier = Modifier.weight(1f)) { dhizukuColumn() }
+                    }
+                    if (handler.supportsRoot) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp))
+                        rootBlock()
+                    }
                 }
             } else {
                 Column {
@@ -215,6 +262,10 @@ internal fun ShizukuRequirementDialogContent(
                     if (handler.supportsDhizuku) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
                         dhizukuColumn()
+                    }
+                    if (handler.supportsRoot) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+                        rootBlock()
                     }
                 }
             }

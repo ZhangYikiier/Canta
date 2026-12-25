@@ -31,6 +31,8 @@ data class AppSettingsProto(
     @ProtoNumber(9) val authEnabled: Boolean = false,
     // 10 (disable_adb_helper) and 11 (disable_liquid_glass) were used by earlier builds: never reuse them.
     @ProtoNumber(12) val themeMode: Int = 0,
+    @ProtoNumber(13) val uiStyle: Int = 0,
+    @ProtoNumber(14) val rootModeEnabled: Boolean = false,
 )
 
 @Serializable

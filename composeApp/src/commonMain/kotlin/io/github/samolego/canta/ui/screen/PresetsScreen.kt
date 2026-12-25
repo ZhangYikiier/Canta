@@ -106,6 +106,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.preset.CantaPresetData
 import io.github.samolego.canta.data.preset.PresetAppAction
@@ -185,6 +186,7 @@ import io.github.samolego.canta.ui.menu.GlassMenuActionRow
 import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
 import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
 import io.github.samolego.canta.ui.theme.GreenOk
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.modeStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
@@ -225,6 +227,7 @@ fun PresetsScreen(
     appListViewModel: AppListViewModel,
     shizukuAuthorized: Boolean = false,
     dhizukuAuthorized: Boolean = false,
+    rootAuthorized: Boolean = false,
     onApplyPresetDiffs: (List<PresetDiffItem>) -> Unit = {},
 ) {
     var currentDialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
@@ -235,11 +238,17 @@ fun PresetsScreen(
     var activeDiffReport by remember { mutableStateOf<PresetDiffReport?>(null) }
 
     val presets by presetViewModel.presets.collectAsStateWithLifecycle()
-    val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val pageBg = if (isExpressive) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
     val presetsBackdrop = rememberLayerBackdrop {
         drawRect(pageBg)
         drawContent()
     }
+    val activeBackdrop = if (isExpressive) null else presetsBackdrop
 
     val createConfigDialog =
         @Composable {
@@ -280,14 +289,14 @@ fun PresetsScreen(
     val showTopBlur by remember(presetsListState) { derivedStateOf { presetsListState.canScrollBackward } }
 
     CompositionLocalProvider(
-        LocalLiquidBackdrop provides presetsBackdrop,
+        LocalLiquidBackdrop provides activeBackdrop,
     ) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
-                    .layerBackdrop(presetsBackdrop),
+                    .then(if (isExpressive) Modifier else Modifier.layerBackdrop(presetsBackdrop)),
             ) {
                 if (presets.isEmpty()) {
                     Box(
@@ -334,7 +343,7 @@ fun PresetsScreen(
             }
 
             ProgressiveEdgeBlur(
-                backdrop = presetsBackdrop,
+                backdrop = activeBackdrop,
                 isTop = true,
                 tintColor = pageBg,
                 visible = presets.isNotEmpty() && showTopBlur,
@@ -346,7 +355,7 @@ fun PresetsScreen(
             ScreenTopBar(
                 onNavigateBack = { onNavigateBack(null) },
                 title = { Text(stringResource(Res.string.presets)) },
-                backdrop = presetsBackdrop,
+                backdrop = activeBackdrop,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
             if (presets.isNotEmpty()) {
@@ -373,7 +382,7 @@ fun PresetsScreen(
                     visible = activeMenuPreset != null,
                     anchorBottomEnd = activeMenuAnchor,
                     onDismiss = { activeMenuPreset = null },
-                    backdrop = presetsBackdrop,
+                    backdrop = activeBackdrop,
                     width = 190.dp,
                     entries = listOf(
                         GlassSlidingMenuEntry(
@@ -507,6 +516,7 @@ fun PresetsScreen(
                     iconFor = { pkg -> appListViewModel.appIcons[pkg] },
                     shizukuAuthorized = shizukuAuthorized,
                     dhizukuAuthorized = dhizukuAuthorized,
+                    rootAuthorized = rootAuthorized,
                     onDismiss = { activeDiffReport = null },
                     onApply = { selectedDiffs ->
                         activeDiffReport = null
@@ -572,6 +582,7 @@ private fun ApplyPresetDiffDialog(
     iconFor: (String) -> ImageBitmap?,
     shizukuAuthorized: Boolean,
     dhizukuAuthorized: Boolean,
+    rootAuthorized: Boolean = false,
     onDismiss: () -> Unit,
     onApply: (List<PresetDiffItem>) -> Unit,
 ) {
@@ -632,14 +643,21 @@ private fun ApplyPresetDiffDialog(
     }
 
     val checkedDiffs = report.diffs.filter { it.packageName in selectedPackages }
-    val needsDhizuku = checkedDiffs.any { it.targetAction == PresetAppAction.HIDE } && !dhizukuAuthorized
-    val needsShizuku = checkedDiffs.any { it.targetAction == PresetAppAction.DISABLE } && !shizukuAuthorized
-    val baseTopHeaderHeight = if (needsDhizuku || needsShizuku || report.missingOnDeviceCount > 0) 114.dp else 94.dp
-    val edgeTint = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFAF9FC)
+    val needsDhizuku = checkedDiffs.any { it.targetAction == PresetAppAction.HIDE } && !dhizukuAuthorized && !rootAuthorized
+    val needsShizuku = checkedDiffs.any { it.targetAction == PresetAppAction.DISABLE } && !shizukuAuthorized && !rootAuthorized
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val edgeTint = if (isExpressive) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else if (isDark) {
+        Color(0xFF1C1C1E)
+    } else {
+        Color(0xFFFAF9FC)
+    }
     val diffListBackdrop = rememberLayerBackdrop {
         drawRect(edgeTint)
         drawContent()
     }
+    val activeDiffBackdrop = if (isExpressive) null else diffListBackdrop
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -651,7 +669,7 @@ private fun ApplyPresetDiffDialog(
             val topHeaderHeight = if (useTwoColumns) {
                 if (needsDhizuku || needsShizuku || report.missingOnDeviceCount > 0) 94.dp else 80.dp
             } else {
-                baseTopHeaderHeight
+                if (needsDhizuku || needsShizuku || report.missingOnDeviceCount > 0) 114.dp else 94.dp
             }
             val estimatedRows = if (useTwoColumns) (report.diffs.size + 1) / 2 else report.diffs.size
             val dialogBodyHeight = (topHeaderHeight + (estimatedRows * 86 + 24).dp + 86.dp)
@@ -665,7 +683,7 @@ private fun ApplyPresetDiffDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dialogBodyHeight)
-                        .layerBackdrop(diffListBackdrop),
+                        .then(if (isExpressive) Modifier else Modifier.layerBackdrop(diffListBackdrop)),
                 ) {
                     LazyVerticalGrid(
                         state = diffListState,
@@ -783,7 +801,7 @@ private fun ApplyPresetDiffDialog(
             }
 
             ProgressiveEdgeBlur(
-                backdrop = diffListBackdrop,
+                backdrop = activeDiffBackdrop,
                 isTop = true,
                 tintColor = edgeTint,
                 visible = showDiffTopBlur,
@@ -793,7 +811,7 @@ private fun ApplyPresetDiffDialog(
                     .height(topHeaderHeight - 2.dp),
             )
             ProgressiveEdgeBlur(
-                backdrop = diffListBackdrop,
+                backdrop = activeDiffBackdrop,
                 isTop = false,
                 tintColor = edgeTint,
                 visible = showDiffBottomBlur,
@@ -856,7 +874,7 @@ private fun ApplyPresetDiffDialog(
                     isOperating = false,
                     tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    backdrop = diffListBackdrop,
+                    backdrop = activeDiffBackdrop,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
                     onClick = onDismiss,
@@ -869,7 +887,7 @@ private fun ApplyPresetDiffDialog(
                     isOperating = checkedDiffs.isEmpty(),
                     tint = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    backdrop = diffListBackdrop,
+                    backdrop = activeDiffBackdrop,
                     surfaceAlpha = if (checkedDiffs.isNotEmpty()) 1f else 0.45f,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
@@ -982,11 +1000,19 @@ private fun PresetOverviewDialog(
         }
     }
 
-    val edgeTint = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFAF9FC)
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val edgeTint = if (isExpressive) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else if (isDark) {
+        Color(0xFF1C1C1E)
+    } else {
+        Color(0xFFFAF9FC)
+    }
     val overviewListBackdrop = rememberLayerBackdrop {
         drawRect(edgeTint)
         drawContent()
     }
+    val activeOverviewBackdrop = if (isExpressive) null else overviewListBackdrop
 
     val itemCountForHeight = if (searchActive) sortedPackages.size.coerceAtLeast(3) else filteredPackages.size.coerceAtLeast(1)
 
@@ -1015,7 +1041,7 @@ private fun PresetOverviewDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dialogBodyHeight)
-                        .layerBackdrop(overviewListBackdrop),
+                        .then(if (isExpressive) Modifier else Modifier.layerBackdrop(overviewListBackdrop)),
                 ) {
                     if (filteredPackages.isEmpty()) {
                         Box(
@@ -1157,7 +1183,7 @@ private fun PresetOverviewDialog(
             val showOverviewTopBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
             val showOverviewBottomBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
             ProgressiveEdgeBlur(
-                backdrop = overviewListBackdrop,
+                backdrop = activeOverviewBackdrop,
                 isTop = true,
                 tintColor = edgeTint,
                 visible = filteredPackages.isNotEmpty() && showOverviewTopBlur,
@@ -1167,7 +1193,7 @@ private fun PresetOverviewDialog(
                     .height(topHeaderHeight - 8.dp),
             )
             ProgressiveEdgeBlur(
-                backdrop = overviewListBackdrop,
+                backdrop = activeOverviewBackdrop,
                 isTop = false,
                 tintColor = edgeTint,
                 visible = filteredPackages.isNotEmpty() && showOverviewBottomBlur,
@@ -1223,7 +1249,7 @@ private fun PresetOverviewDialog(
                             LiquidGlassFab(
                                 icon = Icons.Default.Search,
                                 contentDescription = stringResource(Res.string.search),
-                                backdrop = overviewListBackdrop,
+                                backdrop = activeOverviewBackdrop,
                                 size = 42.dp,
                                 surfaceAlpha = headerAlpha,
                                 onClick = { if (!searchActive) searchActive = true },
@@ -1282,15 +1308,21 @@ private fun PresetOverviewDialog(
                                 scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
                                 scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
                             }
-                            .liquidGlassSurface(
-                                backdrop = overviewListBackdrop,
-                                shape = pillShape,
-                                blurRadius = 6.dp,
-                                refractionHeight = 8.dp,
-                                refractionAmount = 12.dp,
-                                tint = searchTint,
-                                chromaticAberration = false,
-                                surfaceAlpha = searchAlpha,
+                            .then(
+                                if (isExpressive) {
+                                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest, pillShape)
+                                } else {
+                                    Modifier.liquidGlassSurface(
+                                        backdrop = activeOverviewBackdrop,
+                                        shape = pillShape,
+                                        blurRadius = 6.dp,
+                                        refractionHeight = 8.dp,
+                                        refractionAmount = 12.dp,
+                                        tint = searchTint,
+                                        chromaticAberration = false,
+                                        surfaceAlpha = searchAlpha,
+                                    )
+                                },
                             )
                             .clip(pillShape)
                             .then(searchHighlight.modifier)
@@ -1384,7 +1416,7 @@ private fun PresetOverviewDialog(
                         isOperating = false,
                         tint = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        backdrop = overviewListBackdrop,
+                        backdrop = activeOverviewBackdrop,
                         surfaceAlpha = deleteProgress,
                         height = 44.dp,
                         horizontalPadding = 16.dp,
@@ -1407,7 +1439,7 @@ private fun PresetOverviewDialog(
                     isOperating = false,
                     tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    backdrop = overviewListBackdrop,
+                    backdrop = activeOverviewBackdrop,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
                     maxDragOffset = 10.dp,
@@ -1596,6 +1628,7 @@ private fun PresetCard(
     formatDate: (Long) -> String
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     var menuAnchor by remember { mutableStateOf(Offset.Zero) }
     val modeCounts = remember(preset.apps, preset.appActions) {
         val counts = preset.resolvedActions().values.groupingBy { it }.eachCount()
@@ -1606,9 +1639,18 @@ private fun PresetCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.42f)),
+        shape = RoundedCornerShape(if (isExpressive) 26.dp else 20.dp),
+        color = when {
+            isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isDark -> MaterialTheme.colorScheme.surfaceContainer
+            else -> MaterialTheme.colorScheme.surfaceContainerLowest
+        },
+        border = BorderStroke(
+            if (isExpressive) 0.5.dp else 0.75.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(
+                alpha = if (isExpressive) (if (isDark) 0.14f else 0.18f) else (if (isDark) 0.28f else 0.42f),
+            ),
+        ),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
     ) {

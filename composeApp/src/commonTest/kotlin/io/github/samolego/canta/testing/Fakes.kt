@@ -49,6 +49,7 @@ class FakeHandler(
 
     override var supportsAppControlModes: Boolean = false
     override var dhizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE
+    override var rootStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE
     override val isAuthorized get() = authorized
     override var lastConnectionFailure: DeviceConnectionFailure? = null
 

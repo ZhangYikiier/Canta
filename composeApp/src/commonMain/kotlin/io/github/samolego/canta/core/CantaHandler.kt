@@ -129,6 +129,24 @@ interface CantaHandler {
     /** Requests Dhizuku permission if available, returning whether authorization succeeded. */
     suspend fun requestDhizukuAuthorization(): Boolean = false
 
+    /** Whether this platform supports Root (`su`) mode. */
+    val supportsRoot: Boolean
+        get() = false
+
+    /** Live status of Root mode; only meaningful when [supportsRoot] is true. */
+    val rootStatus: PrivilegeStatus
+        get() = PrivilegeStatus.NOT_AVAILABLE
+
+    /** Whether Root mode is currently enabled and authorized. */
+    val isRootActive: Boolean
+        get() = rootStatus == PrivilegeStatus.ACTIVE
+
+    /** Requests Root (`su`) authorization, returning whether access was granted. */
+    suspend fun requestRootAuthorization(): Boolean = false
+
+    /** Synchronizes the persisted Root mode toggle into the handler. */
+    fun setRootModeEnabled(enabled: Boolean) {}
+
     /** Whether this platform supports non-root hide/disable/suspend/freeze modes. */
     val supportsAppControlModes: Boolean
         get() = false

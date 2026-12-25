@@ -5,7 +5,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
+import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -246,27 +250,15 @@ fun AppInspectorPane(
     val scope = rememberCoroutineScope()
     val packageNameCopiedText = stringResource(Res.string.package_name_copied)
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(24.dp)
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val shape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
     val glassTint = if (isDark) {
         Color(0xFF181818).copy(alpha = 0.60f)
     } else {
         Color(0xFFFCFCFC).copy(alpha = 0.58f)
     }
 
-    Box(
-        modifier = modifier
-            .liquidGlassSurface(
-                backdrop = backdrop,
-                shape = shape,
-                blurRadius = 5.dp,
-                refractionHeight = 8.dp,
-                refractionAmount = 12.dp,
-                tint = glassTint,
-                chromaticAberration = false,
-                surfaceAlpha = surfaceAlpha,
-            )
-            .clip(shape),
-    ) {
+    val containerContent: @Composable () -> Unit = {
         AnimatedContent(
             targetState = appInfo,
             contentKey = { it.packageName },
@@ -400,6 +392,38 @@ fun AppInspectorPane(
                     }
                 }
             }
+        }
+    }
+
+    if (isExpressive) {
+        Surface(
+            modifier = modifier.alpha(surfaceAlpha),
+            shape = shape,
+            color = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(
+                0.75.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
+            ),
+            shadowElevation = if (isDark) 2.dp else 3.dp,
+        ) {
+            containerContent()
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .liquidGlassSurface(
+                    backdrop = backdrop,
+                    shape = shape,
+                    blurRadius = 5.dp,
+                    refractionHeight = 8.dp,
+                    refractionAmount = 12.dp,
+                    tint = glassTint,
+                    chromaticAberration = false,
+                    surfaceAlpha = surfaceAlpha,
+                )
+                .clip(shape),
+        ) {
+            containerContent()
         }
     }
 }

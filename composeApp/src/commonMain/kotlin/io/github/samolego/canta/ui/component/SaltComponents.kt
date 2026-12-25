@@ -4,6 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,30 +16,45 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 
-/** SaltUI-inspired grouped section heading. */
+/** Position of a setting row within a group (used by Material 3 Expressive segmented cards). */
+enum class SettingRowPosition {
+    SINGLE,
+    TOP,
+    MIDDLE,
+    BOTTOM,
+}
+
+/** Dual-style grouped section heading (bold primary in M3 Expressive, muted iOS-style in Liquid Glass). */
 @Composable
 fun SaltSectionTitle(
     text: String,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 24.dp,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = horizontalPadding, end = horizontalPadding, top = 16.dp, bottom = 8.dp),
+        style = if (isExpressive) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
+        fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.SemiBold,
+        color = if (isExpressive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(start = horizontalPadding, end = horizontalPadding, top = 18.dp, bottom = 8.dp),
     )
 }
 
 /**
- * SaltUI `RoundedColumn`-style card container: flat, softly bordered,
- * generous corners, with smooth spring size animation for expandable rows.
+ * Dual-style settings group container:
+ * - **Material 3 Expressive**: transparent spaced column (`2.dp` gap) holding individual
+ *   morphing segmented cards rendered by each `SettingsItem`.
+ * - **Liquid Glass**: unified luminous frosted card with a specular vertical rim highlight.
  */
 @Composable
 fun SaltRoundedGroup(
@@ -47,13 +63,46 @@ fun SaltRoundedGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(20.dp)
-    val containerColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLowest
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+
+    if (isExpressive) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding)
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = 0.84f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            content = content,
+        )
+        return
     }
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.42f)
+
+    val shape = RoundedCornerShape(24.dp)
+    val containerColor = if (isDark) {
+        Color(0xFF202026).copy(alpha = 0.78f)
+    } else {
+        Color.White.copy(alpha = 0.80f)
+    }
+    val borderBrush = if (isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.06f),
+            ),
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.96f),
+                Color.Black.copy(alpha = 0.08f),
+            ),
+        )
+    }
 
     Surface(
         modifier = modifier
@@ -61,28 +110,32 @@ fun SaltRoundedGroup(
             .padding(horizontal = horizontalPadding),
         shape = shape,
         color = containerColor,
-        border = BorderStroke(0.75.dp, borderColor),
+        border = BorderStroke(1.dp, borderBrush),
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        shadowElevation = if (isDark) 4.dp else 2.dp,
     ) {
         Column(
             modifier = Modifier.animateContentSize(
                 animationSpec = spring(
                     dampingRatio = 0.86f,
                     stiffness = Spring.StiffnessMediumLow,
-                )
+                ),
             ),
             content = content,
         )
     }
 }
 
-/** Subtle inset hairline divider inside a [SaltRoundedGroup]. */
+/**
+ * Divider between settings rows: omitted in Material 3 Expressive (where the `2.dp`
+ * gap separates cards) and rendered as an iOS-style inset hairline in Liquid Glass.
+ */
 @Composable
 fun SaltGroupDivider() {
+    if (LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE) return
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(start = 60.dp, end = 16.dp),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
     )
 }

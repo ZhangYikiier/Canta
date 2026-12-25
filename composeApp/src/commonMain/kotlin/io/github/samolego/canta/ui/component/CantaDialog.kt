@@ -55,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -129,8 +131,9 @@ fun CantaDialog(
     )
 
     val backdrop = LocalLiquidBackdrop.current
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
     val direction = if (backEdge == 0) 1f else -1f
 
     val cardBody: @Composable ColumnScope.() -> Unit = {
@@ -170,7 +173,7 @@ fun CantaDialog(
     val scrollState = rememberScrollState()
     val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
 
-    if (backdrop != null) {
+    if (backdrop != null || isExpressive) {
         val glassTint = if (isDark) {
             Color(0xFF181818).copy(alpha = 0.64f)
         } else {
@@ -196,35 +199,17 @@ fun CantaDialog(
             val isLandscape = maxWidth > maxHeight
             val verticalMargin = if (isLandscape) 14.dp else 24.dp
             val maxCardHeight = (maxHeight - verticalMargin * 2).coerceAtLeast(180.dp).coerceAtMost(680.dp)
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = if (widthFraction != null) 18.dp else 28.dp, vertical = verticalMargin)
-                    .then(
-                        if (widthFraction != null) {
-                            Modifier.widthIn(max = if (isLandscape) 660.dp else 520.dp).fillMaxWidth()
-                        } else {
-                            Modifier.widthIn(min = 280.dp, max = 420.dp).fillMaxWidth()
-                        }
-                    )
-                    .heightIn(max = maxCardHeight)
-                    .then(baseMotionModifier)
-                    .liquidGlassSurface(
-                        backdrop = backdrop,
-                        shape = shape,
-                        blurRadius = 5.dp,
-                        refractionHeight = 8.dp,
-                        refractionAmount = 12.dp,
-                        tint = glassTint,
-                        chromaticAberration = false,
-                        surfaceAlpha = cardAlpha,
-                    )
-                    .clip(shape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
-            ) {
+            val cardSizeModifier = Modifier
+                .padding(horizontal = if (widthFraction != null) 18.dp else 28.dp, vertical = verticalMargin)
+                .then(
+                    if (widthFraction != null) {
+                        Modifier.widthIn(max = if (isLandscape) 660.dp else 520.dp).fillMaxWidth()
+                    } else {
+                        Modifier.widthIn(min = 280.dp, max = 420.dp).fillMaxWidth()
+                    }
+                )
+                .heightIn(max = maxCardHeight)
+            val cardInner: @Composable () -> Unit = {
                 Column(
                     modifier = Modifier
                         .alpha(cardAlpha)
@@ -244,6 +229,50 @@ fun CantaDialog(
                         ),
                     content = cardBody,
                 )
+            }
+            if (isExpressive) {
+                Surface(
+                    modifier = cardSizeModifier
+                        .then(motionModifier)
+                        .clip(shape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                    shape = shape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(
+                        0.5.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
+                    ),
+                    shadowElevation = 10.dp,
+                ) {
+                    cardInner()
+                }
+            } else {
+                Box(
+                    modifier = cardSizeModifier
+                        .then(baseMotionModifier)
+                        .liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = shape,
+                            blurRadius = 5.dp,
+                            refractionHeight = 8.dp,
+                            refractionAmount = 12.dp,
+                            tint = glassTint,
+                            chromaticAberration = false,
+                            surfaceAlpha = cardAlpha,
+                        )
+                        .clip(shape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+                    cardInner()
+                }
             }
         }
     } else {

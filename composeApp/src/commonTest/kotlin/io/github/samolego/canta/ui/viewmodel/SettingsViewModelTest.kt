@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.viewmodel
 
 import io.github.samolego.canta.data.AppThemeMode
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.testing.MemoryStorage
 import kotlinx.coroutines.Dispatchers
@@ -73,5 +74,43 @@ class SettingsViewModelTest {
         reopened.saveThemeMode(AppThemeMode.LIGHT)
         reopenedSettings.themeModeFlow.first { it == AppThemeMode.LIGHT }
         assertEquals(AppThemeMode.LIGHT, reopened.themeMode.value)
+    }
+
+    @Test
+    fun uiStylePersistsAcrossReopen() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(AppUiStyle.LIQUID_GLASS, viewModel.uiStyle.value)
+
+        viewModel.saveUiStyle(AppUiStyle.MATERIAL_EXPRESSIVE)
+        settings.uiStyleFlow.first { it == AppUiStyle.MATERIAL_EXPRESSIVE }
+
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
+        assertEquals(AppUiStyle.MATERIAL_EXPRESSIVE, reopened.uiStyle.value)
+
+        reopened.saveUiStyle(AppUiStyle.LIQUID_GLASS)
+        reopenedSettings.uiStyleFlow.first { it == AppUiStyle.LIQUID_GLASS }
+        assertEquals(AppUiStyle.LIQUID_GLASS, reopened.uiStyle.value)
+    }
+
+    @Test
+    fun rootModePersistsAcrossReopen() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(false, viewModel.rootModeEnabled.value)
+
+        viewModel.saveRootModeEnabled(true)
+        settings.rootModeEnabledFlow.first { it }
+
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
+        assertEquals(true, reopened.rootModeEnabled.value)
+
+        reopened.saveRootModeEnabled(false)
+        reopenedSettings.rootModeEnabledFlow.first { !it }
+        assertEquals(false, reopened.rootModeEnabled.value)
     }
 }

@@ -123,11 +123,17 @@ class MainViewModel(
                 platform.showMessage(getString(Res.string.cannot_restrict_privilege_app))
                 return@launch
             }
-            if (action == AppAction.DISABLE && handler.privilegeStatus != PrivilegeStatus.ACTIVE) {
+            if (action == AppAction.DISABLE &&
+                handler.privilegeStatus != PrivilegeStatus.ACTIVE &&
+                !handler.isRootActive
+            ) {
                 platform.showMessage(getString(Res.string.action_disable_requires_shizuku))
                 return@launch
             }
-            if (action == AppAction.HIDE && handler.dhizukuStatus != PrivilegeStatus.ACTIVE) {
+            if (action == AppAction.HIDE &&
+                handler.dhizukuStatus != PrivilegeStatus.ACTIVE &&
+                !handler.isRootActive
+            ) {
                 platform.showMessage(getString(Res.string.action_hide_requires_dhizuku))
                 return@launch
             }

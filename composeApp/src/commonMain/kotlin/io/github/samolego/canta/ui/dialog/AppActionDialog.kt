@@ -48,9 +48,9 @@ import io.github.samolego.canta.generated.resources.action_freeze
 import io.github.samolego.canta.generated.resources.action_freeze_desc
 import io.github.samolego.canta.generated.resources.action_hide
 import io.github.samolego.canta.generated.resources.action_hide_desc
-import io.github.samolego.canta.generated.resources.action_need_any
-import io.github.samolego.canta.generated.resources.action_need_dhizuku
-import io.github.samolego.canta.generated.resources.action_need_shizuku
+import io.github.samolego.canta.generated.resources.action_need_any_channel
+import io.github.samolego.canta.generated.resources.action_need_dhizuku_or_root
+import io.github.samolego.canta.generated.resources.action_need_shizuku_or_root
 import io.github.samolego.canta.generated.resources.action_suspend
 import io.github.samolego.canta.generated.resources.action_suspend_desc
 import io.github.samolego.canta.generated.resources.action_unfreeze
@@ -79,6 +79,7 @@ fun AppActionDialog(
     appCount: Int,
     shizukuAuthorized: Boolean,
     dhizukuAuthorized: Boolean,
+    rootAuthorized: Boolean = false,
     onSelect: (AppAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -86,7 +87,7 @@ fun AppActionDialog(
         AppsType.RESTRICTED -> AppAction.RESTRICTED_TAB_ACTIONS
         else -> AppAction.INSTALLED_TAB_ACTIONS
     }
-    val anyAuthorized = shizukuAuthorized || dhizukuAuthorized
+    val anyAuthorized = shizukuAuthorized || dhizukuAuthorized || rootAuthorized
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -102,10 +103,10 @@ fun AppActionDialog(
     ) {
         val hintFor: @Composable (AppAction) -> String? = { action ->
             when (action) {
-                AppAction.HIDE -> if (!dhizukuAuthorized) stringResource(Res.string.action_need_dhizuku) else null
-                AppAction.DISABLE -> if (!shizukuAuthorized) stringResource(Res.string.action_need_shizuku) else null
+                AppAction.HIDE -> if (!dhizukuAuthorized && !rootAuthorized) stringResource(Res.string.action_need_dhizuku_or_root) else null
+                AppAction.DISABLE -> if (!shizukuAuthorized && !rootAuthorized) stringResource(Res.string.action_need_shizuku_or_root) else null
                 AppAction.UNINSTALL, AppAction.SUSPEND, AppAction.FREEZE, AppAction.UNFREEZE ->
-                    if (!anyAuthorized) stringResource(Res.string.action_need_any) else null
+                    if (!anyAuthorized) stringResource(Res.string.action_need_any_channel) else null
                 AppAction.REINSTALL -> null
             }
         }

@@ -27,6 +27,6 @@ fun provideAndroidDependencies(context: Context, platform: AndroidCantaPlatform)
             FileAppStorage(File(directory, name))
         },
         platform = platform,
-        handler = { AndroidCantaHandler(appContext) },
+        handler = { settings -> AndroidCantaHandler(appContext, settings) },
     )
 }

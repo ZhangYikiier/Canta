@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -46,7 +47,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppInfo
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 
 private val APP_TILE_SHAPE = RoundedCornerShape(18.dp)
 private val APP_ICON_SHAPE = RoundedCornerShape(12.dp)
@@ -67,15 +70,18 @@ fun AppTile(
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
     iconProvider: () -> ImageBitmap? = { appInfo.icon },
 ) {
-    val baseColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLowest
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val baseColor = when {
+        isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
+        isDark -> MaterialTheme.colorScheme.surfaceContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerLowest
     }
+    val expressiveSelectedColor = MaterialTheme.colorScheme.secondaryContainer
     val containerColor by animateColorAsState(
         targetValue = when {
+            isSelected && isExpressive -> expressiveSelectedColor
             isSelected -> checkedBackgroundColor
-            isInspected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.16f else 0.18f)
+            isInspected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.24f else 0.28f)
             else -> baseColor
         },
         animationSpec = tween(durationMillis = 180),
@@ -85,7 +91,8 @@ fun AppTile(
     val borderColor by animateColorAsState(
         targetValue = when {
             showBorder -> checkedColor
-            isInspected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            isInspected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.60f)
+            isExpressive -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.14f else 0.20f)
             else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.26f else 0.40f)
         },
         animationSpec = tween(durationMillis = 180),
@@ -94,14 +101,26 @@ fun AppTile(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.985f else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) (if (isExpressive) 0.972f else 0.985f) else 1f,
+        animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
         label = "appTilePressScale",
     )
+    val cardCorner by animateDpAsState(
+        targetValue = when {
+            !isExpressive -> 18.dp
+            pressed -> 19.dp
+            isSelected || isInspected -> 16.dp
+            else -> 24.dp
+        },
+        animationSpec = ExpressiveMotion.SpatialDpSpring,
+        label = "appTileCorner",
+    )
+    val tileShape = if (isExpressive) RoundedCornerShape(cardCorner) else APP_TILE_SHAPE
 
     val borderWidth = when {
-        showBorder -> 1.5.dp
+        showBorder -> if (isExpressive) 1.75.dp else 1.5.dp
         isInspected -> 1.25.dp
+        isExpressive -> 0.5.dp
         else -> 0.75.dp
     }
     val borderStroke = remember(highlightBorder, borderWidth, borderColor) {
@@ -116,7 +135,7 @@ fun AppTile(
                 scaleX = scale
                 scaleY = scale
             },
-        shape = APP_TILE_SHAPE,
+        shape = tileShape,
         color = containerColor,
         border = borderStroke,
         tonalElevation = 0.dp,

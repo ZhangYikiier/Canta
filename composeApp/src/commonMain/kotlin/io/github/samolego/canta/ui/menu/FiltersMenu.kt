@@ -3,7 +3,11 @@ package io.github.samolego.canta.ui.menu
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
+import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -130,12 +134,13 @@ fun FiltersMenu(
         ) {
         run {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
             val glassTint = if (isDark) {
                 Color(0xFF181818).copy(alpha = 0.48f)
             } else {
                 Color(0xFFFCFCFC).copy(alpha = 0.42f)
             }
-            val shape = RoundedCornerShape(22.dp)
+            val shape = RoundedCornerShape(if (isExpressive) 24.dp else 22.dp)
 
             val onlySystemLabel = stringResource(Res.string.only_system)
             val toggleSystem = { enabled: Boolean ->
@@ -226,50 +231,78 @@ fun FiltersMenu(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .width(216.dp)
-                    .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
-                    .onSizeChanged { menuSize = it }
-                    .liquidMenuDragTransform(
-                        highlight = menuHighlight,
-                        transition = transition,
-                        gravityPath = gravityPath,
-                        restTransformOrigin = TransformOrigin(0.80f, 0f),
+            val menuBaseModifier = Modifier
+                .width(216.dp)
+                .then(if (isLandscape) Modifier.heightIn(max = maxMenuHeight) else Modifier)
+                .onSizeChanged { menuSize = it }
+                .liquidMenuDragTransform(
+                    highlight = menuHighlight,
+                    transition = transition,
+                    gravityPath = gravityPath,
+                    restTransformOrigin = TransformOrigin(0.80f, 0f),
+                )
+            val menuBody: @Composable () -> Unit = {
+                if (isLandscape) {
+                    GlassScrollableMenuList(
+                        entries = entries,
+                        verticalSpacing = 3.dp,
+                        contentPadding = PaddingValues(8.dp),
                     )
-                    .liquidGlassSurface(
-                        backdrop = backdrop,
-                        shape = shape,
-                        blurRadius = 4.dp,
-                        refractionHeight = 8.dp,
-                        refractionAmount = 12.dp,
-                        tint = glassTint,
-                        chromaticAberration = false,
-                        surfaceAlpha = effectiveAlpha,
+                } else {
+                    GlassSlidingMenuList(
+                        entries = entries,
+                        verticalSpacing = 3.dp,
+                        interactionEnabled = transition.interactionEnabled,
                     )
-                    .clip(shape)
-                    .then(menuHighlight.modifier)
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = 0.84f,
-                            stiffness = Spring.StiffnessMediumLow,
+                }
+            }
+            if (isExpressive) {
+                Surface(
+                    modifier = menuBaseModifier
+                        .alpha(effectiveAlpha)
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = 0.84f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
                         ),
-                    )
-                    .then(if (!isLandscape) Modifier.padding(8.dp) else Modifier),
-            ) {
-                Box(modifier = Modifier.alpha(effectiveAlpha)) {
-                    if (isLandscape) {
-                        GlassScrollableMenuList(
-                            entries = entries,
-                            verticalSpacing = 3.dp,
-                            contentPadding = PaddingValues(8.dp),
+                    shape = shape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(
+                        0.5.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
+                    ),
+                    shadowElevation = 8.dp,
+                ) {
+                    Box(modifier = if (!isLandscape) Modifier.padding(8.dp) else Modifier) {
+                        menuBody()
+                    }
+                }
+            } else {
+                Box(
+                    modifier = menuBaseModifier
+                        .liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = shape,
+                            blurRadius = 4.dp,
+                            refractionHeight = 8.dp,
+                            refractionAmount = 12.dp,
+                            tint = glassTint,
+                            chromaticAberration = false,
+                            surfaceAlpha = effectiveAlpha,
                         )
-                    } else {
-                        GlassSlidingMenuList(
-                            entries = entries,
-                            verticalSpacing = 3.dp,
-                            interactionEnabled = transition.interactionEnabled,
+                        .clip(shape)
+                        .then(menuHighlight.modifier)
+                        .animateContentSize(
+                            animationSpec = spring(
+                                dampingRatio = 0.84f,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
                         )
+                        .then(if (!isLandscape) Modifier.padding(8.dp) else Modifier),
+                ) {
+                    Box(modifier = Modifier.alpha(effectiveAlpha)) {
+                        menuBody()
                     }
                 }
             }

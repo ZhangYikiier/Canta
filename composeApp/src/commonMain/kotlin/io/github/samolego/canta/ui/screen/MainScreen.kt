@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -69,6 +70,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.app.Filter
@@ -85,6 +87,8 @@ import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaTopBar
+import io.github.samolego.canta.ui.component.ExpressiveBottomNavBar
+import io.github.samolego.canta.ui.component.ExpressiveVerticalNavRail
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidBottomNavBar
 import io.github.samolego.canta.ui.component.LiquidVerticalNavRail
@@ -109,6 +113,7 @@ import io.github.samolego.canta.ui.menu.FiltersMenu
 import io.github.samolego.canta.ui.menu.MoreOptionsMenu
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.theme.GreenOk
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
@@ -151,11 +156,17 @@ fun MainScreen(
     val coroutineScope = rememberCoroutineScope()
     var pageScrollJob by remember { mutableStateOf<Job?>(null) }
 
-    val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val pageBg = if (isExpressive) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
     val backdrop = rememberLayerBackdrop {
         drawRect(pageBg)
         drawContent()
     }
+    val activeBackdrop = if (isExpressive) null else backdrop
 
     var showFiltersMenu by remember { mutableStateOf(false) }
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
@@ -212,7 +223,7 @@ fun MainScreen(
     }
 
     CompositionLocalProvider(
-        LocalLiquidBackdrop provides backdrop,
+        LocalLiquidBackdrop provides activeBackdrop,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
             val isLandscapeLayout = maxWidth > maxHeight && maxWidth >= 600.dp
@@ -319,7 +330,7 @@ fun MainScreen(
                         scaleY = scale
                         translationX = pageBackDirection * 22.dp.toPx() * pageBackProgress
                     }
-                    .layerBackdrop(backdrop),
+                    .then(if (isExpressive) Modifier else Modifier.layerBackdrop(backdrop)),
             ) { page ->
                 val refreshState = rememberPullToRefreshState()
                 PullToRefreshBox(
@@ -367,7 +378,7 @@ fun MainScreen(
                 derivedStateOf { activeGridState.canScrollForward }
             }
             ProgressiveEdgeBlur(
-                backdrop = backdrop,
+                backdrop = activeBackdrop,
                 isTop = true,
                 tintColor = pageBg,
                 visible = showTopBlur,
@@ -378,7 +389,7 @@ fun MainScreen(
             )
             if (!isLandscapeLayout) {
                 ProgressiveEdgeBlur(
-                    backdrop = backdrop,
+                    backdrop = activeBackdrop,
                     isTop = false,
                     tintColor = pageBg,
                     visible = showBottomBlur,
@@ -420,7 +431,7 @@ fun MainScreen(
                         showMoreOptionsMenu -> 2
                         else -> null
                     },
-                    backdrop = backdrop,
+                    backdrop = activeBackdrop,
                     isLandscape = isLandscapeLayout,
                     onTitleDoubleTap = {
                         val targetGrid = gridStates[pagerState.currentPage]
@@ -454,15 +465,21 @@ fun MainScreen(
                                 scaleY = s
                                 translationY = -10.dp.toPx() * (1f - operatingProgress)
                             }
-                            .liquidGlassSurface(
-                                backdrop = backdrop,
-                                shape = pillShape,
-                                blurRadius = 8.dp,
-                                refractionHeight = 6.dp,
-                                refractionAmount = 10.dp,
-                                tint = opTint,
-                                chromaticAberration = false,
-                                surfaceAlpha = operatingProgress,
+                            .then(
+                                if (isExpressive) {
+                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
+                                } else {
+                                    Modifier.liquidGlassSurface(
+                                        backdrop = activeBackdrop,
+                                        shape = pillShape,
+                                        blurRadius = 8.dp,
+                                        refractionHeight = 6.dp,
+                                        refractionAmount = 10.dp,
+                                        tint = opTint,
+                                        chromaticAberration = false,
+                                        surfaceAlpha = operatingProgress,
+                                    )
+                                },
                             )
                             .clip(pillShape)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -504,15 +521,21 @@ fun MainScreen(
                                 scaleY = s
                                 translationY = -10.dp.toPx() * (1f - badgeLoadingProgress)
                             }
-                            .liquidGlassSurface(
-                                backdrop = backdrop,
-                                shape = pillShape,
-                                blurRadius = 8.dp,
-                                refractionHeight = 6.dp,
-                                refractionAmount = 10.dp,
-                                tint = badgeTint,
-                                chromaticAberration = false,
-                                surfaceAlpha = badgeLoadingProgress,
+                            .then(
+                                if (isExpressive) {
+                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
+                                } else {
+                                    Modifier.liquidGlassSurface(
+                                        backdrop = activeBackdrop,
+                                        shape = pillShape,
+                                        blurRadius = 8.dp,
+                                        refractionHeight = 6.dp,
+                                        refractionAmount = 10.dp,
+                                        tint = badgeTint,
+                                        chromaticAberration = false,
+                                        surfaceAlpha = badgeLoadingProgress,
+                                    )
+                                },
                             )
                             .clip(pillShape)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -566,15 +589,21 @@ fun MainScreen(
                                 translationX = editBackDir * 18.dp.toPx() * presetEditBackProgress
                                 translationY = -10.dp.toPx() * (1f - editBannerProgress)
                             }
-                            .liquidGlassSurface(
-                                backdrop = backdrop,
-                                shape = pillShape,
-                                blurRadius = 8.dp,
-                                refractionHeight = 6.dp,
-                                refractionAmount = 10.dp,
-                                tint = bannerTint,
-                                chromaticAberration = false,
-                                surfaceAlpha = bannerAlpha,
+                            .then(
+                                if (isExpressive) {
+                                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
+                                } else {
+                                    Modifier.liquidGlassSurface(
+                                        backdrop = activeBackdrop,
+                                        shape = pillShape,
+                                        blurRadius = 8.dp,
+                                        refractionHeight = 6.dp,
+                                        refractionAmount = 10.dp,
+                                        tint = bannerTint,
+                                        chromaticAberration = false,
+                                        surfaceAlpha = bannerAlpha,
+                                    )
+                                },
                             )
                             .clip(pillShape)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -647,7 +676,7 @@ fun MainScreen(
                     if (presetEditMode) {
                         PresetEditFAB(
                             onPresetEditFinish = onPresetEditFinish,
-                            backdrop = backdrop,
+                            backdrop = activeBackdrop,
                             predictiveBackProgress = presetEditBackProgress,
                             swipeEdge = presetEditBackEdge,
                             surfaceAlpha = actionPillProgress,
@@ -680,7 +709,7 @@ fun MainScreen(
                             isOperating = appListViewModel.isOperating,
                             tint = tint,
                             contentColor = contentColor,
-                            backdrop = backdrop,
+                            backdrop = activeBackdrop,
                             predictiveBackProgress = selectionBackProgress,
                             swipeEdge = selectionBackEdge,
                             surfaceAlpha = actionPillProgress,
@@ -690,32 +719,50 @@ fun MainScreen(
                 }
             }
 
-            // Navigation chrome: vertical Liquid Glass rail on landscape, bottom capsule bar on portrait.
+            // Navigation chrome: vertical rail on landscape, bottom capsule bar on portrait.
             if (isLandscapeLayout) {
-                LiquidVerticalNavRail(
-                    selectedIndex = pagerState.targetPage,
-                    onSelect = switchToTab,
-                    backdrop = backdrop,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .horizontalSafeDrawingPadding()
-                        .padding(
-                            start = 12.dp,
-                            top = statusBarTop + 58.dp,
-                            bottom = navBarBottom + 8.dp,
-                        ),
-                )
+                val railModifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .horizontalSafeDrawingPadding()
+                    .padding(
+                        start = 12.dp,
+                        top = statusBarTop + 58.dp,
+                        bottom = navBarBottom + 8.dp,
+                    )
+                if (isExpressive) {
+                    ExpressiveVerticalNavRail(
+                        selectedIndex = pagerState.targetPage,
+                        onSelect = switchToTab,
+                        modifier = railModifier,
+                    )
+                } else {
+                    LiquidVerticalNavRail(
+                        selectedIndex = pagerState.targetPage,
+                        onSelect = switchToTab,
+                        backdrop = activeBackdrop,
+                        modifier = railModifier,
+                    )
+                }
             } else {
-                LiquidBottomNavBar(
-                    selectedIndex = pagerState.targetPage,
-                    onSelect = switchToTab,
-                    backdrop = backdrop,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .horizontalSafeDrawingPadding()
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
-                )
+                val barModifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .horizontalSafeDrawingPadding()
+                    .padding(horizontal = 24.dp, vertical = 10.dp)
+                if (isExpressive) {
+                    ExpressiveBottomNavBar(
+                        selectedIndex = pagerState.targetPage,
+                        onSelect = switchToTab,
+                        modifier = barModifier,
+                    )
+                } else {
+                    LiquidBottomNavBar(
+                        selectedIndex = pagerState.targetPage,
+                        onSelect = switchToTab,
+                        backdrop = activeBackdrop,
+                        modifier = barModifier,
+                    )
+                }
             }
 
             // Wide landscape Master-Detail Liquid Glass side inspector pane.
@@ -743,7 +790,7 @@ fun MainScreen(
                     },
                     platform = platform,
                     handler = handler,
-                    backdrop = backdrop,
+                    backdrop = activeBackdrop,
                     surfaceAlpha = inspectorAlpha,
                     onClose = { selectedAppForInfo = null },
                     modifier = Modifier
@@ -769,7 +816,7 @@ fun MainScreen(
                 showMenu = showFiltersMenu,
                 onDismiss = { showFiltersMenu = false },
                 appListViewModel = appListViewModel,
-                backdrop = backdrop,
+                backdrop = activeBackdrop,
             )
 
             MoreOptionsMenu(
@@ -777,7 +824,7 @@ fun MainScreen(
                 showBadgeInfoDialog = mainViewModel::showBadgesExplanation,
                 navigateToPage = navigateToPage,
                 onDismiss = { showMoreOptionsMenu = false },
-                backdrop = backdrop,
+                backdrop = activeBackdrop,
             )
 
             // On portrait or narrower landscape screens, show AppInfoDialog modally.
@@ -829,9 +876,13 @@ private fun MainDialogs(
     when (val dialog = mainViewModel.dialog) {
         null -> {}
         is MainDialog.ChooseAction -> {
-            val channelStatus by produceState(initialValue = false to false, key1 = dialog) {
+            val channelStatus by produceState(initialValue = Triple(false, false, false), key1 = dialog) {
                 value = withContext(Dispatchers.IO) {
-                    (handler.privilegeStatus == PrivilegeStatus.ACTIVE) to (handler.dhizukuStatus == PrivilegeStatus.ACTIVE)
+                    Triple(
+                        handler.privilegeStatus == PrivilegeStatus.ACTIVE,
+                        handler.dhizukuStatus == PrivilegeStatus.ACTIVE,
+                        handler.isRootActive,
+                    )
                 }
             }
             AppActionDialog(
@@ -839,6 +890,7 @@ private fun MainDialogs(
                 appCount = dialog.appCount,
                 shizukuAuthorized = channelStatus.first,
                 dhizukuAuthorized = channelStatus.second,
+                rootAuthorized = channelStatus.third,
                 onSelect = mainViewModel::onActionSelected,
                 onDismiss = mainViewModel::dismissDialog,
             )

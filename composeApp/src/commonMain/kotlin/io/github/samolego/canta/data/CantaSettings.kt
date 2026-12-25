@@ -19,6 +19,17 @@ enum class AppThemeMode(val protoValue: Int) {
     }
 }
 
+/** User-selectable interface style persisted in [AppSettingsProto.uiStyle]. */
+enum class AppUiStyle(val protoValue: Int) {
+    LIQUID_GLASS(0),
+    MATERIAL_EXPRESSIVE(1);
+
+    companion object {
+        fun fromProtoValue(value: Int): AppUiStyle =
+            entries.firstOrNull { it.protoValue == value } ?: LIQUID_GLASS
+    }
+}
+
 /** Settings used when nothing has been stored yet. */
 private val DEFAULT_SETTINGS = AppSettingsProto(
     autoUpdateBloatList = true,
@@ -48,6 +59,8 @@ class CantaSettings(storage: AppBlobStorage) {
     val allowUnsafeUninstallsFlow = field { it.allowUnsafeUninstalls }
     val authEnabledFlow = field { it.authEnabled }
     val themeModeFlow: Flow<AppThemeMode> = field { AppThemeMode.fromProtoValue(it.themeMode) }
+    val uiStyleFlow: Flow<AppUiStyle> = field { AppUiStyle.fromProtoValue(it.uiStyle) }
+    val rootModeEnabledFlow = field { it.rootModeEnabled }
 
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setDisableRiskDialog(disable: Boolean) = update { it.copy(disableRiskDialog = disable) }
@@ -57,4 +70,6 @@ class CantaSettings(storage: AppBlobStorage) {
     suspend fun setAllowUnsafeUninstalls(allow: Boolean) = update { it.copy(allowUnsafeUninstalls = allow) }
     suspend fun setAuthEnabled(enabled: Boolean) = update { it.copy(authEnabled = enabled) }
     suspend fun setThemeMode(mode: AppThemeMode) = update { it.copy(themeMode = mode.protoValue) }
+    suspend fun setUiStyle(style: AppUiStyle) = update { it.copy(uiStyle = style.protoValue) }
+    suspend fun setRootModeEnabled(enabled: Boolean) = update { it.copy(rootModeEnabled = enabled) }
 }

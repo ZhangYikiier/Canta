@@ -78,7 +78,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Surface
 import com.kyant.backdrop.Backdrop
+import io.github.samolego.canta.data.AppUiStyle
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
@@ -632,12 +636,13 @@ fun LiquidGlassAnchoredMenu(
     }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val glassTint = if (isDark) {
         Color(0xFF181818).copy(alpha = 0.48f)
     } else {
         Color(0xFFFCFCFC).copy(alpha = 0.42f)
     }
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(if (isExpressive) 24.dp else 22.dp)
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
     val effectiveAlpha = transition.effectiveAlpha
 
@@ -667,37 +672,59 @@ fun LiquidGlassAnchoredMenu(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .offset { IntOffset(placedX, placedY) }
-                .width(width)
-                .onSizeChanged { menuSize = it }
-                .liquidMenuDragTransform(
-                    highlight = menuHighlight,
-                    transition = transition,
-                    gravityPath = gravityPath,
-                    restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
-                )
-                .liquidGlassSurface(
-                    backdrop = backdrop,
-                    shape = shape,
-                    blurRadius = 4.dp,
-                    refractionHeight = 8.dp,
-                    refractionAmount = 12.dp,
-                    tint = glassTint,
-                    chromaticAberration = false,
-                    surfaceAlpha = effectiveAlpha,
-                )
-                .clip(shape)
-                .then(menuHighlight.modifier)
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-        ) {
-            Box(modifier = Modifier.alpha(effectiveAlpha)) {
-                GlassSlidingMenuList(
-                    entries = entries,
-                    dividerColor = dividerColor,
-                    interactionEnabled = transition.interactionEnabled,
-                )
+        val menuModifier = Modifier
+            .offset { IntOffset(placedX, placedY) }
+            .width(width)
+            .onSizeChanged { menuSize = it }
+            .liquidMenuDragTransform(
+                highlight = menuHighlight,
+                transition = transition,
+                gravityPath = gravityPath,
+                restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
+            )
+        if (isExpressive) {
+            Surface(
+                modifier = menuModifier.alpha(effectiveAlpha),
+                shape = shape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(
+                    0.5.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
+                ),
+                shadowElevation = 8.dp,
+            ) {
+                Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                    GlassSlidingMenuList(
+                        entries = entries,
+                        dividerColor = dividerColor,
+                        interactionEnabled = transition.interactionEnabled,
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = menuModifier
+                    .liquidGlassSurface(
+                        backdrop = backdrop,
+                        shape = shape,
+                        blurRadius = 4.dp,
+                        refractionHeight = 8.dp,
+                        refractionAmount = 12.dp,
+                        tint = glassTint,
+                        chromaticAberration = false,
+                        surfaceAlpha = effectiveAlpha,
+                    )
+                    .clip(shape)
+                    .then(menuHighlight.modifier)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+            ) {
+                Box(modifier = Modifier.alpha(effectiveAlpha)) {
+                    GlassSlidingMenuList(
+                        entries = entries,
+                        dividerColor = dividerColor,
+                        interactionEnabled = transition.interactionEnabled,
+                    )
+                }
             }
         }
     }

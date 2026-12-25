@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaPlatform
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.copy_logs
 import io.github.samolego.canta.generated.resources.log_copied
@@ -62,6 +63,7 @@ import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.theme.GreenOk
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.util.LogUtils
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,18 +83,24 @@ fun LogsScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val showTopBlur by remember(listState) { derivedStateOf { listState.canScrollBackward } }
-    val pageBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val pageBg = if (isExpressive) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
     val logsBackdrop = rememberLayerBackdrop {
         drawRect(pageBg)
         drawContent()
     }
+    val activeBackdrop = if (isExpressive) null else logsBackdrop
 
     Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(pageBg)
-                .layerBackdrop(logsBackdrop),
+                .then(if (isExpressive) Modifier else Modifier.layerBackdrop(logsBackdrop)),
         ) {
             if (logs.isEmpty()) {
                 Box(
@@ -127,7 +135,7 @@ fun LogsScreen(
         }
 
         ProgressiveEdgeBlur(
-            backdrop = logsBackdrop,
+            backdrop = activeBackdrop,
             isTop = true,
             tintColor = pageBg,
             visible = logs.isNotEmpty() && showTopBlur,
@@ -139,14 +147,14 @@ fun LogsScreen(
         ScreenTopBar(
             onNavigateBack = onNavigateBack,
             title = { Text(stringResource(Res.string.logs)) },
-            backdrop = logsBackdrop,
+            backdrop = activeBackdrop,
             modifier = Modifier.align(Alignment.TopCenter),
         )
         if (logs.isNotEmpty()) {
             LiquidGlassFab(
                 icon = Icons.Default.ContentCopy,
                 contentDescription = stringResource(Res.string.copy_logs),
-                backdrop = logsBackdrop,
+                backdrop = activeBackdrop,
                 onClick = {
                     platform.copyToClipboard(logs.joinToString("\n") { it.format() })
                     platform.showMessage(logsCopiedText)
@@ -166,6 +174,7 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
     var expanded by remember { mutableStateOf(false) }
     val logCopiedText = stringResource(Res.string.log_copied)
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val toneColor = when (logEntry.level) {
         LogUtils.LogLevel.INFO -> GreenOk
         LogUtils.LogLevel.WARNING -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
@@ -185,9 +194,12 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
                     platform.showMessage(logCopiedText)
                 }
             ),
-        color = toneColor.copy(alpha = if (isDark) 0.16f else 0.12f),
-        border = BorderStroke(0.75.dp, toneColor.copy(alpha = if (isDark) 0.34f else 0.28f)),
-        shape = RoundedCornerShape(16.dp),
+        color = toneColor.copy(alpha = if (isExpressive) (if (isDark) 0.20f else 0.14f) else (if (isDark) 0.16f else 0.12f)),
+        border = BorderStroke(
+            if (isExpressive) 0.5.dp else 0.75.dp,
+            toneColor.copy(alpha = if (isDark) 0.34f else 0.28f),
+        ),
+        shape = RoundedCornerShape(if (isExpressive) 22.dp else 16.dp),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(

@@ -253,4 +253,25 @@ class MainViewModelTest {
         assertTrue(handler.disableCalls.isEmpty())
         assertEquals(listOf(getString(Res.string.action_disable_requires_shizuku)), platform.shownMessages)
     }
+
+    @Test
+    fun rootModeAllowsHideAndDisableWithoutShizukuOrDhizuku() = runVmTest {
+        handler.supportsAppControlModes = true
+        handler.authorized = false
+        handler.dhizukuStatus = PrivilegeStatus.NOT_AVAILABLE
+        handler.rootStatus = PrivilegeStatus.ACTIVE
+        val (main, appList) = mainViewModel()
+        appList.loadApps().join()
+        appList.selectedApps.add("com.a")
+
+        main.onActionSelected(AppAction.HIDE)
+        assertEquals(listOf(listOf("com.a") to true), handler.hideCalls)
+        assertEquals(MainDialog.Success(count = 1, action = AppAction.HIDE), main.dialog)
+
+        main.dismissDialog()
+        appList.selectedApps.add("com.b")
+        main.onActionSelected(AppAction.DISABLE)
+        assertEquals(listOf(listOf("com.b") to true), handler.disableCalls)
+        assertEquals(MainDialog.Success(count = 1, action = AppAction.DISABLE), main.dialog)
+    }
 }

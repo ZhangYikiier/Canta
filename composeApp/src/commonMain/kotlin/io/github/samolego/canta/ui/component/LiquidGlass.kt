@@ -1,9 +1,11 @@
 package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,7 +87,9 @@ import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.ui.AppsType
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.tanh
@@ -887,20 +892,89 @@ fun LiquidActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val direction = if (swipeEdge == 0) 1f else -1f
+    val effectiveAlpha = (surfaceAlpha * (1f - 0.45f * predictiveBackProgress)).fastCoerceIn(0f, 1f)
+
+    if (isExpressive) {
+        val pressScale by animateFloatAsState(
+            targetValue = if (pressed && !isOperating) 0.95f else 1f,
+            animationSpec = ExpressiveMotion.SpatialSpring,
+            label = "expressiveActionPillScale",
+        )
+        val corner by animateDpAsState(
+            targetValue = if (pressed && !isOperating) 14.dp else 20.dp,
+            animationSpec = ExpressiveMotion.SpatialDpSpring,
+            label = "expressiveActionPillCorner",
+        )
+        val expressiveShape = RoundedCornerShape(corner)
+        Surface(
+            modifier = modifier
+                .height(height)
+                .graphicsLayer {
+                    val backScale = 1f - 0.14f * predictiveBackProgress
+                    scaleX = pressScale * backScale
+                    scaleY = pressScale * backScale
+                    translationX = direction * 20.dp.toPx() * predictiveBackProgress
+                    translationY = 12.dp.toPx() * predictiveBackProgress
+                    alpha = effectiveAlpha
+                }
+                .clip(expressiveShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = !isOperating,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            shape = expressiveShape,
+            color = tint,
+            contentColor = contentColor,
+            shadowElevation = 6.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = horizontalPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (isOperating) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.2.dp,
+                        color = contentColor,
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor,
+                    maxLines = 1,
+                )
+            }
+        }
+        return
+    }
+
     val animationScope = rememberCoroutineScope()
     val interactiveHighlight = remember(animationScope) {
         LiquidInteractiveHighlight(animationScope = animationScope)
     }
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed && !isOperating) 0.96f else 1f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "actionPillPressScale",
     )
     val shape = CAPSULE_SHAPE
-    val direction = if (swipeEdge == 0) 1f else -1f
-    val effectiveAlpha = (surfaceAlpha * (1f - 0.45f * predictiveBackProgress)).fastCoerceIn(0f, 1f)
 
     Row(
         modifier = modifier
@@ -994,8 +1068,80 @@ fun LiquidDialogButton(
     backdrop: Backdrop? = LocalLiquidBackdrop.current,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val pillShape = CAPSULE_SHAPE
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val effectiveAlpha = if (enabled) 1f else 0.42f
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    if (isExpressive) {
+        val bgColor = when (tone) {
+            LiquidButtonTone.Neutral -> MaterialTheme.colorScheme.surfaceContainerHighest
+            LiquidButtonTone.Primary -> MaterialTheme.colorScheme.primary
+            LiquidButtonTone.Destructive -> MaterialTheme.colorScheme.error
+        }
+        val fgColor = when (tone) {
+            LiquidButtonTone.Neutral -> MaterialTheme.colorScheme.onSurface
+            LiquidButtonTone.Primary -> MaterialTheme.colorScheme.onPrimary
+            LiquidButtonTone.Destructive -> MaterialTheme.colorScheme.onError
+        }
+        val corner by animateDpAsState(
+            targetValue = if (pressed && enabled) 12.dp else 24.dp,
+            animationSpec = ExpressiveMotion.SpatialDpSpring,
+            label = "expressiveBtnCorner",
+        )
+        val scale by animateFloatAsState(
+            targetValue = if (pressed && enabled) 0.95f else 1f,
+            animationSpec = ExpressiveMotion.SpatialSpring,
+            label = "expressiveBtnScale",
+        )
+        val btnShape = RoundedCornerShape(corner)
+        Surface(
+            modifier = modifier
+                .height(height)
+                .alpha(effectiveAlpha)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(btnShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            shape = btnShape,
+            color = bgColor,
+            contentColor = fgColor,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = horizontalPadding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = fgColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = fgColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        return
+    }
+
+    val pillShape = CAPSULE_SHAPE
 
     val tint: Color
     val contentColor: Color
@@ -1022,8 +1168,6 @@ fun LiquidDialogButton(
     val interactiveHighlight = remember(animationScope) {
         LiquidInteractiveHighlight(animationScope = animationScope)
     }
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.96f else 1f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
@@ -1121,14 +1265,73 @@ fun LiquidGlassFab(
     maxDragOffset: Dp = 12.dp,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val shape = CAPSULE_SHAPE
     val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    if (isExpressive) {
+        val isPrimaryFab = size >= 48.dp
+        val bgColor = if (isPrimaryFab) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        }
+        val fgColor = if (isPrimaryFab) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        }
+        val corner by animateDpAsState(
+            targetValue = if (pressed || abs(iconRotation) > 2f) size / 2 else (size * 0.30f),
+            animationSpec = ExpressiveMotion.SpatialDpSpring,
+            label = "expressiveFabCorner",
+        )
+        val scale by animateFloatAsState(
+            targetValue = if (pressed) 0.92f else 1f,
+            animationSpec = ExpressiveMotion.SpatialSpring,
+            label = "expressiveFabScale",
+        )
+        val fabShape = RoundedCornerShape(corner)
+        Surface(
+            modifier = modifier
+                .size(size)
+                .alpha(clampedAlpha)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(fabShape)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            shape = fabShape,
+            color = bgColor,
+            contentColor = fgColor,
+            shadowElevation = if (isPrimaryFab) 5.dp else 0.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = fgColor,
+                    modifier = Modifier
+                        .size(iconSize)
+                        .graphicsLayer { rotationZ = iconRotation },
+                )
+            }
+        }
+        return
+    }
+
     val animationScope = rememberCoroutineScope()
     val interactiveHighlight = remember(animationScope) {
         LiquidInteractiveHighlight(animationScope = animationScope)
     }
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) 0.95f else 1f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
@@ -1229,18 +1432,43 @@ fun LiquidGlassFab(
  */
 @Composable
 fun ProgressiveEdgeBlur(
-    backdrop: Backdrop,
+    backdrop: Backdrop?,
     isTop: Boolean,
     tintColor: Color,
     modifier: Modifier = Modifier,
     visible: Boolean = true,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val blurAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
         label = "progressiveEdgeBlurAlpha",
     )
     if (blurAlpha <= 0.005f) return
+
+    if (isExpressive || backdrop == null) {
+        val scrimBrush = remember(isTop, tintColor) {
+            if (isTop) {
+                Brush.verticalGradient(
+                    0.0f to tintColor.copy(alpha = 0.94f),
+                    0.55f to tintColor.copy(alpha = 0.55f),
+                    1.0f to Color.Transparent,
+                )
+            } else {
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.45f to tintColor.copy(alpha = 0.55f),
+                    1.0f to tintColor.copy(alpha = 0.94f),
+                )
+            }
+        }
+        Box(
+            modifier = modifier.drawBehind {
+                drawRect(brush = scrimBrush, alpha = blurAlpha)
+            },
+        )
+        return
+    }
 
     val wideMask = remember(isTop) {
         if (isTop) {

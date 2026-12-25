@@ -2,9 +2,14 @@ package io.github.samolego.canta.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,6 +35,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +88,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.APP_NAME
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.back
 import io.github.samolego.canta.generated.resources.clear_search
@@ -88,6 +96,7 @@ import io.github.samolego.canta.generated.resources.filter
 import io.github.samolego.canta.generated.resources.more_options
 import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.search_apps
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -127,6 +136,26 @@ fun CantaTopBar(
     val searchLabel = stringResource(Res.string.search)
     val filterLabel = stringResource(Res.string.filter)
     val moreLabel = stringResource(Res.string.more_options)
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+
+    if (isExpressive) {
+        ExpressiveTopBarContent(
+            appListViewModel = appListViewModel,
+            isLandscape = isLandscape,
+            searchActive = searchActive,
+            onSearchActiveChange = { searchActive = it },
+            inlineSearchFocused = inlineSearchFocused,
+            onInlineSearchFocusedChange = { inlineSearchFocused = it },
+            activeMenuIndex = activeMenuIndex,
+            searchLabel = searchLabel,
+            filterLabel = filterLabel,
+            moreLabel = moreLabel,
+            onFilterClick = onFilterClick,
+            onMoreClick = onMoreClick,
+            onTitleDoubleTap = onTitleDoubleTap,
+        )
+        return
+    }
 
     if (isLandscape) {
         PlatformPredictiveBackHandler(
@@ -592,6 +621,371 @@ fun CantaTopBar(
                             } else {
                                 keyboardController?.hide()
                                 searchActive = false
+                            }
+                        },
+                        icon = Icons.Default.Clear,
+                        contentDescription = stringResource(Res.string.clear_search),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveTopBarContent(
+    appListViewModel: AppListViewModel,
+    isLandscape: Boolean,
+    searchActive: Boolean,
+    onSearchActiveChange: (Boolean) -> Unit,
+    inlineSearchFocused: Boolean,
+    onInlineSearchFocusedChange: (Boolean) -> Unit,
+    activeMenuIndex: Int?,
+    searchLabel: String,
+    filterLabel: String,
+    moreLabel: String,
+    onFilterClick: () -> Unit,
+    onMoreClick: () -> Unit,
+    onTitleDoubleTap: () -> Unit,
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val searchFocusRequester = remember { FocusRequester() }
+    val haptic = LocalHapticFeedback.current
+    val searchBackProgress = remember { Animatable(0f) }
+    val animationScope = rememberCoroutineScope()
+    var searchBackJob by remember { mutableStateOf<Job?>(null) }
+
+    val backEnabled = if (isLandscape) {
+        inlineSearchFocused || appListViewModel.searchQuery.isNotEmpty()
+    } else {
+        searchActive
+    }
+    PlatformPredictiveBackHandler(
+        enabled = backEnabled,
+        onProgress = { progress, _ ->
+            searchBackJob?.cancel()
+            val clamped = progress.coerceIn(0f, 1f)
+            searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                searchBackProgress.snapTo(clamped)
+            }
+        },
+        onCancel = {
+            searchBackJob?.cancel()
+            searchBackJob = animationScope.launch {
+                searchBackProgress.animateTo(0f, ExpressiveMotion.SpatialSpring)
+            }
+        },
+        onBack = {
+            focusManager.clearFocus()
+            keyboardController?.hide()
+            appListViewModel.searchQuery = ""
+            if (!isLandscape) onSearchActiveChange(false)
+            searchBackJob?.cancel()
+            animationScope.launch { searchBackProgress.snapTo(0f) }
+        },
+    )
+
+    val titleInteraction = remember { MutableInteractionSource() }
+    val titlePressed by titleInteraction.collectIsPressedAsState()
+    val titleCorner by animateDpAsState(
+        targetValue = if (titlePressed) 14.dp else 24.dp,
+        animationSpec = ExpressiveMotion.SpatialDpSpring,
+        label = "expressiveTitleCorner",
+    )
+    val titleShape = RoundedCornerShape(titleCorner)
+    val barHeight = if (isLandscape) 44.dp else 48.dp
+
+    if (isLandscape) {
+        val searchBorderColor = if (inlineSearchFocused) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
+        }
+        val searchShape = RoundedCornerShape(22.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .horizontalSafeDrawingPadding()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .height(barHeight)
+                    .clip(titleShape)
+                    .pointerInput(onTitleDoubleTap) {
+                        detectTapGestures(
+                            onTap = {},
+                            onDoubleTap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTitleDoubleTap()
+                            },
+                        )
+                    },
+                shape = titleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.28f)),
+                shadowElevation = if (isDark) 2.dp else 3.dp,
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = APP_NAME,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 380.dp)
+                        .height(barHeight)
+                        .graphicsLayer {
+                            val s = 1f - 0.04f * searchBackProgress.value
+                            scaleX = s
+                            scaleY = s
+                        },
+                    shape = searchShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    border = BorderStroke(if (inlineSearchFocused) 1.5.dp else 0.5.dp, searchBorderColor),
+                    shadowElevation = if (isDark) 2.dp else 3.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = if (appListViewModel.searchQuery.isNotEmpty()) 4.dp else 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = if (inlineSearchFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        BasicTextField(
+                            value = appListViewModel.searchQuery,
+                            onValueChange = { appListViewModel.searchQuery = it },
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(searchFocusRequester)
+                                .onFocusChanged { onInlineSearchFocusedChange(it.isFocused) },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                            decorationBox = { innerTextField ->
+                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                                    if (appListViewModel.searchQuery.isEmpty()) {
+                                        Text(
+                                            text = stringResource(Res.string.search_apps),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            },
+                        )
+                        if (appListViewModel.searchQuery.isNotEmpty()) {
+                            IconClickButton(
+                                onClick = { appListViewModel.searchQuery = "" },
+                                icon = Icons.Default.Clear,
+                                contentDescription = stringResource(Res.string.clear_search),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            ExpressiveConnectedButtonGroup(
+                height = barHeight,
+                itemWidth = 46.dp,
+                items = listOf(
+                    ExpressiveConnectedAction(
+                        icon = Icons.Default.FilterAlt,
+                        contentDescription = filterLabel,
+                        active = activeMenuIndex == 1,
+                        onClick = onFilterClick,
+                    ),
+                    ExpressiveConnectedAction(
+                        icon = Icons.Default.MoreVert,
+                        contentDescription = moreLabel,
+                        active = activeMenuIndex == 2,
+                        onClick = onMoreClick,
+                    ),
+                ),
+            )
+        }
+        return
+    }
+
+    val searchProgress by animateFloatAsState(
+        targetValue = if (searchActive) 1f else 0f,
+        animationSpec = ExpressiveMotion.SpatialSpring,
+        label = "expressiveSearchProgress",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .horizontalSafeDrawingPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        if (searchProgress < 0.99f) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha((1f - searchProgress).fastCoerceIn(0f, 1f)),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .height(barHeight)
+                        .clip(titleShape)
+                        .pointerInput(onTitleDoubleTap) {
+                            detectTapGestures(
+                                onTap = {},
+                                onDoubleTap = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onTitleDoubleTap()
+                                },
+                            )
+                        },
+                    shape = titleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.28f)),
+                    shadowElevation = if (isDark) 2.dp else 3.dp,
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = APP_NAME,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                ExpressiveConnectedButtonGroup(
+                    height = barHeight,
+                    itemWidth = 46.dp,
+                    items = listOf(
+                        ExpressiveConnectedAction(
+                            icon = Icons.Default.Search,
+                            contentDescription = searchLabel,
+                            active = false,
+                            onClick = { onSearchActiveChange(true) },
+                        ),
+                        ExpressiveConnectedAction(
+                            icon = Icons.Default.FilterAlt,
+                            contentDescription = filterLabel,
+                            active = activeMenuIndex == 1,
+                            onClick = onFilterClick,
+                        ),
+                        ExpressiveConnectedAction(
+                            icon = Icons.Default.MoreVert,
+                            contentDescription = moreLabel,
+                            active = activeMenuIndex == 2,
+                            onClick = onMoreClick,
+                        ),
+                    ),
+                )
+            }
+        }
+        if (searchProgress > 0.01f) {
+            LaunchedEffect(searchActive) {
+                if (searchActive) {
+                    withFrameNanos { }
+                    runCatching { searchFocusRequester.requestFocus() }
+                    keyboardController?.show()
+                } else {
+                    keyboardController?.hide()
+                }
+            }
+            val searchShape = RoundedCornerShape(28.dp)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .graphicsLayer {
+                        val s = lerp(0.94f, 1f, searchProgress) * (1f - 0.05f * searchBackProgress.value)
+                        scaleX = s
+                        scaleY = s
+                        alpha = (searchProgress * (1f - 0.35f * searchBackProgress.value)).fastCoerceIn(0f, 1f)
+                    },
+                shape = searchShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
+                shadowElevation = 4.dp,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconClickButton(
+                        onClick = {
+                            keyboardController?.hide()
+                            onSearchActiveChange(false)
+                            appListViewModel.searchQuery = ""
+                        },
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(Res.string.back),
+                    )
+                    BasicTextField(
+                        value = appListViewModel.searchQuery,
+                        onValueChange = { appListViewModel.searchQuery = it },
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(searchFocusRequester),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {}),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (appListViewModel.searchQuery.isEmpty()) {
+                                    Text(
+                                        text = stringResource(Res.string.search_apps),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
+                    )
+                    IconClickButton(
+                        onClick = {
+                            if (appListViewModel.searchQuery.isNotEmpty()) {
+                                appListViewModel.searchQuery = ""
+                            } else {
+                                keyboardController?.hide()
+                                onSearchActiveChange(false)
                             }
                         },
                         icon = Icons.Default.Clear,

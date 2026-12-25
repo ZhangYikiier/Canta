@@ -53,6 +53,7 @@ import io.github.samolego.canta.core.CantaAppDependencies
 import io.github.samolego.canta.core.DeviceUser
 import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.AppThemeMode
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.dhizuku_permission_denied
@@ -60,6 +61,8 @@ import io.github.samolego.canta.generated.resources.dhizuku_permission_granted
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
 import io.github.samolego.canta.generated.resources.preset_edit_saved_summary
 import io.github.samolego.canta.generated.resources.preset_save_error
+import io.github.samolego.canta.generated.resources.root_permission_denied
+import io.github.samolego.canta.generated.resources.root_permission_granted
 import io.github.samolego.canta.generated.resources.select_all_enabled
 import io.github.samolego.canta.generated.resources.select_all_tip
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
@@ -95,6 +98,7 @@ fun CantaApp(
     onDarkThemeChanged: (Boolean) -> Unit = {},
 ) {
     val themeMode by deps.settings.themeModeFlow.collectAsStateWithLifecycle(initialValue = AppThemeMode.SYSTEM)
+    val uiStyle by deps.settings.uiStyleFlow.collectAsStateWithLifecycle(initialValue = AppUiStyle.LIQUID_GLASS)
     val systemDark = isSystemInDarkTheme()
     val darkTheme = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
@@ -104,18 +108,22 @@ fun CantaApp(
     LaunchedEffect(darkTheme) {
         onDarkThemeChanged(darkTheme)
     }
-    CantaTheme(darkTheme = darkTheme) {
+    CantaTheme(darkTheme = darkTheme, uiStyle = uiStyle) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = if (uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE) {
+                MaterialTheme.colorScheme.surfaceContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
         ) {
-            CantaNavigation(deps, closeApp)
+            CantaNavigation(deps, closeApp, uiStyle)
         }
     }
 }
 
 @Composable
-private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
+private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, uiStyle: AppUiStyle) {
     val handler = deps.handler
     val platform = deps.platform
 
@@ -233,9 +241,14 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                 var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                 var selectedUserId by remember { mutableStateOf(handler.selectedUserId) }
                 var dhizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
+                var rootStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
                 LifecycleResumeEffect(handler) {
                     coroutineScope.launch {
-                        dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
+                        val (dh, rt) = withContext(Dispatchers.IO) {
+                            handler.dhizukuStatus to handler.rootStatus
+                        }
+                        dhizukuStatus = dh
+                        rootStatus = rt
                     }
                     onPauseOrDispose {}
                 }
@@ -252,6 +265,32 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                         settingsViewModel = settingsViewModel,
                         deviceUsers = deviceUsers,
                         selectedUserId = selectedUserId,
+                        supportsRoot = handler.supportsRoot,
+                        rootStatus = rootStatus,
+                        onRootModeToggle = { enabled ->
+                            coroutineScope.launch {
+                                if (enabled) {
+                                    val granted = handler.requestRootAuthorization()
+                                    settingsViewModel.saveRootModeEnabled(granted)
+                                    handler.setRootModeEnabled(granted)
+                                    rootStatus = withContext(Dispatchers.IO) { handler.rootStatus }
+                                    if (granted) {
+                                        appListViewModel.loadApps()
+                                    }
+                                    platform.showMessage(
+                                        getString(
+                                            if (granted) Res.string.root_permission_granted
+                                            else Res.string.root_permission_denied
+                                        )
+                                    )
+                                } else {
+                                    settingsViewModel.saveRootModeEnabled(false)
+                                    handler.setRootModeEnabled(false)
+                                    rootStatus = withContext(Dispatchers.IO) { handler.rootStatus }
+                                    appListViewModel.loadApps()
+                                }
+                            }
+                        },
                         supportsDhizuku = handler.supportsDhizuku,
                         dhizukuStatus = dhizukuStatus,
                         onDhizukuClick = {
@@ -314,14 +353,19 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
             composable(route = Screen.Presets.route) {
                 var shizukuAuthorized by remember { mutableStateOf(false) }
                 var dhizukuAuthorized by remember { mutableStateOf(false) }
+                var rootAuthorized by remember { mutableStateOf(false) }
                 LifecycleResumeEffect(handler) {
                     coroutineScope.launch {
                         val statuses = withContext(Dispatchers.IO) {
-                            (handler.privilegeStatus == PrivilegeStatus.ACTIVE) to
-                                (handler.dhizukuStatus == PrivilegeStatus.ACTIVE)
+                            Triple(
+                                handler.privilegeStatus == PrivilegeStatus.ACTIVE,
+                                handler.dhizukuStatus == PrivilegeStatus.ACTIVE,
+                                handler.isRootActive,
+                            )
                         }
                         shizukuAuthorized = statuses.first
                         dhizukuAuthorized = statuses.second
+                        rootAuthorized = statuses.third
                     }
                     onPauseOrDispose {}
                 }
@@ -331,6 +375,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                         presetViewModel = presetViewModel,
                         shizukuAuthorized = shizukuAuthorized,
                         dhizukuAuthorized = dhizukuAuthorized,
+                        rootAuthorized = rootAuthorized,
                         onApplyPresetDiffs = { diffs ->
                             navController.navigateUp()
                             mainViewModel.applyPresetDiffs(diffs)
@@ -368,10 +413,19 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                 .horizontalSafeDrawingPadding()
                 .padding(horizontal = 20.dp, vertical = if (isMainRoute && !isLandscapeLayout) 84.dp else 16.dp),
         ) { data ->
+            val isExpressive = uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE
             Surface(
-                shape = CAPSULE_SHAPE,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                shape = if (isExpressive) RoundedCornerShape(18.dp) else CAPSULE_SHAPE,
+                color = if (isExpressive) {
+                    MaterialTheme.colorScheme.inverseSurface
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
+                },
+                border = if (isExpressive) {
+                    null
+                } else {
+                    BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                },
                 shadowElevation = 6.dp,
             ) {
                 Row(
@@ -387,7 +441,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                     Text(
                         text = data.visuals.message,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (isExpressive) MaterialTheme.colorScheme.inverseOnSurface else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     val actionLabel = data.visuals.actionLabel
@@ -397,6 +451,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                                 text = actionLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
+                                color = if (isExpressive) MaterialTheme.colorScheme.inversePrimary else MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
