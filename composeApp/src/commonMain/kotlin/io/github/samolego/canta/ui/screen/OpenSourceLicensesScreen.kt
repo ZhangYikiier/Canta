@@ -32,8 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -265,10 +267,15 @@ fun OpenSourceLicensesScreen(
                                 .fillMaxHeight()
                                 .verticalScroll(leftScrollState)
                                 .padding(
-                                    top = statusBarTop + 64.dp,
+                                    top = statusBarTop + 52.dp,
                                     bottom = navBottom + 20.dp,
                                 ),
                         ) {
+                            SaltSectionTitle(
+                                text = " ",
+                                horizontalPadding = 8.dp,
+                                modifier = Modifier.alpha(0f).clearAndSetSemantics { },
+                            )
                             projectLicenseCard(0.dp)
                         }
                         Column(
