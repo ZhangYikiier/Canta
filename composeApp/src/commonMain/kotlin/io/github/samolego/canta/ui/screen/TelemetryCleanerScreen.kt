@@ -188,9 +188,10 @@ private sealed interface TelemetryDialog {
     ) : TelemetryDialog
 }
 
-private fun TelemetryInstallStatus.isPresent: Boolean = this != TelemetryInstallStatus.NOT_INSTALLED
-private fun TelemetryInstallStatus.isRestricted: Boolean =
-    this == TelemetryInstallStatus.HIDDEN ||
+private val TelemetryInstallStatus.isPresent: Boolean
+    get() = this != TelemetryInstallStatus.NOT_INSTALLED
+private val TelemetryInstallStatus.isRestricted: Boolean
+    get() = this == TelemetryInstallStatus.HIDDEN ||
         this == TelemetryInstallStatus.DISABLED ||
         this == TelemetryInstallStatus.SUSPENDED
 
