@@ -270,6 +270,7 @@
     <string name="action_disable_requires_shizuku_or_root">停用功能需要 Shizuku 或 Root 权限，纯 Dhizuku 模式请使用“隐藏”或“暂停”</string>
     <string name="action_hide_requires_dhizuku_or_root">隐藏功能需要 Dhizuku 或 Root 权限，请先在设置中启用 Root 模式或授权 Dhizuku</string>
     <string name="settings_group_advanced">高级设置</string>
+    <string name="settings_group_telemetry">遥测组件</string>
     <string name="fab_action_count">操作 · %1$d</string>
     <string name="fab_unfreeze_count">解冻 · %1$d</string>
     <string name="fab_reinstall_count">重装 · %1$d</string>

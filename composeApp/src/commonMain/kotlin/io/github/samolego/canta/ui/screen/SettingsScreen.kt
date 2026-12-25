@@ -115,6 +115,7 @@ import io.github.samolego.canta.generated.resources.settings_group_about
 import io.github.samolego.canta.generated.resources.settings_group_advanced
 import io.github.samolego.canta.generated.resources.settings_group_appearance
 import io.github.samolego.canta.generated.resources.settings_group_privilege
+import io.github.samolego.canta.generated.resources.settings_group_telemetry
 import io.github.samolego.canta.generated.resources.shizuku_mode_title
 import io.github.samolego.canta.generated.resources.shizuku_status_active
 import io.github.samolego.canta.generated.resources.shizuku_status_disabled
@@ -397,6 +398,28 @@ fun SettingsScreen(
                     }
                 }
 
+                val telemetrySection: @Composable () -> Unit = {
+                    SaltSectionTitle(stringResource(Res.string.settings_group_telemetry), horizontalPadding = titleHPad)
+                    SaltRoundedGroup(horizontalPadding = groupHPad) {
+                        SettingsItem(
+                            title = stringResource(Res.string.telemetry_cleaner_title),
+                            description = stringResource(Res.string.telemetry_cleaner_desc),
+                            icon = Icons.Default.CleaningServices,
+                            iconTint = Color(0xFF0EA5E9),
+                            position = SettingRowPosition.SINGLE,
+                            onClick = onNavigateToTelemetryCleaner,
+                            trailing = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                        )
+                    }
+                }
+
                 val advancedSection: @Composable () -> Unit = {
                     SaltSectionTitle(stringResource(Res.string.settings_group_advanced), horizontalPadding = titleHPad)
                     SaltRoundedGroup(
@@ -430,23 +453,6 @@ fun SettingsScreen(
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(if (isExpressive) 2.dp else 0.dp),
                             ) {
-                                SaltGroupDivider()
-                                SettingsItem(
-                                    title = stringResource(Res.string.telemetry_cleaner_title),
-                                    description = stringResource(Res.string.telemetry_cleaner_desc),
-                                    icon = Icons.Default.CleaningServices,
-                                    iconTint = Color(0xFF0EA5E9),
-                                    position = SettingRowPosition.MIDDLE,
-                                    onClick = onNavigateToTelemetryCleaner,
-                                    trailing = {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    },
-                                )
                                 SaltGroupDivider()
                                 SwitchSettingsItem(
                                     title = stringResource(Res.string.allow_unsafe_selections),
@@ -529,6 +535,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 if (hasPrivilegeGroup) {
                                     privilegeSection()
+                                    telemetrySection()
                                     advancedSection()
                                 } else {
                                     appearanceSection()
@@ -539,6 +546,7 @@ fun SettingsScreen(
                                     appearanceSection()
                                     footerSection()
                                 } else {
+                                    telemetrySection()
                                     advancedSection()
                                     footerSection()
                                 }
@@ -550,6 +558,7 @@ fun SettingsScreen(
                                 privilegeSection()
                             }
                             appearanceSection()
+                            telemetrySection()
                             advancedSection()
                             footerSection()
                         }
