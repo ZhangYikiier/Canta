@@ -3,6 +3,7 @@ package io.github.samolego.canta.ui.dialog
 import io.github.samolego.canta.ui.icon.CantaIcons
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -32,10 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.action_disable
 import io.github.samolego.canta.generated.resources.action_disable_desc
@@ -57,9 +61,11 @@ import io.github.samolego.canta.generated.resources.choose_action_title
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.ExpressiveMotion
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.modeStyle
 import org.jetbrains.compose.resources.stringResource
 
@@ -219,19 +225,46 @@ private fun ActionOptionRow(
     }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val modeStyle = action.modeStyle(isDark)
     val available = requirementHint == null
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.98f else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) (if (isExpressive) 0.965f else 0.98f) else 1f,
+        animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
         label = "actionOptionScale",
     )
+    val optionShape = if (isExpressive) {
+        val corner by animateDpAsState(
+            targetValue = if (pressed) 16.dp else 22.dp,
+            animationSpec = ExpressiveMotion.SpatialDpSpring,
+            label = "actionOptionCorner",
+        )
+        RoundedCornerShape(corner)
+    } else {
+        RoundedCornerShape(18.dp)
+    }
+    val containerColor = if (isExpressive) {
+        val base = if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest
+        if (available) base else base.copy(alpha = 0.55f)
+    } else if (isDark) {
+        Color(0xFF2C2C2E).copy(alpha = if (available) 0.72f else 0.42f)
+    } else {
+        Color(0xFFF5F5F7).copy(alpha = if (available) 0.88f else 0.52f)
+    }
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = when {
+            isExpressive && isDark -> 0.16f
+            isExpressive -> 0.22f
+            isDark -> 0.26f
+            else -> 0.40f
+        },
+    )
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (available) 0.50f else 0.28f),
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        shape = optionShape,
+        color = containerColor,
+        border = BorderStroke(if (isExpressive) 0.5.dp else 0.75.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (available) 1f else 0.65f)
@@ -253,7 +286,7 @@ private fun ActionOptionRow(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(if (isExpressive) 13.dp else 11.dp))
                     .background(modeStyle.bg),
                 contentAlignment = Alignment.Center,
             ) {
@@ -272,6 +305,7 @@ private fun ActionOptionRow(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (requirementHint != null) {

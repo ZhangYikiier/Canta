@@ -165,6 +165,7 @@ import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
+import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.progressiveScrollEdgeFade
 import io.github.samolego.canta.ui.dialog.preset.ImportPresetDialog
@@ -727,24 +728,33 @@ private fun ApplyPresetDiffDialog(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(if (isExpressive) 20.dp else 16.dp))
                                 .clickable {
                                     if (isChecked) selectedPackages.remove(diff.packageName)
                                     else selectedPackages.add(diff.packageName)
                                 },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(if (isExpressive) 20.dp else 16.dp),
                             color = when {
-                                isChecked && isDark -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)
-                                isChecked -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
-                                isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
-                                else -> MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.80f)
+                                isChecked && isExpressive -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.55f else 0.72f)
+                                isChecked -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+                                isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                isExpressive -> MaterialTheme.colorScheme.surfaceContainerLowest
+                                isDark -> Color(0xFF2C2C2E).copy(alpha = 0.72f)
+                                else -> Color(0xFFF5F5F7).copy(alpha = 0.88f)
                             },
                             border = BorderStroke(
-                                width = if (isChecked) 1.dp else 0.5.dp,
+                                width = if (isChecked) 1.dp else if (isExpressive) 0.5.dp else 0.75.dp,
                                 color = if (isChecked) {
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                                 } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.40f)
+                                    MaterialTheme.colorScheme.outlineVariant.copy(
+                                        alpha = when {
+                                            isExpressive && isDark -> 0.16f
+                                            isExpressive -> 0.22f
+                                            isDark -> 0.26f
+                                            else -> 0.40f
+                                        },
+                                    )
                                 },
                             ),
                         ) {
@@ -1138,23 +1148,33 @@ private fun PresetOverviewDialog(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(if (isExpressive) 20.dp else 16.dp))
                                     .clickable {
                                         if (isSelected) selectedForRemoval.remove(pkg)
                                         else selectedForRemoval.add(pkg)
                                     },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(if (isExpressive) 20.dp else 16.dp),
                                 color = when {
-                                    isSelected -> MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.42f else 0.55f)
-                                    isDark -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
-                                    else -> MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.80f)
+                                    isSelected && isExpressive -> MaterialTheme.colorScheme.errorContainer.copy(alpha = if (isDark) 0.55f else 0.72f)
+                                    isSelected -> MaterialTheme.colorScheme.error.copy(alpha = if (isDark) 0.22f else 0.10f)
+                                    isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                    isExpressive -> MaterialTheme.colorScheme.surfaceContainerLowest
+                                    isDark -> Color(0xFF2C2C2E).copy(alpha = 0.72f)
+                                    else -> Color(0xFFF5F5F7).copy(alpha = 0.88f)
                                 },
                                 border = BorderStroke(
-                                    width = if (isSelected) 1.dp else 0.5.dp,
+                                    width = if (isSelected) 1.dp else if (isExpressive) 0.5.dp else 0.75.dp,
                                     color = if (isSelected) {
                                         MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
                                     } else {
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.40f)
+                                        MaterialTheme.colorScheme.outlineVariant.copy(
+                                            alpha = when {
+                                                isExpressive && isDark -> 0.16f
+                                                isExpressive -> 0.22f
+                                                isDark -> 0.26f
+                                                else -> 0.40f
+                                            },
+                                        )
                                     },
                                 ),
                             ) {
@@ -1548,6 +1568,22 @@ private fun PresetOverviewDialog(
 
 @Composable
 private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Unit) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val iconContainerShape = RoundedCornerShape(if (isExpressive) 26.dp else 22.dp)
+    val iconContainerColor = if (isExpressive) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+    } else {
+        liquidGlassCardContainerColor()
+    }
+    val iconContainerBorder = if (isExpressive) {
+        null
+    } else {
+        BorderStroke(
+            0.75.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.42f),
+        )
+    }
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().padding(32.dp),
         contentAlignment = Alignment.Center,
@@ -1565,8 +1601,9 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
                 ) {
                     Surface(
                         modifier = Modifier.size(72.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                        shape = iconContainerShape,
+                        color = iconContainerColor,
+                        border = iconContainerBorder,
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -1624,8 +1661,9 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
             ) {
                 Surface(
                     modifier = Modifier.size(80.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                    shape = iconContainerShape,
+                    color = iconContainerColor,
+                    border = iconContainerBorder,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(

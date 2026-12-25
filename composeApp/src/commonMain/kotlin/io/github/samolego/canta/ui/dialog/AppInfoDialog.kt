@@ -526,10 +526,22 @@ private fun PackageNameChip(
     packageName: String,
     onClick: () -> Unit,
 ) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val bgColor = if (isExpressive) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        Color(0xFF787880).copy(alpha = if (isDark) 0.24f else 0.12f)
+    }
+    val fgColor = if (isExpressive) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Row(
         modifier = Modifier
             .clip(CAPSULE_SHAPE)
-            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .background(bgColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -537,12 +549,14 @@ private fun PackageNameChip(
         Icon(
             CantaIcons.ContentCopy,
             modifier = Modifier.size(13.dp),
+            tint = fgColor,
             contentDescription = stringResource(Res.string.copy_package_name_to_clipboard),
         )
         Spacer(modifier = Modifier.size(6.dp))
         Text(
             text = packageName,
             style = MaterialTheme.typography.labelSmall,
+            color = fgColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

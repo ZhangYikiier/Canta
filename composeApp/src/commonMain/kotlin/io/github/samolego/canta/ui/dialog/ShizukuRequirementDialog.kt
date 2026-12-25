@@ -2,6 +2,7 @@ package io.github.samolego.canta.ui.dialog
 
 import io.github.samolego.canta.ui.icon.CantaIcons
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -29,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.close
 import io.github.samolego.canta.generated.resources.dhizuku_boost_section_title
@@ -57,6 +61,7 @@ import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.theme.GreenOk
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.theme.Orange
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -129,10 +134,26 @@ internal fun ShizukuRequirementDialogContent(
             )
         },
     ) {
+        val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         Surface(
             modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            shape = RoundedCornerShape(if (isExpressive) 20.dp else 16.dp),
+            color = if (isExpressive) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+            } else if (isDark) {
+                Color(0xFF2C2C2E).copy(alpha = 0.74f)
+            } else {
+                Color(0xFFF2F2F7).copy(alpha = 0.92f)
+            },
+            border = if (isExpressive) {
+                null
+            } else {
+                BorderStroke(
+                    0.75.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.42f),
+                )
+            },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -142,13 +163,13 @@ internal fun ShizukuRequirementDialogContent(
                 Icon(
                     imageVector = CantaIcons.Info,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = if (isExpressive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = stringResource(Res.string.privilege_setup_in_app_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = if (isExpressive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 )
             }
         }

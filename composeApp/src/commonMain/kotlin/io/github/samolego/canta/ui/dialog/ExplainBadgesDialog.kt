@@ -15,8 +15,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.got_it
@@ -25,6 +27,7 @@ import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import org.jetbrains.compose.resources.stringResource
 
 /** Explains what each bloat-list badge means, enabling progressive edge blur automatically when scrollable. */
@@ -46,6 +49,26 @@ fun ExplainBadgesDialog(
         },
     ) {
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+        val cardShape = RoundedCornerShape(if (isExpressive) 22.dp else 18.dp)
+        val cardColor = if (isExpressive) {
+            if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLowest
+        } else if (isDark) {
+            Color(0xFF2C2C2E).copy(alpha = 0.72f)
+        } else {
+            Color(0xFFF5F5F7).copy(alpha = 0.88f)
+        }
+        val cardBorder = BorderStroke(
+            width = if (isExpressive) 0.5.dp else 0.75.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(
+                alpha = when {
+                    isExpressive && isDark -> 0.16f
+                    isExpressive -> 0.22f
+                    isDark -> 0.26f
+                    else -> 0.40f
+                },
+            ),
+        )
 
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth(),
@@ -66,12 +89,9 @@ fun ExplainBadgesDialog(
                             pair.forEach { badgeInfo ->
                                 Surface(
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.42f else 0.46f),
-                                    border = BorderStroke(
-                                        0.5.dp,
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.38f),
-                                    ),
+                                    shape = cardShape,
+                                    color = cardColor,
+                                    border = cardBorder,
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(12.dp),

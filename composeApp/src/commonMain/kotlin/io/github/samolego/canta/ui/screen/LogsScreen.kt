@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -60,11 +63,13 @@ import io.github.samolego.canta.generated.resources.copy_logs
 import io.github.samolego.canta.generated.resources.log_copied
 import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.generated.resources.no_logs
+import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
+import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.util.LogUtils
@@ -188,7 +193,23 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
         LogUtils.LogLevel.WARNING -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
         LogUtils.LogLevel.ERROR -> MaterialTheme.colorScheme.error
     }
-    val cardShape = RoundedCornerShape(if (isExpressive) 22.dp else 16.dp)
+    val cardShape = RoundedCornerShape(if (isExpressive) 24.dp else 20.dp)
+    val cardColor = if (isExpressive) {
+        if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+    } else {
+        liquidGlassCardContainerColor()
+    }
+    val cardBorder = BorderStroke(
+        width = if (isExpressive) 0.5.dp else 0.75.dp,
+        color = MaterialTheme.colorScheme.outlineVariant.copy(
+            alpha = when {
+                isExpressive && isDark -> 0.16f
+                isExpressive -> 0.22f
+                isDark -> 0.28f
+                else -> 0.42f
+            },
+        ),
+    )
 
     Surface(
         modifier = Modifier
@@ -196,12 +217,11 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
             .animateContentSize(
                 animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
             ),
-        color = toneColor.copy(alpha = if (isExpressive) (if (isDark) 0.20f else 0.14f) else (if (isDark) 0.16f else 0.12f)),
-        border = BorderStroke(
-            if (isExpressive) 0.5.dp else 0.75.dp,
-            toneColor.copy(alpha = if (isDark) 0.34f else 0.28f),
-        ),
+        color = cardColor,
+        border = cardBorder,
         shape = cardShape,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
@@ -214,29 +234,56 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
                         platform.showMessage(logCopiedText)
                     },
                 )
-                .padding(12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Surface(
+                    shape = CAPSULE_SHAPE,
+                    color = toneColor.copy(alpha = if (isDark) 0.22f else 0.14f),
+                ) {
+                    Text(
+                        text = logEntry.level.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = toneColor,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
                 Text(
-                    text = "${logEntry.level.label} ${logEntry.tag}",
+                    text = logEntry.tag,
                     style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = logEntry.getFormattedTime(),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
 
             AnimatedVisibility(visible = expanded) {
-                Text(
-                    text = logEntry.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.32f),
+                    )
+                    Text(
+                        text = logEntry.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         }
     }

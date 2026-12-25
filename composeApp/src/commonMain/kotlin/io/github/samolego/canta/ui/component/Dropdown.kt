@@ -36,18 +36,26 @@ fun Dropdown(
     title: String,
     subtitle: String? = null,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    backgroundColor: Color = Color.Unspecified,
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val resolvedBgColor = if (backgroundColor != Color.Unspecified) {
+        backgroundColor
+    } else if (isExpressive) {
+        if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+    } else {
+        liquidGlassCardContainerColor()
+    }
     val shape = if (isExpressive) EXPRESSIVE_DROPDOWN_SHAPE else DROPDOWN_SHAPE
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(
         alpha = when {
             isExpressive && isDark -> 0.16f
             isExpressive -> 0.22f
-            else -> 0.4f
+            isDark -> 0.28f
+            else -> 0.42f
         },
     )
     val border = remember(isExpressive, borderColor) {
@@ -67,7 +75,7 @@ fun Dropdown(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = shape,
-                color = backgroundColor,
+                color = resolvedBgColor,
                 border = border,
             ) {
                 SettingsItem(
@@ -91,7 +99,7 @@ fun Dropdown(
             Surface(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 shape = shape,
-                color = backgroundColor,
+                color = resolvedBgColor,
                 border = border,
             ) {
                 Column { content() }

@@ -220,7 +220,6 @@ fun AppList(
                                     selectedAppList.size,
                                     selectedAppList.size
                                 ),
-                                backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 content = {
                                     LazyColumn(
                                         modifier = Modifier.heightIn(max = 260.dp),
