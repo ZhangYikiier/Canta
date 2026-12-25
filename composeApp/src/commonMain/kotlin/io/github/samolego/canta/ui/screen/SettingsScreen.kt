@@ -571,7 +571,7 @@ fun SettingsScreen(
                 anchorBottomEnd = uiStyleMenuAnchor,
                 onDismiss = { showUiStyleMenu = false },
                 backdrop = activeBackdrop,
-                width = 236.dp,
+                width = 264.dp,
                 entries = listOf(
                     AppUiStyle.LIQUID_GLASS to (CantaIcons.AutoAwesome to uiStyleGlassLabel),
                     AppUiStyle.MATERIAL_EXPRESSIVE to (CantaIcons.Palette to uiStyleExpressiveLabel),

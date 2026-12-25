@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -881,10 +882,11 @@ fun GlassMenuActionRow(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (isHovered) FontWeight.SemiBold else FontWeight.Medium,
             color = textColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (trailingIcon != null) {
-            Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 imageVector = trailingIcon,
                 contentDescription = null,
