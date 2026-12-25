@@ -332,11 +332,6 @@ fun GlassSlidingMenuList(
     val hoverColor = if (isDark) CouiPopupMotionDefaults.ItemPressDark else CouiPopupMotionDefaults.ItemPressLight
     val singleLineThresholdPx = with(density) { 56.dp.toPx() }
     val tallCornerRadiusPx = with(density) { 20.dp.toPx() }
-    val resolvedDividerColor = if (dividerColor != Color.Unspecified) {
-        dividerColor
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
-    }
 
     val enterMarginPx = with(density) { 6.dp.toPx() }
     val exitMarginPx = with(density) { 14.dp.toPx() }
