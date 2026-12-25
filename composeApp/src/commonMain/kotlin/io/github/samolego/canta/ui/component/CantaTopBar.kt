@@ -1038,6 +1038,7 @@ private fun TopBarDraggableActionsPill(
     val actionsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val haptic = LocalHapticFeedback.current
     val animationScope = rememberCoroutineScope()
 
     val pad = 4.dp
@@ -1048,6 +1049,7 @@ private fun TopBarDraggableActionsPill(
     val padPx = with(density) { pad.toPx() }
     val tapSlopPx = with(density) { 10.dp.toPx() }
     var pillWidthPx by remember(defaultPillWidthPx) { mutableFloatStateOf(defaultPillWidthPx) }
+    var lastHapticSlot by remember { mutableIntStateOf(activeMenuIndex ?: -1) }
     val overPullX = remember { Animatable(0f) }
     var overPullJob by remember { mutableStateOf<Job?>(null) }
 
@@ -1071,6 +1073,7 @@ private fun TopBarDraggableActionsPill(
                     overPullX.snapTo(0f)
                 }
                 val target = fingerToSlot(pos.x)
+                lastHapticSlot = target.fastRoundToInt()
                 if (activeMenuIndex != null) {
                     animateToValue(target)
                 } else {
@@ -1087,7 +1090,13 @@ private fun TopBarDraggableActionsPill(
                 overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
                     overPullX.snapTo(rawOver)
                 }
-                updateValue(fingerToSlot(pos.x))
+                val slot = fingerToSlot(pos.x)
+                val rounded = slot.fastRoundToInt()
+                if (rounded != lastHapticSlot) {
+                    lastHapticSlot = rounded
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                updateValue(slot)
             },
             onDragStopped = { totalDrag, tapPosition ->
                 overPullJob?.cancel()
@@ -1104,6 +1113,7 @@ private fun TopBarDraggableActionsPill(
                 } else {
                     targetValue.fastRoundToInt().fastCoerceIn(0, count - 1)
                 }
+                lastHapticSlot = targetIndex
                 animateToValue(targetIndex.toFloat())
                 onActionSelected(targetIndex)
             },

@@ -179,7 +179,7 @@ fun AboutScreen(
                                 color = if (isExpressive) {
                                     MaterialTheme.colorScheme.secondaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.primaryContainer
+                                    Color(0xFF787880).copy(alpha = if (isDark) 0.24f else 0.12f)
                                 },
                                 modifier = Modifier.clickable(
                                     interactionSource = remember { MutableInteractionSource() },
@@ -198,7 +198,7 @@ fun AboutScreen(
                                     color = if (isExpressive) {
                                         MaterialTheme.colorScheme.onSecondaryContainer
                                     } else {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                        MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                                 )

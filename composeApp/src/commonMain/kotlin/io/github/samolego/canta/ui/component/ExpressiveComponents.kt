@@ -212,7 +212,12 @@ fun ExpressiveBottomNavBar(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 role = Role.Tab,
-                                onClick = { onSelect(index) },
+                                onClick = {
+                                    if (index != selectedIndex) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelect(index)
+                                    }
+                                },
                             )
                             .graphicsLayer {
                                 scaleX = bounceScale
@@ -362,7 +367,12 @@ fun ExpressiveVerticalNavRail(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 role = Role.Tab,
-                                onClick = { onSelect(index) },
+                                onClick = {
+                                    if (index != selectedIndex) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelect(index)
+                                    }
+                                },
                             )
                             .graphicsLayer {
                                 scaleX = bounceScale

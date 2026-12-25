@@ -115,6 +115,7 @@ import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
+import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -281,7 +282,7 @@ fun SponsorScreen(
                                 color = Color.White,
                                 border = BorderStroke(
                                     width = 0.75.dp,
-                                    color = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFE2E7F0),
+                                    color = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFE5E5EA),
                                 ),
                                 tonalElevation = 0.dp,
                                 shadowElevation = 0.dp,
@@ -480,10 +481,12 @@ private fun SponsorSegmentedSwitcher(
         val innerPadPx = with(density) { 4.dp.toPx() }
         val tapSlopPx = with(density) { 12.dp.toPx() }
 
-        val accentColor = MaterialTheme.colorScheme.primary
-        val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-        val trackColor = if (isDark) Color(0xFF202736) else Color(0xFFEAEFF6)
-        val trackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.45f)
+        val activeTextColor = if (isDark) Color.White else Color.Black
+        val inactiveTextColor = if (isDark) Color(0xFF98989F) else Color(0xFF6C6C70)
+        val trackColor = Color(0xFF787880).copy(alpha = if (isDark) 0.24f else 0.12f)
+        val trackBorderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
+        val restPillBg = if (isDark) Color(0xFF48484A) else Color.White
+        val restPillBorderColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.04f)
 
         var committedIndex by remember { mutableIntStateOf(selectedIndex) }
         var lastHapticSlot by remember { mutableIntStateOf(selectedIndex) }
@@ -541,7 +544,8 @@ private fun SponsorSegmentedSwitcher(
                     overPullJob = animationScope.launch {
                         overPullX.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f))
                     }
-                    val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
+                    val isTap = abs(totalDrag.x) < tapSlopPx
+                    val targetIndex = if (isTap) {
                         val raw = if (isLtr) {
                             (tapPosition.x - innerPadPx) / tabWidthPx.coerceAtLeast(1f)
                         } else {
@@ -550,6 +554,9 @@ private fun SponsorSegmentedSwitcher(
                         raw.toInt().fastCoerceIn(0, tabsCount - 1)
                     } else {
                         targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                    }
+                    if (isTap && targetIndex != committedIndex) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     }
                     committedIndex = targetIndex
                     lastHapticSlot = targetIndex
@@ -611,8 +618,19 @@ private fun SponsorSegmentedSwitcher(
             val halfWidthDp = with(density) { computedTabWidthPx.toDp() }
             tabWidthPx = computedTabWidthPx
 
-            // Layer 1: Recessed glass track holding base labels whose colors track the droplet position.
-            Row(
+            val indicatorTranslationX = if (isLtr) {
+                drag.value * computedTabWidthPx
+            } else {
+                (tabsCount - 1 - drag.value) * computedTabWidthPx
+            }
+            val restAlpha = (1f - dropletProgress).fastCoerceIn(0f, 1f)
+            val restShadow = rememberUnclippedShadowElevation(
+                targetElevation = if (isDark) 2.dp else 3.dp,
+                alpha = restAlpha,
+            )
+
+            // Layer 1: Pure neutral recessed track with elevated white resting pill beneath the labels.
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(CAPSULE_SHAPE)
@@ -620,146 +638,151 @@ private fun SponsorSegmentedSwitcher(
                     .border(0.75.dp, trackBorderColor, CAPSULE_SHAPE)
                     .then(interactiveHighlight.modifier)
                     .then(drag.modifier)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(4.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                channels.forEachIndexed { index, (_, label) ->
-                    val activeWeight = (1f - abs(drag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
-                    val itemColor = lerpColor(inactiveTextColor, accentColor, activeWeight)
-                    val isVisuallySelected = drag.value.fastRoundToInt() == index
-                    Box(
+                if (restAlpha > 0.005f) {
+                    Surface(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isVisuallySelected) FontWeight.Bold else FontWeight.Medium,
-                            color = itemColor,
-                            maxLines = 1,
-                        )
+                            .width(halfWidthDp)
+                            .height(38.dp)
+                            .graphicsLayer {
+                                translationX = indicatorTranslationX
+                                scaleX = drag.scaleX
+                                scaleY = drag.scaleY
+                                alpha = restAlpha
+                            },
+                        shape = CAPSULE_SHAPE,
+                        color = restPillBg,
+                        border = BorderStroke(0.5.dp, restPillBorderColor),
+                        tonalElevation = 0.dp,
+                        shadowElevation = restShadow,
+                    ) {}
+                }
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    channels.forEachIndexed { index, (_, label) ->
+                        val activeWeight = (1f - abs(drag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
+                        val itemColor = lerpColor(inactiveTextColor, activeTextColor, activeWeight)
+                        val isVisuallySelected = drag.value.fastRoundToInt() == index
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (isVisuallySelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = itemColor,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
 
             // Layer 2: Hidden concentric inner capsule backdrop sampled by the refractive glass droplet.
-            Row(
-                modifier = Modifier
-                    .clearAndSetSemantics { }
-                    .alpha(0f)
-                    .layerBackdrop(trackBackdrop)
-                    .fillMaxWidth()
-                    .height(38.dp)
-                    .background(trackColor, CAPSULE_SHAPE)
-                    .then(
-                        if (dropletProgress > 0.005f) {
-                            Modifier.border(
-                                width = 0.75.dp,
-                                color = Color.White.copy(alpha = (if (isDark) 0.25f else 0.70f) * dropletProgress),
-                                shape = CAPSULE_SHAPE,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                channels.forEach { (_, label) ->
-                    val labelScale = lerp(1f, 1.12f, dropletProgress)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .graphicsLayer {
-                                scaleX = labelScale
-                                scaleY = labelScale
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
-                            maxLines = 1,
+            if (dropletProgress > 0.005f) {
+                Row(
+                    modifier = Modifier
+                        .clearAndSetSemantics { }
+                        .alpha(0f)
+                        .layerBackdrop(trackBackdrop)
+                        .fillMaxWidth()
+                        .height(38.dp)
+                        .background(trackColor, CAPSULE_SHAPE)
+                        .border(
+                            width = 0.75.dp,
+                            color = Color.White.copy(alpha = (if (isDark) 0.25f else 0.75f) * dropletProgress),
+                            shape = CAPSULE_SHAPE,
                         )
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    channels.forEach { (_, label) ->
+                        val labelScale = lerp(1f, 1.12f, dropletProgress)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    scaleX = labelScale
+                                    scaleY = labelScale
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = activeTextColor,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
-            }
 
-            // Layer 3: Optical Liquid Glass droplet capsule with chromatic-aberration lens on press/drag.
-            val indicatorTranslationX = if (isLtr) {
-                drag.value * computedTabWidthPx
-            } else {
-                (tabsCount - 1 - drag.value) * computedTabWidthPx
-            }
-            val restPillColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .width(halfWidthDp)
-                    .height(38.dp)
-                    .graphicsLayer {
-                        translationX = indicatorTranslationX
-                    }
-                    .drawBackdrop(
-                        backdrop = combinedBackdrop,
-                        shape = { CAPSULE_SHAPE },
-                        effects = {
-                            if (dropletProgress > 0.005f) {
+                // Layer 3: Optical Liquid Glass droplet lens (only active during press/drag; zero cost at rest).
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .width(halfWidthDp)
+                        .height(38.dp)
+                        .graphicsLayer {
+                            translationX = indicatorTranslationX
+                        }
+                        .drawBackdrop(
+                            backdrop = combinedBackdrop,
+                            shape = { CAPSULE_SHAPE },
+                            effects = {
                                 lens(
                                     refractionHeight = 10f.dp.toPx() * dropletProgress,
                                     refractionAmount = 14f.dp.toPx() * dropletProgress,
                                     chromaticAberration = true,
                                 )
-                            }
-                        },
-                        highlight = {
-                            Highlight.Default.copy(
-                                alpha = lerp(if (isDark) 0.25f else 0.65f, 1f, dropletProgress),
-                            )
-                        },
-                        shadow = {
-                            val restAlpha = if (isDark) 0.22f else 0.08f
-                            val dragAlpha = if (isDark) 0.28f else 0.12f
-                            Shadow(
-                                radius = lerp(8f, 20f, dropletProgress).dp,
-                                offset = DpOffset(0.dp, lerp(2f, 4f, dropletProgress).dp),
-                                color = Color.Black.copy(alpha = lerp(restAlpha, dragAlpha, dropletProgress)),
-                            )
-                        },
-                        innerShadow = {
-                            InnerShadow(
-                                radius = 7.dp * dropletProgress,
-                                offset = DpOffset(0.dp, 1.dp),
-                                color = Color.Black.copy(alpha = if (isDark) 0.20f else 0.10f),
-                                alpha = dropletProgress,
-                            )
-                        },
-                        layerBlock = {
-                            scaleX = drag.scaleX
-                            scaleY = drag.scaleY
-                            val velocity = drag.velocity / 10f
-                            scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                            scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                        },
-                        onDrawSurface = {
-                            val progress = drag.pressProgress
-                            drawRect(restPillColor, alpha = (1f - progress).fastCoerceIn(0f, 1f))
-                            drawRect(
-                                if (isDark) Color.White.copy(alpha = 0.03f * progress)
-                                else Color.Black.copy(alpha = 0.03f * progress),
-                            )
-                        },
-                    ),
-            )
+                            },
+                            highlight = { Highlight.Default.copy(alpha = dropletProgress) },
+                            shadow = {
+                                Shadow(
+                                    radius = 20.dp,
+                                    offset = DpOffset(0.dp, 4.dp),
+                                    color = Color.Black.copy(alpha = (if (isDark) 0.26f else 0.12f) * dropletProgress),
+                                )
+                            },
+                            innerShadow = {
+                                InnerShadow(
+                                    radius = 7.dp * dropletProgress,
+                                    offset = DpOffset(0.dp, 1.dp),
+                                    color = Color.Black.copy(alpha = if (isDark) 0.20f else 0.10f),
+                                    alpha = dropletProgress,
+                                )
+                            },
+                            layerBlock = {
+                                scaleX = drag.scaleX
+                                scaleY = drag.scaleY
+                                val velocity = drag.velocity / 10f
+                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                            },
+                            onDrawSurface = {
+                                val progress = drag.pressProgress
+                                drawRect(
+                                    if (isDark) Color.White.copy(alpha = 0.04f * progress)
+                                    else Color.White.copy(alpha = 0.06f * progress),
+                                )
+                            },
+                        ),
+                )
+            }
         }
         return
     }
 
+    val haptic = LocalHapticFeedback.current
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
     val indicatorColor = MaterialTheme.colorScheme.secondaryContainer
     val activeTextColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -814,7 +837,12 @@ private fun SponsorSegmentedSwitcher(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Tab,
-                            onClick = { onSelect(channel) },
+                            onClick = {
+                                if (channel != selectedChannel) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelect(channel)
+                                }
+                            },
                         ),
                     contentAlignment = Alignment.Center,
                 ) {

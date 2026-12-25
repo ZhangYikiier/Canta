@@ -130,13 +130,13 @@ internal object SaltGlassDefaults {
     val RegularRefractionAmount: Dp = 18.dp
     val DialogBlurRadius: Dp = 3.5.dp
 
-    // Refined cool-porcelain & obsidian SaltUI Regular glass tints
-    val RegularLightTint: Color = Color(0x78FFFFFF)
-    val RegularDarkTint: Color = Color(0x475A6478)
+    // Pure achromatic iOS 26 / SaltUI Regular glass tints
+    val RegularLightTint: Color = Color(0x75FFFFFF)
+    val RegularDarkTint: Color = Color(0x47666666)
 
-    // Readable modal dialog glass matching the cool-porcelain / obsidian palette
+    // Readable modal dialog glass matching pure neutral grays
     val DialogLightTint: Color = Color(0xB8FFFFFF)
-    val DialogDarkTint: Color = Color(0x961D222D)
+    val DialogDarkTint: Color = Color(0x99262628)
 
     // SaltUI regularSurface rimHighlight intensities
     const val RimHighlightLight: Float = 0.70f
@@ -275,10 +275,12 @@ fun LiquidBottomNavBar(
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val innerPadPx = with(density) { 4.dp.toPx() }
     val tapSlopPx = with(density) { 12.dp.toPx() }
 
     var committedIndex by remember { mutableIntStateOf(selectedIndex) }
+    var lastHapticSlot by remember { mutableIntStateOf(selectedIndex) }
     var tabWidthPx by remember { mutableIntStateOf(1) }
     var barWidthPx by remember { mutableFloatStateOf(1f) }
     val overPullX = remember { Animatable(0f) }
@@ -305,7 +307,12 @@ fun LiquidBottomNavBar(
                     overPullX.snapTo(0f)
                 }
                 val target = fingerToSlot(pos.x)
-                if (target.fastRoundToInt() != committedIndex) {
+                val startSlot = target.fastRoundToInt()
+                if (startSlot != lastHapticSlot) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    lastHapticSlot = startSlot
+                }
+                if (startSlot != committedIndex) {
                     animateToValue(target)
                 }
             },
@@ -319,14 +326,21 @@ fun LiquidBottomNavBar(
                 overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
                     overPullX.snapTo(rawOver)
                 }
-                updateValue(fingerToSlot(pos.x))
+                val slot = fingerToSlot(pos.x)
+                val rounded = slot.fastRoundToInt()
+                if (rounded != lastHapticSlot) {
+                    lastHapticSlot = rounded
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                updateValue(slot)
             },
             onDragStopped = { totalDrag, tapPosition ->
                 overPullJob?.cancel()
                 overPullJob = animationScope.launch {
                     overPullX.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f))
                 }
-                val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
+                val isTap = abs(totalDrag.x) < tapSlopPx
+                val targetIndex = if (isTap) {
                     val raw = if (isLtr) {
                         (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
                     } else {
@@ -336,7 +350,11 @@ fun LiquidBottomNavBar(
                 } else {
                     targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                 }
+                if (isTap && targetIndex != committedIndex) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
                 committedIndex = targetIndex
+                lastHapticSlot = targetIndex
                 animateToValue(targetIndex.toFloat())
                 currentOnSelect(targetIndex)
             },
@@ -360,6 +378,7 @@ fun LiquidBottomNavBar(
     LaunchedEffect(selectedIndex) {
         if (selectedIndex != committedIndex) {
             committedIndex = selectedIndex
+            lastHapticSlot = selectedIndex
             barDrag.animateToValue(selectedIndex.toFloat(), withPressPulse = true)
         }
     }
@@ -656,11 +675,13 @@ fun LiquidVerticalNavRail(
     val railBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val animationScope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val innerPadPx = with(density) { 4.dp.toPx() }
     val tapSlopPx = with(density) { 12.dp.toPx() }
     val verticalExpansionPx = with(density) { 30.dp.toPx() }
 
     var committedIndex by remember { mutableIntStateOf(selectedIndex) }
+    var lastHapticSlot by remember { mutableIntStateOf(selectedIndex) }
     var slotHeightPx by remember { mutableIntStateOf(1) }
     var railHeightPx by remember { mutableFloatStateOf(1f) }
     val overPullY = remember { Animatable(0f) }
@@ -686,7 +707,12 @@ fun LiquidVerticalNavRail(
                     overPullY.snapTo(0f)
                 }
                 val target = fingerToSlot(pos.y)
-                if (target.fastRoundToInt() != committedIndex) {
+                val startSlot = target.fastRoundToInt()
+                if (startSlot != lastHapticSlot) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    lastHapticSlot = startSlot
+                }
+                if (startSlot != committedIndex) {
                     animateToValue(target)
                 }
             },
@@ -700,21 +726,32 @@ fun LiquidVerticalNavRail(
                 overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
                     overPullY.snapTo(rawOver)
                 }
-                updateValue(fingerToSlot(pos.y))
+                val slot = fingerToSlot(pos.y)
+                val rounded = slot.fastRoundToInt()
+                if (rounded != lastHapticSlot) {
+                    lastHapticSlot = rounded
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                updateValue(slot)
             },
             onDragStopped = { totalDrag, tapPosition ->
                 overPullJob?.cancel()
                 overPullJob = animationScope.launch {
                     overPullY.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f))
                 }
-                val targetIndex = if (abs(totalDrag.y) < tapSlopPx) {
+                val isTap = abs(totalDrag.y) < tapSlopPx
+                val targetIndex = if (isTap) {
                     ((tapPosition.y - innerPadPx) / slotHeightPx.toFloat())
                         .toInt()
                         .fastCoerceIn(0, tabsCount - 1)
                 } else {
                     targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
                 }
+                if (isTap && targetIndex != committedIndex) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
                 committedIndex = targetIndex
+                lastHapticSlot = targetIndex
                 animateToValue(targetIndex.toFloat())
                 currentOnSelect(targetIndex)
             },
@@ -736,6 +773,7 @@ fun LiquidVerticalNavRail(
     LaunchedEffect(selectedIndex) {
         if (selectedIndex != committedIndex) {
             committedIndex = selectedIndex
+            lastHapticSlot = selectedIndex
             railDrag.animateToValue(selectedIndex.toFloat(), withPressPulse = true)
         }
     }
@@ -1273,7 +1311,7 @@ fun LiquidDialogButton(
     val fallbackBorder: Color
     when (tone) {
         LiquidButtonTone.Neutral -> {
-            tint = if (isDark) Color(0xFF2A3140).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.76f)
+            tint = if (isDark) Color(0xFF3A3A3C).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.80f)
             contentColor = MaterialTheme.colorScheme.onSurface
             fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f)
         }

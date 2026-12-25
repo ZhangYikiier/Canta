@@ -54,7 +54,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -216,13 +218,14 @@ fun LiquidGlassSwitch(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accentColor = if (isDark) Color(0xFF30D158) else Color(0xFF34C759)
     val trackColor = if (isDark) {
-        Color(0xFF788296).copy(alpha = 0.32f)
+        Color(0xFF787880).copy(alpha = 0.32f)
     } else {
-        Color(0xFF788296).copy(alpha = 0.20f)
+        Color(0xFF787880).copy(alpha = 0.16f)
     }
     val surfaceColor = liquidGlassCardContainerColor()
 
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val dragWidth = with(density) { 20f.dp.toPx() }
     val tapSlopPx = with(density) { 3.dp.toPx() }
@@ -231,6 +234,8 @@ fun LiquidGlassSwitch(
     val currentChecked by rememberUpdatedState(checked)
     val currentOnCheckedChange by rememberUpdatedState(onCheckedChange)
     var fraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
+    var lastDraggedOn by remember { mutableStateOf(checked) }
+    var crossedDuringDrag by remember { mutableStateOf(false) }
     var interactionNonce by remember { mutableIntStateOf(0) }
 
     val dampedDragAnimation = remember(animationScope, isLtr, dragWidth, tapSlopPx) {
@@ -242,13 +247,22 @@ fun LiquidGlassSwitch(
             initialScale = 1f,
             pressedScaleX = 1.5f,
             pressedScaleY = 1.5f,
-            onDragStarted = {},
+            onDragStarted = {
+                lastDraggedOn = fraction >= 0.5f
+                crossedDuringDrag = false
+            },
             onDrag = { _, _, dragAmount ->
                 val delta = dragAmount.x / dragWidth
                 fraction = if (isLtr) {
                     (fraction + delta).fastCoerceIn(0f, 1f)
                 } else {
                     (fraction - delta).fastCoerceIn(0f, 1f)
+                }
+                val nowOn = fraction >= 0.5f
+                if (nowOn != lastDraggedOn) {
+                    lastDraggedOn = nowOn
+                    crossedDuringDrag = true
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
                 updateValue(fraction)
             },
@@ -257,6 +271,9 @@ fun LiquidGlassSwitch(
                     targetValue >= 0.5f
                 } else {
                     !currentChecked
+                }
+                if (!crossedDuringDrag && nextChecked != currentChecked) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
                 val nextFraction = if (nextChecked) 1f else 0f
                 fraction = nextFraction

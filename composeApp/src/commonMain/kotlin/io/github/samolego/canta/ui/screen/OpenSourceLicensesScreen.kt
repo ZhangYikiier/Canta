@@ -349,12 +349,13 @@ private fun LicenseRow(
 @Composable
 private fun LicenseBadge(license: String) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Surface(
         shape = CAPSULE_SHAPE,
         color = if (isExpressive) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.primaryContainer
+            Color(0xFF787880).copy(alpha = if (isDark) 0.24f else 0.12f)
         },
     ) {
         Text(
@@ -364,7 +365,7 @@ private fun LicenseBadge(license: String) {
             color = if (isExpressive) {
                 MaterialTheme.colorScheme.onSecondaryContainer
             } else {
-                MaterialTheme.colorScheme.onPrimaryContainer
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
