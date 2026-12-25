@@ -1623,7 +1623,7 @@ fun ProgressiveEdgeBlur(
     )
     if (blurAlpha <= 0.005f) return
 
-    if (isExpressive || backdrop == null) {
+    if (backdrop == null) {
         val scrimBrush = remember(isTop, tintColor) {
             if (isTop) {
                 Brush.verticalGradient(
@@ -1679,21 +1679,25 @@ fun ProgressiveEdgeBlur(
             )
         }
     }
-    val tintBrush = remember(isTop, tintColor) {
+    val tintBrush = remember(isTop, tintColor, isExpressive) {
+        val edgeAlpha = if (isExpressive) 0.78f else 0.45f
+        val midAlpha = if (isExpressive) 0.34f else 0.14f
         if (isTop) {
             Brush.verticalGradient(
-                0.0f to tintColor.copy(alpha = 0.45f),
-                0.55f to tintColor.copy(alpha = 0.14f),
+                0.0f to tintColor.copy(alpha = edgeAlpha),
+                0.55f to tintColor.copy(alpha = midAlpha),
                 1.0f to Color.Transparent,
             )
         } else {
             Brush.verticalGradient(
                 0.0f to Color.Transparent,
-                0.45f to tintColor.copy(alpha = 0.14f),
-                1.0f to tintColor.copy(alpha = 0.45f),
+                0.45f to tintColor.copy(alpha = midAlpha),
+                1.0f to tintColor.copy(alpha = edgeAlpha),
             )
         }
     }
+    val wideBlurDp = if (isExpressive) 4.dp else 5.dp
+    val deepBlurDp = if (isExpressive) 10.dp else 14.dp
 
     Box(modifier = modifier) {
         // Stage 1: Full-height wide feathered soft blur.
@@ -1708,7 +1712,7 @@ fun ProgressiveEdgeBlur(
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { RectangleShape },
-                    effects = { blur(5.dp.toPx() * blurAlpha) },
+                    effects = { blur(wideBlurDp.toPx() * blurAlpha) },
                     highlight = { null },
                     shadow = { null },
                     innerShadow = { null },
@@ -1729,7 +1733,7 @@ fun ProgressiveEdgeBlur(
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { RectangleShape },
-                    effects = { blur(14.dp.toPx() * blurAlpha) },
+                    effects = { blur(deepBlurDp.toPx() * blurAlpha) },
                     highlight = { null },
                     shadow = { null },
                     innerShadow = { null },

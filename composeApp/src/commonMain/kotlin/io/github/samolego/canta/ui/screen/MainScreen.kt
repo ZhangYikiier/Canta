@@ -240,9 +240,13 @@ fun MainScreen(
             val railStartClearance = if (isLandscapeLayout) 94.dp else 0.dp
             val animatedInspectorClearance by animateDpAsState(
                 targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 12.dp else 0.dp,
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
                 label = "inspectorClearance",
             )
+            val inspectorClearance = animatedInspectorClearance.coerceAtLeast(0.dp)
             val currentCount = appListViewModel.selectedApps.size
             val actionPillVisible = presetEditMode || currentCount > 0 || appListViewModel.isOperating
             val topClearance = statusBarTop + if (isLandscapeLayout) 56.dp else FLOATING_TOP_BAR_HEIGHT
@@ -365,7 +369,7 @@ fun MainScreen(
                                     .padding(
                                         top = statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp,
                                         start = railStartClearance,
-                                        end = animatedInspectorClearance,
+                                        end = inspectorClearance,
                                     ),
                             )
                         }
@@ -381,7 +385,7 @@ fun MainScreen(
                         topContentPadding = topClearance,
                         bottomContentPadding = bottomClearance,
                         extraStartPadding = railStartClearance,
-                        extraEndPadding = animatedInspectorClearance,
+                        extraEndPadding = inspectorClearance,
                         inspectedPackageName = if (useSplitInspector) inspectedApp?.packageName else null,
                         gridState = gridStates[page],
                         onAppClick = { selectedAppForInfo = it },
@@ -430,7 +434,7 @@ fun MainScreen(
                         .padding(
                             top = statusBarTop + if (isLandscapeLayout) 64.dp else 78.dp,
                             start = railStartClearance,
-                            end = animatedInspectorClearance,
+                            end = inspectorClearance,
                         ),
                 )
             }
@@ -492,7 +496,7 @@ fun MainScreen(
                             .padding(
                                 top = 6.dp,
                                 start = railStartClearance,
-                                end = animatedInspectorClearance,
+                                end = inspectorClearance,
                             )
                             .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(opTransform) else Modifier)
                             .then(
@@ -543,7 +547,7 @@ fun MainScreen(
                             .padding(
                                 top = 6.dp,
                                 start = railStartClearance,
-                                end = animatedInspectorClearance,
+                                end = inspectorClearance,
                             )
                             .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(badgeTransform) else Modifier)
                             .then(
@@ -606,7 +610,7 @@ fun MainScreen(
                             .padding(
                                 top = 6.dp,
                                 start = railStartClearance,
-                                end = animatedInspectorClearance,
+                                end = inspectorClearance,
                             )
                             .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(bannerTransform) else Modifier)
                             .then(
@@ -683,7 +687,7 @@ fun MainScreen(
                         .navigationBarsPadding()
                         .horizontalSafeDrawingPadding()
                         .padding(
-                            end = 16.dp + animatedInspectorClearance,
+                            end = 16.dp + inspectorClearance,
                             bottom = if (isLandscapeLayout) 14.dp else 86.dp,
                         )
                         .graphicsLayer {

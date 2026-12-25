@@ -4,6 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -36,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -48,14 +50,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import kotlinx.coroutines.CoroutineStart
@@ -80,6 +92,7 @@ fun CantaDialog(
     dismissible: Boolean = true,
     contentPadding: Dp = 24.dp,
     scrollable: Boolean = contentPadding > 0.dp,
+    progressiveEdgeBlur: Boolean = false,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -222,23 +235,204 @@ fun CantaDialog(
                 )
                 .heightIn(max = maxCardHeight)
             val cardInner: @Composable (Modifier) -> Unit = { innerModifier ->
-                Column(
-                    modifier = innerModifier
-                        .animateContentSize(
-                            animationSpec = spring(
-                                dampingRatio = 0.86f,
-                                stiffness = Spring.StiffnessMediumLow,
-                            )
-                        )
-                        .then(
-                            if (isLandscape && contentPadding >= 20.dp) {
-                                Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
-                            } else {
-                                Modifier.padding(contentPadding)
+                val innerHPadding = if (isLandscape && contentPadding >= 20.dp) 20.dp else contentPadding
+                val innerVPadding = if (isLandscape && contentPadding >= 20.dp) 18.dp else contentPadding
+                if (scrollable && progressiveEdgeBlur) {
+                    val density = LocalDensity.current
+                    var titleHeightPx by remember { mutableIntStateOf(0) }
+                    var buttonsHeightPx by remember { mutableIntStateOf(0) }
+                    val topContentPad = if (title == null) {
+                        innerVPadding
+                    } else if (titleHeightPx > 0) {
+                        with(density) { titleHeightPx.toDp() }
+                    } else {
+                        innerVPadding + 46.dp
+                    }
+                    val bottomContentPad = if (buttons == null) {
+                        innerVPadding
+                    } else if (buttonsHeightPx > 0) {
+                        with(density) { buttonsHeightPx.toDp() }
+                    } else {
+                        innerVPadding + 56.dp
+                    }
+
+                    val edgeTint = if (isExpressive) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else if (isDark) {
+                        Color(0xFF262628)
+                    } else {
+                        Color(0xFFFFFFFF)
+                    }
+                    val innerDialogBackdrop = if (isExpressive) {
+                        rememberLayerBackdrop {
+                            drawRect(edgeTint)
+                            drawContent()
+                        }
+                    } else {
+                        rememberLayerBackdrop {
+                            drawContent()
+                        }
+                    }
+                    val showTopBlur by remember { derivedStateOf { scrollState.canScrollBackward } }
+                    val showBottomBlur by remember { derivedStateOf { scrollState.canScrollForward } }
+                    val topEdgeAlpha by animateFloatAsState(
+                        targetValue = if (showTopBlur) 1f else 0f,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "dialogTopEdgeAlpha",
+                    )
+                    val bottomEdgeAlpha by animateFloatAsState(
+                        targetValue = if (showBottomBlur) 1f else 0f,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "dialogBottomEdgeAlpha",
+                    )
+
+                    val scrollFadeModifier = if (!isExpressive && (topEdgeAlpha > 0.005f || bottomEdgeAlpha > 0.005f)) {
+                        Modifier
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                if (topEdgeAlpha > 0.005f) {
+                                    val topFadeH = minOf((topContentPad + 8.dp).toPx(), size.height * 0.45f)
+                                    val topBrush = Brush.verticalGradient(
+                                        0.0f to Color.Black.copy(alpha = 1f - topEdgeAlpha),
+                                        0.72f to Color.Black.copy(alpha = 1f - 0.55f * topEdgeAlpha),
+                                        1.0f to Color.Black,
+                                        startY = 0f,
+                                        endY = topFadeH,
+                                    )
+                                    drawRect(
+                                        brush = topBrush,
+                                        size = Size(size.width, topFadeH),
+                                        blendMode = BlendMode.DstIn,
+                                    )
+                                }
+                                if (bottomEdgeAlpha > 0.005f) {
+                                    val bottomFadeH = minOf((bottomContentPad + 8.dp).toPx(), size.height * 0.45f)
+                                    val startY = size.height - bottomFadeH
+                                    val bottomBrush = Brush.verticalGradient(
+                                        0.0f to Color.Black,
+                                        0.28f to Color.Black.copy(alpha = 1f - 0.55f * bottomEdgeAlpha),
+                                        1.0f to Color.Black.copy(alpha = 1f - bottomEdgeAlpha),
+                                        startY = startY,
+                                        endY = size.height,
+                                    )
+                                    drawRect(
+                                        brush = bottomBrush,
+                                        topLeft = Offset(0f, startY),
+                                        size = Size(size.width, bottomFadeH),
+                                        blendMode = BlendMode.DstIn,
+                                    )
+                                }
                             }
-                        ),
-                    content = cardBody,
-                )
+                    } else {
+                        Modifier
+                    }
+
+                    Box(modifier = innerModifier.fillMaxWidth()) {
+                        Box(modifier = Modifier.fillMaxWidth().then(scrollFadeModifier)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .layerBackdrop(innerDialogBackdrop),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(scrollState, enabled = canScroll)
+                                        .padding(
+                                            start = innerHPadding,
+                                            end = innerHPadding,
+                                            top = topContentPad,
+                                            bottom = bottomContentPad,
+                                        ),
+                                    content = content,
+                                )
+                            }
+                        }
+
+                        if (title != null) {
+                            ProgressiveEdgeBlur(
+                                backdrop = innerDialogBackdrop,
+                                isTop = true,
+                                tintColor = edgeTint,
+                                visible = showTopBlur,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .height(topContentPad + 14.dp),
+                            )
+                        }
+                        if (buttons != null) {
+                            ProgressiveEdgeBlur(
+                                backdrop = innerDialogBackdrop,
+                                isTop = false,
+                                tintColor = edgeTint,
+                                visible = showBottomBlur,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(bottomContentPad + 14.dp),
+                            )
+                        }
+
+                        if (title != null) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .fillMaxWidth()
+                                    .onSizeChanged { titleHeightPx = it.height }
+                                    .padding(
+                                        start = innerHPadding,
+                                        end = innerHPadding,
+                                        top = innerVPadding,
+                                        bottom = 14.dp,
+                                    ),
+                            )
+                        }
+                        if (buttons != null) {
+                            CompositionLocalProvider(
+                                LocalLiquidBackdrop provides if (isExpressive) null else innerDialogBackdrop,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .fillMaxWidth()
+                                        .onSizeChanged { buttonsHeightPx = it.height }
+                                        .padding(
+                                            start = innerHPadding,
+                                            end = innerHPadding,
+                                            top = 14.dp,
+                                            bottom = innerVPadding,
+                                        ),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                                    content = buttons,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = innerModifier
+                            .animateContentSize(
+                                animationSpec = spring(
+                                    dampingRatio = 0.86f,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                )
+                            )
+                            .then(
+                                if (isLandscape && contentPadding >= 20.dp) {
+                                    Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
+                                } else {
+                                    Modifier.padding(contentPadding)
+                                }
+                            ),
+                        content = cardBody,
+                    )
+                }
             }
             if (isExpressive) {
                 val m3eShadow = rememberUnclippedShadowElevation(

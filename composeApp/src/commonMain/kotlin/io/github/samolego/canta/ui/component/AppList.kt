@@ -103,6 +103,10 @@ fun AppList(
     val safeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val safeStart = safeHorizontal.calculateStartPadding(layoutDirection)
     val safeEnd = safeHorizontal.calculateEndPadding(layoutDirection)
+    val safeTopPadding = topContentPadding.coerceAtLeast(0.dp)
+    val safeBottomPadding = bottomContentPadding.coerceAtLeast(0.dp)
+    val safeExtraStart = extraStartPadding.coerceAtLeast(0.dp)
+    val safeExtraEnd = extraEndPadding.coerceAtLeast(0.dp)
 
     val appList by remember(appType, appListModel) {
         derivedStateOf {
@@ -154,10 +158,10 @@ fun AppList(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        start = safeStart + extraStartPadding,
-                        end = safeEnd + extraEndPadding,
-                        top = topContentPadding,
-                        bottom = bottomContentPadding,
+                        start = safeStart + safeExtraStart,
+                        end = safeEnd + safeExtraEnd,
+                        top = safeTopPadding,
+                        bottom = safeBottomPadding,
                     ),
             ) {
                 LoadingAppsInfo()
@@ -177,10 +181,10 @@ fun AppList(
                     columns = GridCells.Adaptive(minSize = MIN_TILE_WIDTH),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 12.dp + safeStart + extraStartPadding,
-                        end = 12.dp + safeEnd + extraEndPadding,
-                        top = topContentPadding + 4.dp,
-                        bottom = bottomContentPadding,
+                        start = 12.dp + safeStart + safeExtraStart,
+                        end = 12.dp + safeEnd + safeExtraEnd,
+                        top = safeTopPadding + 4.dp,
+                        bottom = safeBottomPadding,
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
