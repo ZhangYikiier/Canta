@@ -281,6 +281,10 @@
     <string name="about_subtitle">CantaNeo v%1$s</string>
     <string name="about_version_badge">版本 %1$s (%2$d)</string>
     <string name="about_project_url">项目地址</string>
+    <string name="about_disclaimer">免责声明</string>
+    <string name="about_disclaimer_desc">查看使用风险提示与责任说明</string>
+    <string name="about_disclaimer_extra">CantaNeo 仅作为本地系统包管理工具提供卸载、隐藏、停用、暂停及遥测组件清理功能，不包含任何广告或遥测上报。通过 Root、Shizuku 或 Dhizuku 执行系统级修改前，请确认组件用途并做好重要数据备份。</string>
+    <string name="about_disclaimer_footer">继续使用本应用即表示您已了解上述风险，并同意自行承担由此产生的一切后果。</string>
     <string name="about_open_source">开源软件声明</string>
     <string name="about_open_source_desc">查看项目许可证与第三方开源组件</string>
     <string name="about_sponsor">赞助</string>

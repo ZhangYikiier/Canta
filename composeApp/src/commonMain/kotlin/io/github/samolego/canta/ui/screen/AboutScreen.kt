@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,7 +41,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +61,10 @@ import io.github.samolego.canta.BuildInfo
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.about_disclaimer
+import io.github.samolego.canta.generated.resources.about_disclaimer_desc
+import io.github.samolego.canta.generated.resources.about_disclaimer_extra
+import io.github.samolego.canta.generated.resources.about_disclaimer_footer
 import io.github.samolego.canta.generated.resources.about_open_source
 import io.github.samolego.canta.generated.resources.about_open_source_desc
 import io.github.samolego.canta.generated.resources.about_project_url
@@ -65,7 +73,12 @@ import io.github.samolego.canta.generated.resources.about_sponsor_desc
 import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.about_version_badge
 import io.github.samolego.canta.generated.resources.app_icon
+import io.github.samolego.canta.generated.resources.close
+import io.github.samolego.canta.generated.resources.no_warranty_content
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
+import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.LiquidButtonTone
+import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
@@ -108,6 +121,7 @@ fun AboutScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
     val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+    var showDisclaimerDialog by rememberSaveable { mutableStateOf(false) }
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
@@ -155,7 +169,7 @@ fun AboutScreen(
                                 .then(if (isTwoColumn) Modifier.fillMaxHeight() else Modifier)
                                 .padding(
                                     horizontal = 24.dp,
-                                    vertical = if (isTwoColumn) 18.dp else 28.dp,
+                                    vertical = if (isTwoColumn) 16.dp else 28.dp,
                                 ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
@@ -232,6 +246,16 @@ fun AboutScreen(
                             iconTint = MaterialTheme.colorScheme.primary,
                             position = SettingRowPosition.TOP,
                             onClick = { platform.openUrl(CANTANEO_PROJECT_URL) },
+                            trailing = chevron,
+                        )
+                        SaltGroupDivider()
+                        SettingsItem(
+                            title = stringResource(Res.string.about_disclaimer),
+                            description = stringResource(Res.string.about_disclaimer_desc),
+                            icon = Icons.Default.Warning,
+                            iconTint = Color(0xFFF59E0B),
+                            position = SettingRowPosition.MIDDLE,
+                            onClick = { showDisclaimerDialog = true },
                             trailing = chevron,
                         )
                         SaltGroupDivider()
@@ -336,6 +360,40 @@ fun AboutScreen(
                 backdrop = activeBackdrop,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
+
+            if (showDisclaimerDialog) {
+                CantaDialog(
+                    onDismissRequest = { showDisclaimerDialog = false },
+                    title = stringResource(Res.string.about_disclaimer),
+                    scrollable = true,
+                    buttons = {
+                        LiquidDialogButton(
+                            text = stringResource(Res.string.close),
+                            tone = LiquidButtonTone.Primary,
+                            onClick = { showDisclaimerDialog = false },
+                        )
+                    },
+                ) {
+                    Text(
+                        text = stringResource(Res.string.no_warranty_content),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(Res.string.about_disclaimer_extra),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(Res.string.about_disclaimer_footer),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
 }
