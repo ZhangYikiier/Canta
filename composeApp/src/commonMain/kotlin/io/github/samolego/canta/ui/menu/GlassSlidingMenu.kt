@@ -113,18 +113,32 @@ internal fun Modifier.liquidMenuDragTransform(
     gravityPath: CouiBezierGravityPath,
     restTransformOrigin: TransformOrigin,
     interactionEnabled: Boolean = transition.interactionEnabled,
+    dragEnabled: Boolean = true,
 ): Modifier = this
-    .then(if (interactionEnabled) highlight.gestureModifier else Modifier)
+    .then(if (interactionEnabled && dragEnabled) highlight.gestureModifier else Modifier)
     .graphicsLayer {
-        val offset = highlight.offset
-        val p = highlight.pressProgress
-        val maxOffset = 34.dp.toPx().coerceAtLeast(1f)
-        val dragX = maxOffset * tanh(0.22f * offset.x / maxOffset)
-        val dragY = maxOffset * tanh(0.22f * offset.y / maxOffset)
-        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-        val stretchX = 0.022f * normX - 0.008f * normY
-        val stretchY = 0.022f * normY - 0.008f * normX
+        val dragX: Float
+        val dragY: Float
+        val stretchX: Float
+        val stretchY: Float
+        val p: Float
+        if (dragEnabled) {
+            val offset = highlight.offset
+            p = highlight.pressProgress
+            val maxOffset = 34.dp.toPx().coerceAtLeast(1f)
+            dragX = maxOffset * tanh(0.22f * offset.x / maxOffset)
+            dragY = maxOffset * tanh(0.22f * offset.y / maxOffset)
+            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+            stretchX = 0.022f * normX - 0.008f * normY
+            stretchY = 0.022f * normY - 0.008f * normX
+        } else {
+            dragX = 0f
+            dragY = 0f
+            stretchX = 0f
+            stretchY = 0f
+            p = 0f
+        }
 
         // Clamp lower bound slightly above 0 to keep backdrop shader matrices invertible.
         val rawScale = transition.effectiveScale
@@ -174,6 +188,37 @@ fun GlassSlidingMenuList(
     interactionEnabled: Boolean = true,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val resolvedDividerColor = if (dividerColor != Color.Unspecified) {
+        dividerColor
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
+    }
+    if (isExpressive) {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+        ) {
+            entries.forEach { entry ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(enabled = interactionEnabled, onClick = entry.onActivate),
+                ) {
+                    entry.content(false)
+                }
+                if (entry.showDividerBelow) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        thickness = 0.5.dp,
+                        color = resolvedDividerColor,
+                    )
+                }
+            }
+        }
+        return
+    }
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
@@ -456,6 +501,7 @@ fun GlassScrollableMenuList(
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val resolvedDividerColor = if (dividerColor != Color.Unspecified) {
         dividerColor
     } else {
@@ -463,6 +509,34 @@ fun GlassScrollableMenuList(
     }
 
     val scrollState = rememberScrollState()
+    if (isExpressive) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+        ) {
+            entries.forEach { entry ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = entry.onActivate),
+                ) {
+                    entry.content(false)
+                }
+                if (entry.showDividerBelow) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        thickness = 0.5.dp,
+                        color = resolvedDividerColor,
+                    )
+                }
+            }
+        }
+        return
+    }
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val maxPullPx = with(density) { 160.dp.toPx() }
@@ -681,6 +755,7 @@ fun LiquidGlassAnchoredMenu(
                 transition = transition,
                 gravityPath = gravityPath,
                 restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
+                dragEnabled = !isExpressive,
             )
         if (isExpressive) {
             Surface(

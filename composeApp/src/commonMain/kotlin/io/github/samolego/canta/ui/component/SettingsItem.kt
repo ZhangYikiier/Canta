@@ -1,11 +1,9 @@
 package io.github.samolego.canta.ui.component
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,11 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,33 +32,59 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.lerp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberBackdrop
+import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.collapse
 import io.github.samolego.canta.generated.resources.expand
-import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 /**
  * Dual-style icon badge:
@@ -178,56 +199,188 @@ private fun ExpressiveSettingCard(
     }
 }
 
-/** Sleek iOS 26–style Liquid Glass pill toggle switch. */
+/**
+ * Optical Liquid Glass toggle switch matching `Kyant0/AndroidLiquidGlass`'s `LiquidToggle`:
+ * a `64×28.dp` capsule track with a `40×24.dp` wide white pill thumb that scales up to `1.5x`
+ * and morphs into a chromatic-aberration refractive glass lens on press or drag.
+ *
+ * Uses its own local [rememberLayerBackdrop] + [rememberCanvasBackdrop] so it never
+ * self-samples a parent screen's `layerBackdrop`.
+ */
 @Composable
 fun LiquidGlassSwitch(
     checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) {
-            GreenOk
-        } else if (isDark) {
-            Color.White.copy(alpha = 0.16f)
-        } else {
-            Color.Black.copy(alpha = 0.10f)
-        },
-        animationSpec = tween(durationMillis = 180),
-        label = "glassSwitchTrack",
-    )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 500f),
-        label = "glassSwitchThumb",
-    )
-    val borderBrush = if (isDark) {
-        Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)),
-        )
+    val accentColor = if (isDark) Color(0xFF30D158) else Color(0xFF34C759)
+    val trackColor = if (isDark) {
+        Color(0xFF787880).copy(alpha = 0.36f)
     } else {
-        Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = 0.85f), Color.Black.copy(alpha = 0.08f)),
+        Color(0xFF787878).copy(alpha = 0.20f)
+    }
+    val surfaceColor = liquidGlassCardContainerColor()
+
+    val density = LocalDensity.current
+    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val dragWidth = with(density) { 20f.dp.toPx() }
+    val tapSlopPx = with(density) { 3.dp.toPx() }
+    val animationScope = rememberCoroutineScope()
+
+    val currentChecked by rememberUpdatedState(checked)
+    val currentOnCheckedChange by rememberUpdatedState(onCheckedChange)
+    var fraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
+    var interactionNonce by remember { mutableIntStateOf(0) }
+
+    val dampedDragAnimation = remember(animationScope, isLtr, dragWidth, tapSlopPx) {
+        DampedDragAnimation(
+            animationScope = animationScope,
+            initialValue = fraction,
+            valueRange = 0f..1f,
+            visibilityThreshold = 0.001f,
+            initialScale = 1f,
+            pressedScaleX = 1.5f,
+            pressedScaleY = 1.5f,
+            onDragStarted = {},
+            onDrag = { _, _, dragAmount ->
+                val delta = dragAmount.x / dragWidth
+                fraction = if (isLtr) {
+                    (fraction + delta).fastCoerceIn(0f, 1f)
+                } else {
+                    (fraction - delta).fastCoerceIn(0f, 1f)
+                }
+                updateValue(fraction)
+            },
+            onDragStopped = { totalDrag, _ ->
+                val nextChecked = if (abs(totalDrag.x) > tapSlopPx) {
+                    targetValue >= 0.5f
+                } else {
+                    !currentChecked
+                }
+                val nextFraction = if (nextChecked) 1f else 0f
+                fraction = nextFraction
+                animateToValue(nextFraction)
+                interactionNonce++
+                if (nextChecked != currentChecked) {
+                    currentOnCheckedChange(nextChecked)
+                }
+            },
         )
     }
 
+    LaunchedEffect(checked) {
+        val target = if (checked) 1f else 0f
+        if (abs(dampedDragAnimation.targetValue - target) > 0.01f) {
+            fraction = target
+            dampedDragAnimation.animateToValue(target, withPressPulse = true)
+        } else {
+            fraction = target
+        }
+    }
+
+    // Reverts the thumb if a requested toggle was rejected externally (e.g. cancelled biometric / no Root).
+    LaunchedEffect(interactionNonce) {
+        if (interactionNonce > 0) {
+            delay(180)
+            val expected = if (currentChecked) 1f else 0f
+            if (abs(dampedDragAnimation.targetValue - expected) > 0.01f) {
+                fraction = expected
+                dampedDragAnimation.animateToValue(expected)
+            }
+        }
+    }
+
+    val surfaceBackdrop = rememberCanvasBackdrop {
+        drawRect(surfaceColor)
+    }
+    val trackBackdrop = rememberLayerBackdrop()
+    val scaledTrackBackdrop = rememberBackdrop(trackBackdrop) { drawBackdrop ->
+        val progress = dampedDragAnimation.pressProgress
+        val sx = lerp(2f / 3f, 0.75f, progress)
+        val sy = lerp(0f, 0.75f, progress)
+        scale(sx, sy) {
+            drawBackdrop()
+        }
+    }
+    val combinedBackdrop = rememberCombinedBackdrop(surfaceBackdrop, scaledTrackBackdrop)
+
     Box(
-        modifier = modifier
-            .width(52.dp)
-            .height(30.dp)
-            .clip(CAPSULE_SHAPE)
-            .background(trackColor)
-            .border(0.75.dp, borderBrush, CAPSULE_SHAPE)
-            .padding(3.dp),
+        modifier = modifier,
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(24.dp)
-                .shadow(elevation = 3.dp, shape = CircleShape)
-                .clip(CircleShape)
-                .background(Color.White),
+                .layerBackdrop(trackBackdrop)
+                .clip(CAPSULE_SHAPE)
+                .drawBehind {
+                    drawRect(lerpColor(trackColor, accentColor, dampedDragAnimation.value))
+                }
+                .size(64.dp, 28.dp),
+        )
+
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    val value = dampedDragAnimation.value
+                    val padding = 2f.dp.toPx()
+                    translationX = if (isLtr) {
+                        lerp(padding, padding + dragWidth, value)
+                    } else {
+                        lerp(-padding, -(padding + dragWidth), value)
+                    }
+                }
+                .semantics { role = Role.Switch }
+                .then(dampedDragAnimation.modifier)
+                .drawBackdrop(
+                    backdrop = combinedBackdrop,
+                    shape = { CAPSULE_SHAPE },
+                    effects = {
+                        val progress = dampedDragAnimation.pressProgress
+                        blur(8f.dp.toPx() * (1f - progress))
+                        if (progress > 0.005f) {
+                            lens(
+                                refractionHeight = 5f.dp.toPx() * progress,
+                                refractionAmount = 10f.dp.toPx() * progress,
+                                depthEffect = true,
+                                chromaticAberration = true,
+                            )
+                        }
+                    },
+                    highlight = {
+                        val progress = dampedDragAnimation.pressProgress
+                        Highlight.Ambient.copy(
+                            width = Highlight.Ambient.width / 1.5f,
+                            blurRadius = Highlight.Ambient.blurRadius / 1.5f,
+                            alpha = progress,
+                        )
+                    },
+                    shadow = {
+                        Shadow(
+                            radius = 4.dp,
+                            color = Color.Black.copy(alpha = if (isDark) 0.22f else 0.08f),
+                        )
+                    },
+                    innerShadow = {
+                        val progress = dampedDragAnimation.pressProgress
+                        InnerShadow(
+                            radius = 4.dp * progress,
+                            alpha = progress,
+                        )
+                    },
+                    layerBlock = {
+                        scaleX = dampedDragAnimation.scaleX
+                        scaleY = dampedDragAnimation.scaleY
+                        val velocity = dampedDragAnimation.velocity / 50f
+                        scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                        scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                    },
+                    onDrawSurface = {
+                        val progress = dampedDragAnimation.pressProgress
+                        drawRect(Color.White.copy(alpha = (1f - progress).fastCoerceIn(0f, 1f)))
+                    },
+                )
+                .size(40.dp, 24.dp),
         )
     }
 }
@@ -317,7 +470,7 @@ fun SettingsItem(
     }
 }
 
-/** A [SettingsItem] with a style-matched switch; the whole row is one accessible toggle. */
+/** A [SettingsItem] with a style-matched switch; supports dragging the Liquid Glass toggle directly. */
 @Composable
 fun SwitchSettingsItem(
     title: String,
@@ -329,15 +482,15 @@ fun SwitchSettingsItem(
     position: SettingRowPosition = SettingRowPosition.SINGLE,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
-    SettingsItem(
-        title = title,
-        description = description,
-        icon = icon,
-        iconTint = iconTint,
-        position = position,
-        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
-        trailing = {
-            if (isExpressive) {
+    if (isExpressive) {
+        SettingsItem(
+            title = title,
+            description = description,
+            icon = icon,
+            iconTint = iconTint,
+            position = position,
+            modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+            trailing = {
                 Switch(
                     checked = checked,
                     onCheckedChange = null,
@@ -349,11 +502,24 @@ fun SwitchSettingsItem(
                         )
                     },
                 )
-            } else {
-                LiquidGlassSwitch(checked = checked)
-            }
-        },
-    )
+            },
+        )
+    } else {
+        SettingsItem(
+            title = title,
+            description = description,
+            icon = icon,
+            iconTint = iconTint,
+            position = position,
+            onClick = { onCheckedChange(!checked) },
+            trailing = {
+                LiquidGlassSwitch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                )
+            },
+        )
+    }
 }
 
 /** Smoothly rotating expand/collapse chevron for expandable rows. */

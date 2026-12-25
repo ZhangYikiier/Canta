@@ -1291,22 +1291,29 @@ private fun PresetOverviewDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
-                            .then(searchHighlight.gestureModifier)
+                            .then(if (isExpressive) Modifier else searchHighlight.gestureModifier)
                             .graphicsLayer {
-                                val offset = searchHighlight.offset
-                                val p = searchHighlight.pressProgress
-                                val maxOffset = size.minDimension.coerceAtLeast(1f)
-                                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
                                 val currentSbp = searchBackProgress.value
-
                                 val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * currentSbp)
-                                translationX = dragX + direction * 18.dp.toPx() * currentSbp
-                                translationY = dragY
-                                scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
-                                scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
+                                if (isExpressive) {
+                                    translationX = direction * 18.dp.toPx() * currentSbp
+                                    translationY = 0f
+                                    scaleX = baseScale
+                                    scaleY = baseScale
+                                } else {
+                                    val offset = searchHighlight.offset
+                                    val p = searchHighlight.pressProgress
+                                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                                    val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                                    val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+                                    translationX = dragX + direction * 18.dp.toPx() * currentSbp
+                                    translationY = dragY
+                                    scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
+                                    scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
+                                }
                             }
                             .then(
                                 if (isExpressive) {
@@ -1325,7 +1332,7 @@ private fun PresetOverviewDialog(
                                 },
                             )
                             .clip(pillShape)
-                            .then(searchHighlight.modifier)
+                            .then(if (isExpressive) Modifier else searchHighlight.modifier)
                             .padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),

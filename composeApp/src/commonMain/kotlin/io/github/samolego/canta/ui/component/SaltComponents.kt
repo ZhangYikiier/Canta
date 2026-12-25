@@ -16,7 +16,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -51,10 +50,25 @@ fun SaltSectionTitle(
 }
 
 /**
+ * Solid container color shared by Liquid Glass settings cards and card-embedded
+ * optical controls (such as `LiquidGlassSwitch`), avoiding shadow bleed-through
+ * on translucent surfaces.
+ */
+@Composable
+internal fun liquidGlassCardContainerColor(): Color {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+}
+
+/**
  * Dual-style settings group container:
  * - **Material 3 Expressive**: transparent spaced column (`2.dp` gap) holding individual
  *   morphing segmented cards rendered by each `SettingsItem`.
- * - **Liquid Glass**: unified luminous frosted card with a specular vertical rim highlight.
+ * - **Liquid Glass**: unified crisp opaque rounded card with a subtle hairline border.
  */
 @Composable
 fun SaltRoundedGroup(
@@ -83,26 +97,8 @@ fun SaltRoundedGroup(
     }
 
     val shape = RoundedCornerShape(24.dp)
-    val containerColor = if (isDark) {
-        Color(0xFF202026).copy(alpha = 0.78f)
-    } else {
-        Color.White.copy(alpha = 0.80f)
-    }
-    val borderBrush = if (isDark) {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.06f),
-            ),
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.96f),
-                Color.Black.copy(alpha = 0.08f),
-            ),
-        )
-    }
+    val containerColor = liquidGlassCardContainerColor()
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.28f else 0.40f)
 
     Surface(
         modifier = modifier
@@ -110,9 +106,9 @@ fun SaltRoundedGroup(
             .padding(horizontal = horizontalPadding),
         shape = shape,
         color = containerColor,
-        border = BorderStroke(1.dp, borderBrush),
+        border = BorderStroke(0.75.dp, borderColor),
         tonalElevation = 0.dp,
-        shadowElevation = if (isDark) 4.dp else 2.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier.animateContentSize(

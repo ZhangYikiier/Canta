@@ -213,6 +213,7 @@ fun MoreOptionsMenu(
                     transition = transition,
                     gravityPath = gravityPath,
                     restTransformOrigin = TransformOrigin(0.90f, 0f),
+                    dragEnabled = !isExpressive,
                 )
             if (isExpressive) {
                 Surface(

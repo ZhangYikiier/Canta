@@ -240,6 +240,7 @@ fun FiltersMenu(
                     transition = transition,
                     gravityPath = gravityPath,
                     restTransformOrigin = TransformOrigin(0.80f, 0f),
+                    dragEnabled = !isExpressive,
                 )
             val menuBody: @Composable () -> Unit = {
                 if (isLandscape) {

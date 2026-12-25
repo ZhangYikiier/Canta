@@ -109,11 +109,9 @@ import io.github.samolego.canta.generated.resources.settings_group_advanced
 import io.github.samolego.canta.generated.resources.settings_group_appearance
 import io.github.samolego.canta.generated.resources.settings_group_privilege
 import io.github.samolego.canta.generated.resources.theme_mode_dark
-import io.github.samolego.canta.generated.resources.theme_mode_description
 import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
 import io.github.samolego.canta.generated.resources.theme_mode_title
-import io.github.samolego.canta.generated.resources.ui_style_description
 import io.github.samolego.canta.generated.resources.ui_style_liquid_glass
 import io.github.samolego.canta.generated.resources.ui_style_material_expressive
 import io.github.samolego.canta.generated.resources.ui_style_title
@@ -705,7 +703,7 @@ private fun UiStyleItem(
     }
     SettingsItem(
         title = stringResource(Res.string.ui_style_title),
-        description = stringResource(Res.string.ui_style_description),
+        description = null,
         icon = icon,
         iconTint = Color(0xFF8B5CF6),
         position = position,
@@ -746,7 +744,7 @@ private fun ThemeModeItem(
     }
     SettingsItem(
         title = stringResource(Res.string.theme_mode_title),
-        description = stringResource(Res.string.theme_mode_description),
+        description = null,
         icon = icon,
         iconTint = Color(0xFFF59E0B),
         position = position,
