@@ -56,6 +56,7 @@ class AndroidCantaHandler(
 
     private companion object {
         const val TAG = "AndroidCantaHandler"
+        const val MAX_ICON_SIZE_PX = 128
     }
 
     private val handlerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -162,11 +163,9 @@ class AndroidCantaHandler(
     private val packageDispatcher = Dispatchers.IO.limitedParallelism(Runtime.getRuntime().availableProcessors())
 
     private val iconSizePx: Int
-        get() = (APP_ICON_SIZE.value * context.resources.displayMetrics.density).roundToInt()
+        get() = (APP_ICON_SIZE.value * context.resources.displayMetrics.density).roundToInt().coerceIn(64, MAX_ICON_SIZE_PX)
 
-    /** The packages from the last [loadApps], whose icons [loadIcons] renders. */
-    @Volatile
-    private var packages: List<Pair<PackageDetails, ApplicationInfo?>> = emptyList()
+    override val supportsOnDemandIcons: Boolean = true
 
     override val isAuthorized: Boolean
         get() = isRootActive || isShizukuUsable() || isDhizukuUsable()
@@ -260,15 +259,20 @@ class AndroidCantaHandler(
             emptySet<String>() to emptySet<String>()
         }
 
-        packages = raw.map { (details, appInfo) ->
+        raw.map { (details, _) ->
             val pkg = details.packageName
             val enriched = details.copy(
                 hidden = pkg in dpmHidden || pkg in rootHidden,
                 suspended = details.suspended || pkg in dpmSuspended || pkg in rootSuspended,
             )
-            enriched to appInfo
+            AppInfo(enriched)
         }
-        packages.map { (details, _) -> AppInfo(details) }
+    }
+
+    override suspend fun loadIcon(packageName: String): ImageBitmap? = withContext(packageDispatcher) {
+        packageManager.getInfoForPackage(packageName)
+            ?.applicationInfo
+            ?.let { packageManager.loadIconBitmap(it, iconSizePx)?.asImageBitmap() }
     }
 
     /**
@@ -278,10 +282,17 @@ class AndroidCantaHandler(
     override fun loadIcons(): Flow<Pair<String, ImageBitmap>> = loadIcons(emptySet())
 
     override fun loadIcons(skipPackages: Set<String>): Flow<Pair<String, ImageBitmap>> = flow {
-        val appInfos = packages.associate { (details, appInfo) -> details.packageName to appInfo }
         val sizePx = iconSizePx
+        val allPackages = withContext(packageDispatcher) {
+            packageManager.getAllPackages()
+                .mapNotNull { info ->
+                    val appInfo = info.applicationInfo ?: return@mapNotNull null
+                    readSafely(info) { info.toPackageDetails(packageManager) to appInfo }
+                }
+        }
+        val appInfos = allPackages.associate { (details, appInfo) -> details.packageName to appInfo }
         coroutineScope {
-            val icons = packages.map { it.first }
+            val icons = allPackages.map { it.first }
                 .inDisplayOrder()
                 .filter { it.packageName !in skipPackages }
                 .map { details ->

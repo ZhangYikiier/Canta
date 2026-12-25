@@ -120,6 +120,8 @@ import io.github.samolego.canta.generated.resources.shizuku_status_disabled
 import io.github.samolego.canta.generated.resources.shizuku_status_not_authorized
 import io.github.samolego.canta.generated.resources.shizuku_status_not_available
 import io.github.samolego.canta.generated.resources.shizuku_status_not_running
+import io.github.samolego.canta.generated.resources.telemetry_cleaner_desc
+import io.github.samolego.canta.generated.resources.telemetry_cleaner_title
 import io.github.samolego.canta.generated.resources.theme_mode_dark
 import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
@@ -155,6 +157,7 @@ fun SettingsScreen(
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
     onNavigateToAbout: () -> Unit = {},
+    onNavigateToTelemetryCleaner: () -> Unit = {},
     settingsViewModel: SettingsViewModel,
     onVersionTap: () -> Unit = {},
     deviceUsers: List<DeviceUser> = emptyList(),
@@ -426,6 +429,23 @@ fun SettingsScreen(
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(if (isExpressive) 2.dp else 0.dp),
                             ) {
+                                SaltGroupDivider()
+                                SettingsItem(
+                                    title = stringResource(Res.string.telemetry_cleaner_title),
+                                    description = stringResource(Res.string.telemetry_cleaner_desc),
+                                    icon = Icons.Default.Security,
+                                    iconTint = Color(0xFF0EA5E9),
+                                    position = SettingRowPosition.MIDDLE,
+                                    onClick = onNavigateToTelemetryCleaner,
+                                    trailing = {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
+                                )
                                 SaltGroupDivider()
                                 SwitchSettingsItem(
                                     title = stringResource(Res.string.allow_unsafe_selections),

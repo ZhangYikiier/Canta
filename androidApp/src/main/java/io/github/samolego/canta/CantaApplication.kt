@@ -1,6 +1,7 @@
 package io.github.samolego.canta
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import io.github.samolego.canta.core.AndroidCantaPlatform
 import io.github.samolego.canta.core.CantaAppDependencies
 
@@ -14,5 +15,14 @@ class CantaApplication : Application() {
         super.onCreate()
         // Force-initialize dependencies (settings/presets load) eagerly.
         dependencies.handler
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            platform.notifyMemoryTrim()
+            dependencies.bloatRepository.clearMemoryCache()
+        }
     }
 }

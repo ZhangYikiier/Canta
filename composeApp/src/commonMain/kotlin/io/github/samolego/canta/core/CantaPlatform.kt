@@ -18,6 +18,18 @@ interface CantaPlatform {
     val messages: Flow<String>
         get() = emptyFlow()
 
+    /** Signals emitted when the host OS requests trimming in-memory caches. */
+    val memoryTrimEvents: Flow<Unit>
+        get() = emptyFlow()
+
+    /** Device brand reported by the host OS (e.g. `OnePlus`, `Xiaomi`), or empty if unavailable. */
+    val deviceBrand: String
+        get() = ""
+
+    /** Device manufacturer reported by the host OS (e.g. `OPLUS`, `HUAWEI`), or empty if unavailable. */
+    val deviceManufacturer: String
+        get() = ""
+
     /** Open a URL in the platform's default browser. */
     fun openUrl(url: String)
 

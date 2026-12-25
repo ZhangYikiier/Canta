@@ -109,7 +109,7 @@ fun AppList(
             val filtered = appListModel.appList.filter(appType::matches)
             if (appType == AppsType.RESTRICTED) {
                 // Strictly sort restricted apps by cleanliness: hidden -> disabled -> suspended.
-                filtered.sortedWith(compareBy({ it.restrictionRank }, { it.name.lowercase() }))
+                filtered.sortedWith(compareBy({ it.restrictionRank }, { it.nameLower }))
             } else {
                 filtered
             }
@@ -119,7 +119,7 @@ fun AppList(
         derivedStateOf {
             val filtered = appListModel.selectedAppsSorted.filter(appType::matches)
             if (appType == AppsType.RESTRICTED) {
-                filtered.sortedWith(compareBy({ it.restrictionRank }, { it.name.lowercase() }))
+                filtered.sortedWith(compareBy({ it.restrictionRank }, { it.nameLower }))
             } else {
                 filtered
             }

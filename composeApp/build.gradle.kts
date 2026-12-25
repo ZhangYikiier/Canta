@@ -198,20 +198,14 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.datetime)
-                implementation(libs.ktor.client.core)
             }
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.ktor.client.mock)
         }
         named("adbMain") {
             kotlin.srcDir(prepareAdbHelper.flatMap { it.sourcesDirectory })
-        }
-        named("jvmCommonMain").dependencies {
-            // Shared by androidMain and desktopMain.
-            implementation(libs.ktor.client.okhttp)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
@@ -231,6 +225,7 @@ kotlin {
             implementation(compose.desktop.currentOs)
         }
         wasmJsMain.dependencies {
+            implementation(libs.ktor.client.core)
             implementation(npm("@yume-chan/adb", "2.6.4"))
             implementation(npm("@yume-chan/adb-daemon-webusb", "2.3.2"))
             implementation(npm("@yume-chan/adb-credential-web", "2.1.0"))

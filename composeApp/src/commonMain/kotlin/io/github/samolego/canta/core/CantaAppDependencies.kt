@@ -3,8 +3,8 @@ package io.github.samolego.canta.core
 import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.bloat.BloatRepository
+import io.github.samolego.canta.data.bloat.createPlatformHttpTextFetcher
 import io.github.samolego.canta.data.preset.CantaPresetStore
-import io.ktor.client.HttpClient
 
 /**
  * Bundle of the platform implementations handed to the UI.
@@ -42,8 +42,6 @@ fun cantaAppDependencies(
         settings = settings,
         presetStore = CantaPresetStore(storage(StoredData.PRESETS)),
         platform = platform,
-        // Ktor picks the platform's engine: OkHttp on Android/desktop (the
-        // jvmCommonMain dependency), the browser's fetch on web.
-        bloatRepository = BloatRepository(HttpClient(), storage(StoredData.BLOAT_LIST), settings),
+        bloatRepository = BloatRepository(createPlatformHttpTextFetcher(), storage(StoredData.BLOAT_LIST), settings),
     )
 }

@@ -231,6 +231,16 @@ interface CantaHandler {
     fun loadIcons(): Flow<Pair<String, ImageBitmap>>
 
     /**
+     * True when the handler supports cheap single-package icon loading on demand
+     * (in-process Android PackageManager), letting the UI avoid pre-decoding all
+     * app icons at startup and keep only a bounded LRU cache in memory.
+     */
+    val supportsOnDemandIcons: Boolean get() = false
+
+    /** Loads a single app icon on demand, or null when unavailable. */
+    suspend fun loadIcon(packageName: String): ImageBitmap? = null
+
+    /**
      * Variant of [loadIcons] that skips packages in [skipPackages] so
      * incremental reloads avoid re-decoding already cached icons.
      */

@@ -19,6 +19,9 @@ import io.github.samolego.canta.core.dhizuku.DhizukuPermission
 import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -32,6 +35,22 @@ class AndroidCantaPlatform(
 
     @Volatile
     private var biometricActivity: FragmentActivity? = null
+
+    private val _memoryTrimEvents = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    override val memoryTrimEvents: Flow<Unit> = _memoryTrimEvents
+
+    override val deviceBrand: String = Build.BRAND.orEmpty()
+
+    override val deviceManufacturer: String = Build.MANUFACTURER.orEmpty()
+
+    /** Signals the UI layer to trim cached bitmaps under memory pressure or backgrounding. */
+    fun notifyMemoryTrim() {
+        _memoryTrimEvents.tryEmit(Unit)
+    }
 
     /** Attach the activity (from `onCreate`); used for biometric prompts. */
     fun attachActivity(activity: FragmentActivity) {

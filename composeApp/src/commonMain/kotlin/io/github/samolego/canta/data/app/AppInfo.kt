@@ -25,6 +25,12 @@ data class AppInfo(
     val name: String
         get() = details.displayName
 
+    /** Precomputed lowercase label for zero-allocation sorting and search. */
+    val nameLower: String by lazy(LazyThreadSafetyMode.NONE) { name.lowercase() }
+
+    /** Precomputed lowercase package name for zero-allocation search. */
+    val packageNameLower: String by lazy(LazyThreadSafetyMode.NONE) { packageName.lowercase() }
+
     val versionName: String
         get() = details.versionName.ifEmpty { "未知" }
 

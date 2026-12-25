@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,6 +61,7 @@ import io.github.samolego.canta.generated.resources.log_copied
 import io.github.samolego.canta.generated.resources.logs
 import io.github.samolego.canta.generated.resources.no_logs
 import io.github.samolego.canta.ui.component.LiquidGlassFab
+import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
@@ -98,76 +101,78 @@ fun LogsScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(pageBg)
-                .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
-        ) {
-            if (logs.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .horizontalSafeDrawingPadding(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.no_logs),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                LazyVerticalGrid(
-                    state = listState,
-                    columns = GridCells.Adaptive(minSize = 340.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 12.dp + safeStart,
-                        end = 12.dp + safeEnd,
-                        top = statusBarTop + 72.dp,
-                        bottom = navBottom + 88.dp,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(logs, key = { it.id }) { logEntry -> LogEntryChip(logEntry, platform) }
+    CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
+        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(pageBg)
+                    .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
+            ) {
+                if (logs.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .horizontalSafeDrawingPadding(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.no_logs),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        state = listState,
+                        columns = GridCells.Adaptive(minSize = 340.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 12.dp + safeStart,
+                            end = 12.dp + safeEnd,
+                            top = statusBarTop + 72.dp,
+                            bottom = navBottom + 88.dp,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(logs, key = { it.id }) { logEntry -> LogEntryChip(logEntry, platform) }
+                    }
                 }
             }
-        }
 
-        ProgressiveEdgeBlur(
-            backdrop = activeBackdrop,
-            isTop = true,
-            tintColor = pageBg,
-            visible = logs.isNotEmpty() && showTopBlur,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(statusBarTop + 76.dp),
-        )
-        ScreenTopBar(
-            onNavigateBack = onNavigateBack,
-            title = { Text(stringResource(Res.string.logs)) },
-            backdrop = activeBackdrop,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        if (logs.isNotEmpty()) {
-            LiquidGlassFab(
-                icon = Icons.Default.ContentCopy,
-                contentDescription = stringResource(Res.string.copy_logs),
+            ProgressiveEdgeBlur(
                 backdrop = activeBackdrop,
-                onClick = {
-                    platform.copyToClipboard(logs.joinToString("\n") { it.format() })
-                    platform.showMessage(logsCopiedText)
-                },
+                isTop = true,
+                tintColor = pageBg,
+                visible = logs.isNotEmpty() && showTopBlur,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .horizontalSafeDrawingPadding()
-                    .padding(16.dp),
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(statusBarTop + 76.dp),
             )
+            ScreenTopBar(
+                onNavigateBack = onNavigateBack,
+                title = { Text(stringResource(Res.string.logs)) },
+                backdrop = activeBackdrop,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            if (logs.isNotEmpty()) {
+                LiquidGlassFab(
+                    icon = Icons.Default.ContentCopy,
+                    contentDescription = stringResource(Res.string.copy_logs),
+                    backdrop = activeBackdrop,
+                    onClick = {
+                        platform.copyToClipboard(logs.joinToString("\n") { it.format() })
+                        platform.showMessage(logsCopiedText)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .horizontalSafeDrawingPadding()
+                        .padding(16.dp),
+                )
+            }
         }
     }
 }
@@ -183,28 +188,34 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
         LogUtils.LogLevel.WARNING -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
         LogUtils.LogLevel.ERROR -> MaterialTheme.colorScheme.error
     }
+    val cardShape = RoundedCornerShape(if (isExpressive) 22.dp else 16.dp)
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(
                 animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-            )
-            .combinedClickable(
-                onClick = { expanded = !expanded },
-                onLongClick = {
-                    platform.copyToClipboard(logEntry.format())
-                    platform.showMessage(logCopiedText)
-                }
             ),
         color = toneColor.copy(alpha = if (isExpressive) (if (isDark) 0.20f else 0.14f) else (if (isDark) 0.16f else 0.12f)),
         border = BorderStroke(
             if (isExpressive) 0.5.dp else 0.75.dp,
             toneColor.copy(alpha = if (isDark) 0.34f else 0.28f),
         ),
-        shape = RoundedCornerShape(if (isExpressive) 22.dp else 16.dp),
+        shape = cardShape,
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .combinedClickable(
+                    onClick = { expanded = !expanded },
+                    onLongClick = {
+                        platform.copyToClipboard(logEntry.format())
+                        platform.showMessage(logCopiedText)
+                    },
+                )
+                .padding(12.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween

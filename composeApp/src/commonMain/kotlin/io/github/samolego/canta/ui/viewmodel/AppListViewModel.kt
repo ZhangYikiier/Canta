@@ -49,6 +49,8 @@ class AppListViewModel(
         private const val ICON_APPLY_BATCH = 20
         /** ...or after this long, whichever comes first. */
         private const val ICON_APPLY_INTERVAL_MS = 100L
+        /** Bounded LRU icon cache size for on-demand icon loading (keeps Native Heap small). */
+        private const val MAX_CACHED_ICONS = 100
         private const val UAD_CREDIT =
             "Universal Debloater Alliance (https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)"
     }
@@ -77,7 +79,7 @@ class AppListViewModel(
 
     private val sortedList by derivedStateOf {
         _apps.filter { selectedFilter.shouldShow(it) }
-            .sortedWith(compareBy { it.name.lowercase() })
+            .sortedWith(compareBy { it.nameLower })
     }
 
     /** The apps matching the search query and filters. */
@@ -87,9 +89,10 @@ class AppListViewModel(
         if (query.isEmpty() && !filterSystem) {
             sortedList
         } else {
+            val queryLower = query.lowercase()
             sortedList.filter { app ->
                 (!filterSystem || app.isSystemApp) &&
-                    (query.isEmpty() || app.name.contains(query, ignoreCase = true) || app.packageName.contains(query, ignoreCase = true))
+                    (queryLower.isEmpty() || app.nameLower.contains(queryLower) || app.packageNameLower.contains(queryLower))
             }
         }
     }
@@ -97,14 +100,71 @@ class AppListViewModel(
     private var loadJob: Job? = null
 
     /**
-     * Icons stored independently from [_apps] so streamed icon updates never
-     * trigger full list filtering, sorting, or pager recompositions.
+     * Icons stored independently from [_apps] so streamed or lazy icon updates
+     * never trigger full list filtering, sorting, or pager recompositions.
      */
     private val _appIcons = mutableStateMapOf<String, ImageBitmap>()
     val appIcons: Map<String, ImageBitmap> get() = _appIcons
+    private val iconAccessOrder = LinkedHashSet<String>()
+    private val inFlightIconLoads = mutableSetOf<String>()
+    private val missingIconPackages = mutableSetOf<String>()
     private val attemptedIconPackages = mutableSetOf<String>()
 
-    fun iconFor(appInfo: AppInfo): ImageBitmap? = appInfo.icon ?: _appIcons[appInfo.packageName]
+    fun iconForPackage(packageName: String): ImageBitmap? {
+        val cached = _appIcons[packageName]
+        if (cached != null) {
+            iconAccessOrder.remove(packageName)
+            iconAccessOrder.add(packageName)
+            return cached
+        }
+        if (cantaHandler.supportsOnDemandIcons &&
+            packageName !in missingIconPackages &&
+            inFlightIconLoads.add(packageName)
+        ) {
+            viewModelScope.launch {
+                try {
+                    val loaded = cantaHandler.loadIcon(packageName)
+                    if (loaded != null) {
+                        putIconWithLru(packageName, loaded)
+                    } else {
+                        missingIconPackages.add(packageName)
+                    }
+                } finally {
+                    inFlightIconLoads.remove(packageName)
+                }
+            }
+        }
+        return null
+    }
+
+    fun iconFor(appInfo: AppInfo): ImageBitmap? = appInfo.icon ?: iconForPackage(appInfo.packageName)
+
+    private fun putIconWithLru(packageName: String, icon: ImageBitmap) {
+        iconAccessOrder.remove(packageName)
+        iconAccessOrder.add(packageName)
+        Snapshot.withMutableSnapshot {
+            _appIcons[packageName] = icon
+            while (_appIcons.size > MAX_CACHED_ICONS && iconAccessOrder.isNotEmpty()) {
+                val eldest = iconAccessOrder.first()
+                iconAccessOrder.remove(eldest)
+                _appIcons.remove(eldest)
+            }
+        }
+    }
+
+    /** Evicts older cached icons when the OS reports memory pressure or UI hidden. */
+    fun trimIconCache(keepMax: Int = 24) {
+        if (!cantaHandler.supportsOnDemandIcons) return
+        val targetSize = keepMax.coerceAtLeast(0)
+        if (_appIcons.size <= targetSize) return
+        Snapshot.withMutableSnapshot {
+            while (_appIcons.size > targetSize && iconAccessOrder.isNotEmpty()) {
+                val eldest = iconAccessOrder.first()
+                iconAccessOrder.remove(eldest)
+                _appIcons.remove(eldest)
+            }
+        }
+    }
 
     /**
      * (Re)loads all apps, cancelling a load that is still running. The
@@ -140,6 +200,16 @@ class AppListViewModel(
             Snapshot.withMutableSnapshot {
                 if (bundledIcons.isNotEmpty()) {
                     _appIcons.putAll(bundledIcons)
+                    iconAccessOrder.addAll(bundledIcons.keys)
+                }
+                if (cantaHandler.supportsOnDemandIcons) {
+                    val livePackages = all.mapTo(HashSet(all.size)) { it.packageName }
+                    val staleKeys = _appIcons.keys.filter { it !in livePackages }
+                    staleKeys.forEach {
+                        _appIcons.remove(it)
+                        iconAccessOrder.remove(it)
+                    }
+                    missingIconPackages.clear()
                 }
                 _apps.clear()
                 _apps.addAll(updatedApps)
@@ -147,13 +217,15 @@ class AppListViewModel(
             isLoading = false
 
             // Icons and badges finish in parallel without blocking the list.
-            val missingIconPackages = all.asSequence()
-                .filter { it.icon == null && it.packageName !in _appIcons && it.packageName !in attemptedIconPackages }
-                .map { it.packageName }
-                .toList()
-            if (missingIconPackages.isNotEmpty()) {
-                val skipPackages = _appIcons.keys + attemptedIconPackages
-                launch { streamIcons(skipPackages, missingIconPackages) }
+            if (!cantaHandler.supportsOnDemandIcons) {
+                val missingPackages = all.asSequence()
+                    .filter { it.icon == null && it.packageName !in _appIcons && it.packageName !in attemptedIconPackages }
+                    .map { it.packageName }
+                    .toList()
+                if (missingPackages.isNotEmpty()) {
+                    val skipPackages = _appIcons.keys + attemptedIconPackages
+                    launch { streamIcons(skipPackages, missingPackages) }
+                }
             }
             applyBloatData(bloatDeferred.await())
             LogUtils.i(TAG, "已加载特殊标志，耗时 ${currentTimeMillis() - badgesStart}ms")
@@ -201,21 +273,32 @@ class AppListViewModel(
      * Applies [action] to every selected app, refreshing each succeeded app's
      * details (with optimistic fallback when live reads are unavailable).
      */
-    suspend fun applyAction(action: AppAction, resetToFactory: Boolean = false): AppOperationSummary {
-        if (isOperating) return AppOperationSummary(0, emptyList())
-        val packageNames = selectedApps.toList()
-        val unconfirmedPackages = packageNames.toMutableSet()
+    suspend fun applyAction(action: AppAction, resetToFactory: Boolean = false): AppOperationSummary =
+        applyActionToPackages(selectedApps.toList(), action, resetToFactory)
+
+    /**
+     * Applies [action] to an explicit list of [packageNames] without requiring
+     * callers (such as the telemetry cleaner) to mutate [selectedApps].
+     */
+    suspend fun applyActionToPackages(
+        packageNames: List<String>,
+        action: AppAction,
+        resetToFactory: Boolean = false,
+    ): AppOperationSummary {
+        if (isOperating || packageNames.isEmpty()) return AppOperationSummary(0, emptyList())
+        val uniquePackages = packageNames.distinct()
+        val unconfirmedPackages = uniquePackages.toMutableSet()
         val failureReasons = mutableMapOf<String, String>()
         isOperating = true
         try {
             val results = when (action) {
-                AppAction.UNINSTALL -> cantaHandler.uninstallApps(packageNames, resetToFactory)
-                AppAction.HIDE -> cantaHandler.hideApps(packageNames, hidden = true)
-                AppAction.DISABLE -> cantaHandler.disableApps(packageNames, disabled = true)
-                AppAction.SUSPEND -> cantaHandler.suspendApps(packageNames, suspended = true)
-                AppAction.FREEZE -> cantaHandler.freezeApps(packageNames)
-                AppAction.UNFREEZE -> cantaHandler.unfreezeApps(packageNames)
-                AppAction.REINSTALL -> cantaHandler.reinstallApps(packageNames)
+                AppAction.UNINSTALL -> cantaHandler.uninstallApps(uniquePackages, resetToFactory)
+                AppAction.HIDE -> cantaHandler.hideApps(uniquePackages, hidden = true)
+                AppAction.DISABLE -> cantaHandler.disableApps(uniquePackages, disabled = true)
+                AppAction.SUSPEND -> cantaHandler.suspendApps(uniquePackages, suspended = true)
+                AppAction.FREEZE -> cantaHandler.freezeApps(uniquePackages)
+                AppAction.UNFREEZE -> cantaHandler.unfreezeApps(uniquePackages)
+                AppAction.REINSTALL -> cantaHandler.reinstallApps(uniquePackages)
             }
             results.collect { result ->
                 if (!result.success) {
@@ -232,7 +315,7 @@ class AppListViewModel(
             isOperating = false
         }
         return AppOperationSummary(
-            succeeded = packageNames.size - unconfirmedPackages.size,
+            succeeded = uniquePackages.size - unconfirmedPackages.size,
             unconfirmedPackages = unconfirmedPackages.toList(),
             failureReasons = failureReasons,
         )
@@ -352,6 +435,7 @@ class AppListViewModel(
     private suspend fun updateAppAfterAction(packageName: String, action: AppAction) {
         if (action == AppAction.REINSTALL) {
             attemptedIconPackages.remove(packageName)
+            missingIconPackages.remove(packageName)
         }
         val index = _apps.indexOfFirst { it.packageName == packageName }
         if (index < 0) return

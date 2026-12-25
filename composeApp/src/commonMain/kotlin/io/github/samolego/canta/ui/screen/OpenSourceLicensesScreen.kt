@@ -136,6 +136,12 @@ private val OPEN_SOURCE_LIBRARIES = listOf(
         license = "Apache-2.0",
         url = "https://github.com/mobile-dev-inc/dadb",
     ),
+    OpenSourceLibrary(
+        name = "TelemetryCleaner",
+        author = "Eynnzerr",
+        license = "MIT",
+        url = "https://github.com/Eynnzerr/TelemetryCleaner",
+    ),
 )
 
 @Composable

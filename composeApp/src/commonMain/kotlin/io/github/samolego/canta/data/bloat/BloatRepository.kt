@@ -5,9 +5,6 @@ import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.util.LogUtils
 import io.github.samolego.canta.util.currentTimeMillis
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -16,9 +13,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlin.concurrent.Volatile
 
 const val DEFAULT_BLOAT_URL =
     "https://raw.githubusercontent.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation/main/resources/assets/uad_lists.json"
@@ -39,7 +39,7 @@ data class BloatData(
  * and a corrupt cache is replaced by a fresh download.
  */
 class BloatRepository(
-    private val client: HttpClient,
+    private val fetcher: HttpTextFetcher,
     private val cache: AppBlobStorage,
     private val settings: CantaSettings,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -50,11 +50,19 @@ class BloatRepository(
         const val NETWORK_TIMEOUT_MS = 8_000L
     }
 
+    @Volatile
     private var memoryCache: Map<String, BloatData>? = null
+
+    @Volatile
     private var lastRemoteCheckMs: Long = 0L
 
     /** Returns the already-parsed in-memory bloat list, or null if not yet loaded. */
     fun peekCached(): Map<String, BloatData>? = memoryCache
+
+    /** Clears the in-memory parsed list when the OS reports memory pressure. */
+    fun clearMemoryCache() {
+        memoryCache = null
+    }
 
     suspend fun load(): Map<String, BloatData> {
         val cached = memoryCache ?: withContext(workDispatcher) { readCache() }?.also { memoryCache = it }
@@ -97,7 +105,9 @@ class BloatRepository(
         memoryCache = parsed
         lastRemoteCheckMs = currentTimeMillis()
         try {
-            cache.write(raw.encodeToByteArray())
+            // Persist a stripped compact JSON keeping only fields the app reads (~70% smaller on disk).
+            val compact = withContext(workDispatcher) { serializeCompactBloatList(parsed) }
+            cache.write(compact.encodeToByteArray())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -116,10 +126,8 @@ class BloatRepository(
 
     private suspend fun fetchLatestHash(): String = try {
         val url = settings.commitsUrlFlow.first()
-        val body = withContext(Dispatchers.Default) {
-            withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
-                client.get(url).bodyAsText()
-            }
+        val body = withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
+            fetcher.getText(url, NETWORK_TIMEOUT_MS)
         }
         if (body == null) {
             LogUtils.w(TAG, "检查标注列表更新超时（${NETWORK_TIMEOUT_MS}ms）")
@@ -136,10 +144,8 @@ class BloatRepository(
 
     private suspend fun fetchBloatList(): String? = try {
         val url = settings.bloatListUrlFlow.first()
-        withContext(Dispatchers.Default) {
-            withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
-                client.get(url).bodyAsText()
-            }
+        withTimeoutOrNull(NETWORK_TIMEOUT_MS) {
+            fetcher.getText(url, NETWORK_TIMEOUT_MS)
         }.also {
             if (it == null) LogUtils.w(TAG, "下载标注列表超时（${NETWORK_TIMEOUT_MS}ms）")
         }
@@ -156,6 +162,20 @@ private fun parseBloatList(json: String): Map<String, BloatData> =
     Json.parseToJsonElement(json).jsonObject
         .mapNotNull { (packageName, entry) -> (entry as? JsonObject)?.let { packageName to it.toBloatData() } }
         .toMap()
+
+/** Serializes only `description` and `removal` fields to shrink on-disk storage and startup parse time. */
+private fun serializeCompactBloatList(entries: Map<String, BloatData>): String =
+    buildJsonObject {
+        entries.forEach { (packageName, data) ->
+            put(
+                packageName,
+                buildJsonObject {
+                    data.description?.let { put("description", it) }
+                    data.badgeInfo?.let { put("removal", it.name) }
+                },
+            )
+        }
+    }.toString()
 
 private fun JsonObject.toBloatData() = BloatData(
     description = this["description"]?.jsonPrimitive?.content,

@@ -81,6 +81,7 @@ import io.github.samolego.canta.ui.screen.OpenSourceLicensesScreen
 import io.github.samolego.canta.ui.screen.PresetsScreen
 import io.github.samolego.canta.ui.screen.SettingsScreen
 import io.github.samolego.canta.ui.screen.SponsorScreen
+import io.github.samolego.canta.ui.screen.TelemetryCleanerScreen
 import io.github.samolego.canta.ui.theme.CantaTheme
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
@@ -146,6 +147,11 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
     LifecycleResumeEffect(handler) {
         handler.refreshPrivilegeSnapshot()
         onPauseOrDispose {}
+    }
+    LaunchedEffect(platform, appListViewModel) {
+        platform.memoryTrimEvents.collect {
+            appListViewModel.trimIconCache(keepMax = 24)
+        }
     }
 
     // Hoisted so preset-applying reads the current tab on demand without recomposing NavHost on swipe,
@@ -265,6 +271,9 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                         onNavigateBack = { navController.navigateUp() },
                         onNavigateToAbout = {
                             navController.navigate(Screen.About.route) { launchSingleTop = true }
+                        },
+                        onNavigateToTelemetryCleaner = {
+                            navController.navigate(Screen.TelemetryCleaner.route) { launchSingleTop = true }
                         },
                         settingsViewModel = settingsViewModel,
                         deviceUsers = deviceUsers,
@@ -452,6 +461,23 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                     SponsorScreen(
                         platform = platform,
                         onNavigateBack = { navController.navigateUp() },
+                    )
+                }
+            }
+            composable(route = Screen.TelemetryCleaner.route) {
+                PredictiveBackRoundedPage {
+                    TelemetryCleanerScreen(
+                        platform = platform,
+                        handler = handler,
+                        appListViewModel = appListViewModel,
+                        settingsViewModel = settingsViewModel,
+                        shizukuAuthorized = privilegeSnapshot.isShizukuActive,
+                        dhizukuAuthorized = privilegeSnapshot.isDhizukuActive,
+                        rootAuthorized = privilegeSnapshot.isRootActive,
+                        onNavigateBack = { navController.navigateUp() },
+                        onOpenSettings = {
+                            navController.popBackStack(Screen.Settings.route, inclusive = false)
+                        },
                     )
                 }
             }

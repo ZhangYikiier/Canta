@@ -27,6 +27,13 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = providers.gradleProperty("version_code").get().toInt()
         versionName = providers.gradleProperty("version_name").get()
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
+    androidResources {
+        localeFilters += listOf("en", "zh-rCN")
     }
 
     signingConfigs {
@@ -58,7 +65,15 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "/META-INF/*.version",
+                "/META-INF/**/LICENSE*",
+                "/META-INF/native-image/**",
+                "/META-INF/version-control-info.textproto",
+                "DebugProbesKt.bin",
+                "kotlin/**/*.kotlin_builtins",
+            )
         }
     }
 }

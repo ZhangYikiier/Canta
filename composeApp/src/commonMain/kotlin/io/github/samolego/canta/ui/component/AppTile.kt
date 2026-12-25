@@ -96,7 +96,6 @@ fun AppTile(
         animationSpec = tween(durationMillis = 180),
         label = "appTileContainerColor",
     )
-    val highlightBorder = showBorder || isInspected
     val borderColor by animateColorAsState(
         targetValue = when {
             showBorder -> checkedColor
@@ -135,7 +134,7 @@ fun AppTile(
         isExpressive -> 0.5.dp
         else -> 0.75.dp
     }
-    val borderStroke = remember(highlightBorder, borderWidth, borderColor) {
+    val borderStroke = remember(borderWidth, borderColor) {
         BorderStroke(borderWidth, borderColor)
     }
 

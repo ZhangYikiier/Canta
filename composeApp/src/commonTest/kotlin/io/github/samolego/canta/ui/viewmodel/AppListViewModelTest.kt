@@ -105,4 +105,24 @@ class AppListViewModelTest {
 
         assertEquals(mapOf("com.a" to false, "com.b" to true, "com.c" to false), viewModel.hasIcon())
     }
+
+    @Test
+    fun onDemandIconsLoadLazilyWithoutBulkStreamingAndTrimProperly() = runVmTest {
+        handler.supportsOnDemandIcons = true
+        handler.onDemandIcons["com.a"] = icon
+        handler.onDemandIcons["com.b"] = icon
+        val viewModel = viewModel()
+
+        viewModel.loadApps().join()
+        assertEquals(0, handler.iconLoads, "bulk loadIcons should not run when on-demand icons are supported")
+
+        viewModel.iconForPackage("com.a")
+        viewModel.iconForPackage("com.b")
+        assertEquals(listOf("com.a", "com.b"), handler.onDemandIconLoads)
+        assertEquals(2, viewModel.appIcons.size)
+
+        viewModel.trimIconCache(keepMax = 1)
+        assertEquals(1, viewModel.appIcons.size)
+        assertEquals(setOf("com.b"), viewModel.appIcons.keys)
+    }
 }

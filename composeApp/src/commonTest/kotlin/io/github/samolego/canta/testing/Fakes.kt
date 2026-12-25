@@ -10,10 +10,9 @@ import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.CantaSettings
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.bloat.BloatRepository
+import io.github.samolego.canta.data.bloat.HttpTextFetcher
 import io.github.samolego.canta.packages.OperationResult
 import io.github.samolego.canta.packages.PackageDetails
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -53,8 +52,16 @@ class FakeHandler(
     override val isAuthorized get() = authorized
     override var lastConnectionFailure: DeviceConnectionFailure? = null
 
+    override var supportsOnDemandIcons: Boolean = false
+    var onDemandIcons: MutableMap<String, ImageBitmap> = mutableMapOf()
+    var onDemandIconLoads = mutableListOf<String>()
+
     override suspend fun loadApps() = apps
     override fun loadIcons() = icons.also { iconLoads++ }
+    override suspend fun loadIcon(packageName: String): ImageBitmap? {
+        onDemandIconLoads += packageName
+        return onDemandIcons[packageName]
+    }
     override suspend fun canResetToFactory(packageName: String) = packageName in resettable
     override suspend fun packageExists(packageName: String) = apps.any { it.packageName == packageName }
 
@@ -138,6 +145,6 @@ class FakePlatform : CantaPlatform {
 /** A [BloatRepository] serving [cachedList] with auto-update off: never touches the network. */
 suspend fun offlineBloatRepository(cachedList: String = "{}"): BloatRepository {
     val settings = CantaSettings(MemoryStorage()).apply { setAutoUpdateBloatList(false) }
-    val noNetwork = HttpClient(MockEngine { error("tests must not use the network") })
+    val noNetwork = HttpTextFetcher { _, _ -> error("tests must not use the network") }
     return BloatRepository(noNetwork, MemoryStorage(cachedList.encodeToByteArray()), settings, workDispatcher = Dispatchers.Unconfined)
 }
