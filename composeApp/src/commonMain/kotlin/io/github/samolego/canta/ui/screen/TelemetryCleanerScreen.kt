@@ -225,7 +225,9 @@ fun TelemetryCleanerScreen(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val scrollState = rememberScrollState()
     val leftScrollState = rememberScrollState()
-    val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+    val showTopBlur by remember(scrollState, leftScrollState) {
+        derivedStateOf { scrollState.canScrollBackward || leftScrollState.canScrollBackward }
+    }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
@@ -671,11 +673,10 @@ fun TelemetryCleanerScreen(
                                 .verticalScroll(scrollState)
                                 .padding(
                                     top = statusBarTop + 52.dp,
-                                    bottom = navBottom + 28.dp,
+                                    bottom = navBottom + 24.dp,
                                 ),
                         ) {
                             checklistContent(0.dp, 8.dp)
-                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
                 } else {
