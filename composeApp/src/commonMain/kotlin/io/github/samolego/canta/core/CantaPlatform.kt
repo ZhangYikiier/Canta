@@ -21,6 +21,9 @@ interface CantaPlatform {
     /** Open a URL in the platform's default browser. */
     fun openUrl(url: String)
 
+    /** Opens the installed Shizuku app if present, returning false when unavailable. */
+    fun openShizukuApp(): Boolean = false
+
     /** Opens the installed Dhizuku app if present, returning false when unavailable. */
     fun openDhizukuApp(): Boolean = false
 

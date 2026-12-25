@@ -33,6 +33,7 @@ data class AppSettingsProto(
     @ProtoNumber(12) val themeMode: Int = 0,
     @ProtoNumber(13) val uiStyle: Int = 0,
     @ProtoNumber(14) val rootModeEnabled: Boolean = false,
+    @ProtoNumber(15) val shizukuModeDisabled: Boolean = false,
 )
 
 @Serializable

@@ -12,6 +12,7 @@ import io.github.samolego.canta.packages.getInfoForPackage
 import io.github.samolego.canta.packages.isInstalledForUser
 import io.github.samolego.canta.util.LogUtils
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,15 +23,24 @@ import java.util.concurrent.TimeUnit
 object RootShell {
     private const val TAG = "RootShell"
 
+    private const val EXIT_SPAWN_FAILED = -2
+
     private val SU_CANDIDATES = listOf(
         "/system/bin/su",
         "/system/xbin/su",
         "/sbin/su",
         "/su/bin/su",
+        "/debug_ramdisk/su",
         "/data/adb/ksu/bin/su",
         "/data/adb/ap/bin/su",
+        "/data/adb/magisk/su",
         "/vendor/bin/su",
+        "/product/bin/su",
+        "/odm/bin/su",
     )
+
+    @Volatile
+    private var resolvedSuBinary: String? = null
 
     @Volatile
     var cachedAuthorized: Boolean = false
@@ -47,14 +57,38 @@ object RootShell {
             .toIntOrNull() ?: 0
     }
 
+    private fun pathSuCandidates(): List<String> {
+        val pathEnv = System.getenv("PATH").orEmpty()
+        return pathEnv.split(File.pathSeparatorChar)
+            .filter { it.isNotBlank() }
+            .map { File(it, "su") }
+            .filter { it.exists() && it.canExecute() }
+            .map { it.absolutePath }
+    }
+
+    private fun resolveSuExecutable(): String {
+        resolvedSuBinary?.let { return it }
+        pathSuCandidates().firstOrNull()?.let { return it }
+        SU_CANDIDATES.firstOrNull { File(it).let { f -> f.exists() && f.canExecute() } }?.let { return it }
+        return "su"
+    }
+
+    private fun candidateSuBinaries(): List<String> = linkedSetOf<String>().apply {
+        resolvedSuBinary?.let { add(it) }
+        add("su")
+        addAll(pathSuCandidates())
+        SU_CANDIDATES.filterTo(this) { File(it).let { f -> f.exists() && f.canExecute() } }
+        // Direct exec fallbacks for kernel-hooked / hidden su where stat() hides the file until execve.
+        add("/data/adb/ksu/bin/su")
+        add("/data/adb/ap/bin/su")
+    }.toList()
+
     fun isSuBinaryPresent(): Boolean {
+        if (resolvedSuBinary != null) return true
         if (SU_CANDIDATES.any { File(it).let { f -> f.exists() && f.canExecute() } }) {
             return true
         }
-        val pathEnv = System.getenv("PATH").orEmpty()
-        return pathEnv.split(File.pathSeparatorChar).any { dir ->
-            dir.isNotBlank() && File(dir, "su").let { f -> f.exists() && f.canExecute() }
-        }
+        return pathSuCandidates().isNotEmpty()
     }
 
     fun status(enabled: Boolean): PrivilegeStatus = when {
@@ -64,16 +98,31 @@ object RootShell {
     }
 
     fun requestAuthorization(): Boolean {
-        val (exitCode, output) = exec("id", timeoutSeconds = 15L)
-        val granted = exitCode == 0 && output.contains("uid=0")
-        cachedAuthorized = granted
-        probedOnce = true
-        if (granted) {
-            LogUtils.i(TAG, "Root 授权成功（${output.trim()}）")
-        } else {
-            LogUtils.w(TAG, "Root 授权失败（exit=$exitCode，output=${output.trim().take(200)}）")
+        var lastExitCode = EXIT_SPAWN_FAILED
+        var lastOutput = ""
+        for (candidate in candidateSuBinaries()) {
+            val (exitCode, output) = execWithBinary(candidate, "id", timeoutSeconds = 15L)
+            lastExitCode = exitCode
+            lastOutput = output
+            if (exitCode == 0 && output.contains("uid=0")) {
+                resolvedSuBinary = candidate
+                cachedAuthorized = true
+                probedOnce = true
+                LogUtils.i(TAG, "Root 授权成功（binary=$candidate，${output.trim()}）")
+                return true
+            }
+            if (exitCode != EXIT_SPAWN_FAILED) {
+                // Real su binary launched and denied permission; avoid prompting multiple times.
+                cachedAuthorized = false
+                probedOnce = true
+                LogUtils.w(TAG, "Root 授权被拒绝（binary=$candidate，exit=$exitCode，output=${output.trim().take(200)}）")
+                return false
+            }
         }
-        return granted
+        cachedAuthorized = false
+        probedOnce = true
+        LogUtils.w(TAG, "Root 授权失败（exit=$lastExitCode，output=${lastOutput.trim().take(200)}）")
+        return false
     }
 
     fun probeIfEnabled(enabled: Boolean): Boolean {
@@ -85,9 +134,9 @@ object RootShell {
         return cachedAuthorized
     }
 
-    fun exec(command: String, timeoutSeconds: Long = 20L): Pair<Int, String> {
+    private fun execWithBinary(suBinary: String, command: String, timeoutSeconds: Long): Pair<Int, String> {
         return try {
-            val process = ProcessBuilder("su", "-c", command)
+            val process = ProcessBuilder(suBinary, "-c", command)
                 .redirectErrorStream(true)
                 .start()
             val outputBuilder = StringBuilder()
@@ -113,14 +162,19 @@ object RootShell {
             }
             readerThread.join(1_000L)
             process.exitValue() to outputBuilder.toString().trim()
+        } catch (e: IOException) {
+            EXIT_SPAWN_FAILED to (e.message ?: "IOException")
         } catch (e: Exception) {
             -1 to (e.message ?: e.javaClass.simpleName)
         }
     }
 
+    fun exec(command: String, timeoutSeconds: Long = 20L): Pair<Int, String> =
+        execWithBinary(resolveSuExecutable(), command, timeoutSeconds)
+
     fun queryAllRestrictedStates(): Pair<Set<String>, Set<String>> {
         return try {
-            val process = ProcessBuilder("su", "-c", "dumpsys package packages")
+            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package packages")
                 .redirectErrorStream(true)
                 .start()
             val result = process.inputStream.bufferedReader().useLines { lines ->
@@ -139,7 +193,7 @@ object RootShell {
     fun queryPackageRestrictedStates(packageName: String): Pair<Boolean, Boolean> {
         if (!RootDumpsysParser.isValidPackageName(packageName)) return false to false
         return try {
-            val process = ProcessBuilder("su", "-c", "dumpsys package $packageName")
+            val process = ProcessBuilder(resolveSuExecutable(), "-c", "dumpsys package $packageName")
                 .redirectErrorStream(true)
                 .start()
             val (hidden, suspended) = process.inputStream.bufferedReader().useLines { lines ->

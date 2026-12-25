@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -108,6 +109,12 @@ import io.github.samolego.canta.generated.resources.settings
 import io.github.samolego.canta.generated.resources.settings_group_advanced
 import io.github.samolego.canta.generated.resources.settings_group_appearance
 import io.github.samolego.canta.generated.resources.settings_group_privilege
+import io.github.samolego.canta.generated.resources.shizuku_mode_title
+import io.github.samolego.canta.generated.resources.shizuku_status_active
+import io.github.samolego.canta.generated.resources.shizuku_status_disabled
+import io.github.samolego.canta.generated.resources.shizuku_status_not_authorized
+import io.github.samolego.canta.generated.resources.shizuku_status_not_available
+import io.github.samolego.canta.generated.resources.shizuku_status_not_running
 import io.github.samolego.canta.generated.resources.theme_mode_dark
 import io.github.samolego.canta.generated.resources.theme_mode_light
 import io.github.samolego.canta.generated.resources.theme_mode_system
@@ -151,6 +158,9 @@ fun SettingsScreen(
     supportsRoot: Boolean = false,
     rootStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
     onRootModeToggle: (Boolean) -> Unit = {},
+    supportsShizuku: Boolean = false,
+    shizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
+    onShizukuModeToggle: (Boolean) -> Unit = {},
     supportsDhizuku: Boolean = false,
     dhizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
     onDhizukuClick: () -> Unit = {},
@@ -161,6 +171,7 @@ fun SettingsScreen(
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     val uiStyle by settingsViewModel.uiStyle.collectAsStateWithLifecycle()
     val rootModeEnabled by settingsViewModel.rootModeEnabled.collectAsStateWithLifecycle()
+    val shizukuModeEnabled by settingsViewModel.shizukuModeEnabled.collectAsStateWithLifecycle()
     val bloatListUrl by settingsViewModel.bloatListUrl.collectAsStateWithLifecycle()
     val commitsUrl by settingsViewModel.commitsUrl.collectAsStateWithLifecycle()
     var advancedSettingsExpanded by rememberSaveable { mutableStateOf(false) }
@@ -210,7 +221,7 @@ fun SettingsScreen(
                     .then(if (isExpressive) Modifier else Modifier.layerBackdrop(settingsBackdrop)),
             ) {
                 val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
-                val hasPrivilegeGroup = supportsRoot || supportsDhizuku || deviceUsers.size > 1
+                val hasPrivilegeGroup = supportsRoot || supportsShizuku || supportsDhizuku || deviceUsers.size > 1
                 val groupHPad = if (isTwoColumn) 0.dp else 16.dp
                 val titleHPad = if (isTwoColumn) 8.dp else 24.dp
 
@@ -218,6 +229,7 @@ fun SettingsScreen(
                     val privKeys = buildList {
                         if (deviceUsers.size > 1) add("user")
                         if (supportsRoot) add("root")
+                        if (supportsShizuku) add("shizuku")
                         if (supportsDhizuku) add("dhizuku")
                     }
                     fun privPos(key: String): SettingRowPosition {
@@ -244,7 +256,7 @@ fun SettingsScreen(
                                     showUserMenu = true
                                 },
                             )
-                            if (supportsRoot || supportsDhizuku) {
+                            if (supportsRoot || supportsShizuku || supportsDhizuku) {
                                 SaltGroupDivider()
                             }
                         }
@@ -264,6 +276,32 @@ fun SettingsScreen(
                                 position = privPos("root"),
                                 checked = rootModeEnabled && rootStatus == PrivilegeStatus.ACTIVE,
                                 onCheckedChange = onRootModeToggle,
+                            )
+                            if (supportsShizuku || supportsDhizuku) {
+                                SaltGroupDivider()
+                            }
+                        }
+                        if (supportsShizuku) {
+                            val shizukuDescription = stringResource(
+                                if (!shizukuModeEnabled && shizukuStatus == PrivilegeStatus.ACTIVE) {
+                                    Res.string.shizuku_status_disabled
+                                } else {
+                                    when (shizukuStatus) {
+                                        PrivilegeStatus.ACTIVE -> Res.string.shizuku_status_active
+                                        PrivilegeStatus.NOT_AUTHORIZED -> Res.string.shizuku_status_not_authorized
+                                        PrivilegeStatus.NOT_RUNNING -> Res.string.shizuku_status_not_running
+                                        PrivilegeStatus.NOT_AVAILABLE -> Res.string.shizuku_status_not_available
+                                    }
+                                }
+                            )
+                            SwitchSettingsItem(
+                                title = stringResource(Res.string.shizuku_mode_title),
+                                description = shizukuDescription,
+                                icon = Icons.Default.Bolt,
+                                iconTint = Color(0xFF3B82F6),
+                                position = privPos("shizuku"),
+                                checked = shizukuModeEnabled && shizukuStatus == PrivilegeStatus.ACTIVE,
+                                onCheckedChange = onShizukuModeToggle,
                             )
                             if (supportsDhizuku) {
                                 SaltGroupDivider()

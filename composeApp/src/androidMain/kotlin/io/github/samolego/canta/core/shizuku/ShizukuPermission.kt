@@ -8,7 +8,7 @@ import rikka.shizuku.Shizuku
 import rikka.sui.Sui
 
 object ShizukuPermission {
-    private const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
+    const val SHIZUKU_PACKAGE_NAME = "moe.shizuku.privileged.api"
     private const val SHIZUKU_CODE = 0xCA07A
 
     private val isSui: Boolean = Sui.init(CANTA_PACKAGE_NAME)

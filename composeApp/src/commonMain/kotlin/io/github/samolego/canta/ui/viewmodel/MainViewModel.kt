@@ -124,7 +124,7 @@ class MainViewModel(
                 return@launch
             }
             if (action == AppAction.DISABLE &&
-                handler.privilegeStatus != PrivilegeStatus.ACTIVE &&
+                !handler.isShizukuActive &&
                 !handler.isRootActive
             ) {
                 platform.showMessage(getString(Res.string.action_disable_requires_shizuku))

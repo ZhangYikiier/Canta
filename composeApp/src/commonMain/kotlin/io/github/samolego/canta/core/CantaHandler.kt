@@ -118,6 +118,23 @@ interface CantaHandler {
     val privilegeStatus: PrivilegeStatus
         get() = if (isAuthorized) PrivilegeStatus.ACTIVE else PrivilegeStatus.NOT_AVAILABLE
 
+    /** Whether this platform supports the Shizuku privilege mode toggle. */
+    val supportsShizuku: Boolean
+        get() = false
+
+    /** Whether Shizuku mode is currently enabled and authorized. */
+    val isShizukuActive: Boolean
+        get() = privilegeStatus == PrivilegeStatus.ACTIVE
+
+    /** Synchronizes the persisted Shizuku mode toggle into the handler. */
+    fun setShizukuModeEnabled(enabled: Boolean) {}
+
+    /** Requests Shizuku authorization if needed, returning whether Shizuku is active. */
+    suspend fun requestShizukuAuthorization(): Boolean {
+        requestAuthorization()
+        return isShizukuActive
+    }
+
     /** Whether this platform supports Dhizuku (Device Owner) privilege boost. */
     val supportsDhizuku: Boolean
         get() = false

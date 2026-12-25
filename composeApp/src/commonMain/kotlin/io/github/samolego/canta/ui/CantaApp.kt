@@ -65,6 +65,10 @@ import io.github.samolego.canta.generated.resources.root_permission_denied
 import io.github.samolego.canta.generated.resources.root_permission_granted
 import io.github.samolego.canta.generated.resources.select_all_enabled
 import io.github.samolego.canta.generated.resources.select_all_tip
+import io.github.samolego.canta.generated.resources.shizuku_permission_denied
+import io.github.samolego.canta.generated.resources.shizuku_permission_granted
+import io.github.samolego.canta.generated.resources.shizuku_status_not_available
+import io.github.samolego.canta.generated.resources.shizuku_status_not_running
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.dialog.DHIZUKU_GITHUB_URL
@@ -242,13 +246,15 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                 var selectedUserId by remember { mutableStateOf(handler.selectedUserId) }
                 var dhizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
                 var rootStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
+                var shizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
                 LifecycleResumeEffect(handler) {
                     coroutineScope.launch {
-                        val (dh, rt) = withContext(Dispatchers.IO) {
-                            handler.dhizukuStatus to handler.rootStatus
+                        val (dh, rt, sz) = withContext(Dispatchers.IO) {
+                            Triple(handler.dhizukuStatus, handler.rootStatus, handler.privilegeStatus)
                         }
                         dhizukuStatus = dh
                         rootStatus = rt
+                        shizukuStatus = sz
                     }
                     onPauseOrDispose {}
                 }
@@ -287,6 +293,53 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                                     settingsViewModel.saveRootModeEnabled(false)
                                     handler.setRootModeEnabled(false)
                                     rootStatus = withContext(Dispatchers.IO) { handler.rootStatus }
+                                    appListViewModel.loadApps()
+                                }
+                            }
+                        },
+                        supportsShizuku = handler.supportsShizuku,
+                        shizukuStatus = shizukuStatus,
+                        onShizukuModeToggle = { enabled ->
+                            coroutineScope.launch {
+                                if (enabled) {
+                                    val current = withContext(Dispatchers.IO) { handler.privilegeStatus }
+                                    shizukuStatus = current
+                                    when (current) {
+                                        PrivilegeStatus.ACTIVE -> {
+                                            settingsViewModel.saveShizukuModeEnabled(true)
+                                            handler.setShizukuModeEnabled(true)
+                                            appListViewModel.loadApps()
+                                            platform.showMessage(getString(Res.string.shizuku_permission_granted))
+                                        }
+                                        PrivilegeStatus.NOT_AUTHORIZED -> {
+                                            val granted = handler.requestShizukuAuthorization()
+                                            settingsViewModel.saveShizukuModeEnabled(granted)
+                                            handler.setShizukuModeEnabled(granted)
+                                            shizukuStatus = withContext(Dispatchers.IO) { handler.privilegeStatus }
+                                            if (granted) {
+                                                appListViewModel.loadApps()
+                                            }
+                                            platform.showMessage(
+                                                getString(
+                                                    if (granted) Res.string.shizuku_permission_granted
+                                                    else Res.string.shizuku_permission_denied
+                                                )
+                                            )
+                                        }
+                                        PrivilegeStatus.NOT_RUNNING -> {
+                                            platform.showMessage(getString(Res.string.shizuku_status_not_running))
+                                            if (!platform.openShizukuApp()) {
+                                                platform.openUrl("https://github.com/RikkaApps/Shizuku")
+                                            }
+                                        }
+                                        PrivilegeStatus.NOT_AVAILABLE -> {
+                                            platform.showMessage(getString(Res.string.shizuku_status_not_available))
+                                        }
+                                    }
+                                } else {
+                                    settingsViewModel.saveShizukuModeEnabled(false)
+                                    handler.setShizukuModeEnabled(false)
+                                    shizukuStatus = withContext(Dispatchers.IO) { handler.privilegeStatus }
                                     appListViewModel.loadApps()
                                 }
                             }
@@ -358,7 +411,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                     coroutineScope.launch {
                         val statuses = withContext(Dispatchers.IO) {
                             Triple(
-                                handler.privilegeStatus == PrivilegeStatus.ACTIVE,
+                                handler.isShizukuActive,
                                 handler.dhizukuStatus == PrivilegeStatus.ACTIVE,
                                 handler.isRootActive,
                             )
