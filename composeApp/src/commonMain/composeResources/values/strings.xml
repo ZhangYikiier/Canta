@@ -338,7 +338,7 @@
     <string name="telemetry_device_detected">当前设备：%1$s（%2$s）</string>
     <string name="telemetry_device_unknown">当前设备：%1$s（显示全部清单）</string>
     <string name="telemetry_summary_counts">运行中 %1$d · 已受控 %2$d · 已卸载 %3$d</string>
-    <string name="telemetry_bypass_hint">遥测组件清理不受“危险勿删”勾选限制；受系统保护的组件若常规卸载受限，可尝试 Root 或隐藏/停用。</string>
+    <string name="telemetry_bypass_hint">遥测组件清理不受“危险勿删”勾选限制；受系统保护的组件若常规卸载受限，可尝试 Dhizuku、Root 或隐藏/停用。</string>
     <string name="telemetry_status_active">运行中</string>
     <string name="telemetry_status_hidden">已隐藏</string>
     <string name="telemetry_status_disabled">已停用</string>
