@@ -116,7 +116,7 @@ internal fun ShizukuRequirementDialogContent(
     var isAuthorized by remember { mutableStateOf(false) }
     LifecycleResumeEffect(handler) {
         coroutineScope.launch {
-            val (shizuku, dhizuku, root, szActive, dhActive, auth) = withContext(Dispatchers.IO) {
+            val snapshot = withContext(Dispatchers.IO) {
                 listOf(
                     handler.privilegeStatus,
                     handler.dhizukuStatus,
@@ -126,12 +126,12 @@ internal fun ShizukuRequirementDialogContent(
                     handler.isAuthorized,
                 )
             }
-            status = shizuku as PrivilegeStatus
-            dhizukuStatus = dhizuku as PrivilegeStatus
-            rootStatus = root as PrivilegeStatus
-            shizukuActive = szActive as Boolean
-            dhizukuActive = dhActive as Boolean
-            isAuthorized = auth as Boolean
+            status = snapshot[0] as PrivilegeStatus
+            dhizukuStatus = snapshot[1] as PrivilegeStatus
+            rootStatus = snapshot[2] as PrivilegeStatus
+            shizukuActive = snapshot[3] as Boolean
+            dhizukuActive = snapshot[4] as Boolean
+            isAuthorized = snapshot[5] as Boolean
         }
         onPauseOrDispose {}
     }
