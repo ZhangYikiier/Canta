@@ -2,7 +2,7 @@
 
 # CantaNeo
 
-[![CantaNeo Icon](https://raw.githubusercontent.com/ZhangYikiier/CantaNeo/master/androidApp/src/main/res/mipmap-xxxhdpi/ic_launcher.png)](https://github.com/ZhangYikiier/CantaNeo/releases)
+<a href="https://github.com/ZhangYikiier/CantaNeo/releases"><img src="https://raw.githubusercontent.com/ZhangYikiier/CantaNeo/master/composeApp/src/commonMain/composeResources/drawable/app_icon.png" alt="CantaNeo Icon" width="128" /></a>
 
 **免 Root / Root 卸载、隐藏、停用、暂停任意\* Android 应用**  
 独立演化自 [samolego/Canta](https://github.com/samolego/Canta) 的 **Root / Shizuku / Dhizuku 三通道**、**Liquid Glass & Material 3 Expressive 双风格重构**与**全简体中文**版本
@@ -44,19 +44,27 @@
   - 完整记录 **卸载 / 隐藏 / 停用 / 暂停** 四种目标模式（兼容旧版预设 JSON 导入导出）。
   - 「预设概览」支持按名称 / 包名 / 模式搜索、多选移除（二次确认）以及点击模式标签直接切换单应用目标模式；「添加应用」采用全量同步模式并实时显示「共选 / 新增 / 删除」数量统计。
   - 应用预设时自动对比当前设备状态，列出全部差异项（含 `当前状态 → 目标状态` 转换与权限通道提示），确认后一键同步执行。
+- **遥测组件清理与整机隐藏包探测（设置 → 遥测组件）**：
+  - 设置页提供独立分组「遥测组件」，内置参考 [Eynnzerr/TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner)（MIT）的 **9 大厂商家族共 19 个运营商注册与遥测组件**（跨厂商、OPPO / 一加 / realme、小米 / Redmi / POCO、vivo / iQOO、华为、荣耀、魅族 / Flyme、摩托罗拉 / 联想、努比亚 / 红魔），自动识别当前设备品牌并优先匹配对应分组。
+  - **突破常规列表屏蔽**：在 Root / Shizuku 通道下通过单次高速 `dumpsys package p` 流式探测（带 15 秒硬超时断管保护），不仅能检出被厂商隐藏的遥测组件（如 ColorOS 的 `com.coloros.regservice`），还会同步发现**整机所有不在常规 `getInstalledPackages` / `pm list packages -u` 中的隐藏系统应用**；自动过滤 `pkg=null` 且未安装的残留空壳记录，并兼容 `UPDATED_SYSTEM_APP` 标志与隐藏系统包的卸载 / 停用 / 恢复 / 状态回读。
+  - 清理遥测组件**不受「允许选择“危险勿删”项」开关限制**；受系统保护的组件（如 `com.oplus.olc`、`com.vivo.devicereg`）支持提示尝试 **Dhizuku、Root 或隐藏/停用**；支持点击展开查看详细隐私行为说明、「查看应用信息」、全选运行中、重新扫描以及批量操作，深度适配双风格与横屏双栏对齐布局。
 - **双界面风格与主题切换（Liquid Glass & Material 3 Expressive）**：
   - 设置 (Settings) 页新增 **界面风格** 切换，支持在 **Liquid Glass（液态玻璃）** 与 **Material 3 Expressive** 两套完整视觉体系间实时切换并 Protobuf 持久化，设置页本身同步完成双风格重塑：
-    - **Liquid Glass**：基于 `io.github.kyant0:backdrop`，提供悬浮顶栏、可按住拖动的 iOS 风格底部/竖向导航栏与清透光学折射放大玻璃球（支持果冻形变与彩虹色散棱边）；新增光学 **`LiquidToggle` 开关**（按住/拖动 `1.5×` 缩放并切换为色散折射玻璃透镜，静止态零离屏模糊）与 **液态玻璃下拉刷新水滴指示器**（带过拉拉伸形变与阈值触觉反馈）。
+    - **Liquid Glass**：全面切换为纯无彩色 iOS 26 / SaltUI 规范配色与 SaltUI 标准玻璃参数（`SaltGlassDefaults`）；修复 HWUI 硬件圆角阴影方框伪影；基于 `io.github.kyant0:backdrop`，提供悬浮顶栏、可按住拖动的 iOS 风格底部/竖向导航栏与清透光学折射放大玻璃球（修复左右拖动位移不对称、拖动实时还原原标签图标着色，支持果冻形变与彩虹色散棱边）；预测性返回手势仅作用于弹窗自身而保持背景静止；新增光学 **`LiquidToggle` 开关**（按住/拖动 `1.5×` 缩放并切换为色散折射玻璃透镜，静止态零离屏模糊）、**液态玻璃下拉刷新水滴指示器**（带过拉拉伸形变与阈值触觉反馈）以及共享 **`SegmentedPillSwitcher` 分段滑块**（丝滑纯白悬浮胶囊，支持点击/横向拖动与触觉反馈）。
     - **Material 3 Expressive**：采用大胆排版层级、高饱和活力配色容器、有机圆角形变（按下/选中平滑变圆角）、连接式按钮组（Connected Button Group）、弹簧滑动指示胶囊（含拖动触觉反馈）、清爽无拖动的原生弹出菜单以及零 Backdrop 离屏分配的高刷性能体验。
   - 原明暗模式更名为 **主题选择**：支持 **跟随系统 / 亮色模式 / 暗色模式**，切换即时生效并动态反色状态栏与导航栏图标。
-  - **横屏与挖孔摄像头全面适配**：全应用顶栏、列表、侧栏、悬浮按钮、锚定菜单与弹窗统一适配横向安全区（`WindowInsets.safeDrawing`），90° 与 270° 横屏下自动避让摄像头挖孔，背景与渐变模糊保持全屏无黑边沉浸；横屏主界面重构为左侧悬浮竖向液态玻璃导航栏（`LiquidVerticalNavRail`，支持按住上下拖动与果冻放大折射）、顶部内联搜索栏与 `2` 图标操作胶囊，大横屏（≥ `720.dp`）点击应用时右侧平滑展开分栏详情检查器（Master-Detail `AppInspectorPane`）；设置、预设与日志页自动切换为双列/自适应网格布局，筛选菜单与各弹窗均采用紧凑横屏网格与 160dp 阻尼过冲容错。
-  - **更跟手连贯的交互细节**：弹出菜单（更多 / 筛选 / 预设 / 设置）移植 [Costben/coui17](https://github.com/Costben/coui17) 的三波独立弹簧与贝塞尔重力弧开合动画，搭配共享单遮罩标量弹簧拖动高亮（保留 retarget 速度与快点最小可见度），同时支持 `surfaceAlpha` 无伪影动画与同步零延迟 2D 弹性拖动；修复弹窗、对话框与搜索栏预测性返回手势提交时回弹至 100% 再收缩的闪烁问题，取消返回手势平滑回弹。搜索框（主界面与预设概览弹窗）均支持自动拉起输入法、有界弹性拖动与双向预测性返回；预设「添加应用」模式同步支持侧滑预测性返回预览；一屏能完整显示的弹窗自动禁用多余拖动；卡片与弹窗内按钮限制位移上限防止被圆角裁切。
-  - **渐进模糊按需分布**：主界面与列表弹窗（预设概览 / 差异检测）按滚动状态按需开启顶部与底部 `ProgressiveEdgeBlur`，设置 / 日志 / 预设主页面仅保留顶部渐进模糊；「特殊标志」弹窗移除多余模糊，全部条目一屏清晰展示。
-  - 参考 `Moriafly/SaltUI` 的圆角分组设置卡片与 Tonal 风险徽章；应用详情弹窗优化包名胶囊复制反馈与已卸载应用关闭按钮；日志页支持 Tonal 明暗语义色、稳定 `key` 与空状态提示；支持双击左上角「CantaNeo」平滑回顶、全局状态栏与导航栏全沉浸，以及多页面预测性返回圆角卡片动画。
-- **性能与高刷优化**：
+  - **关于 / 开源软件声明 / 赞助页面**：设置页新增「关于」入口，提供应用图标、名称、版本与项目地址，并内置「开源软件声明」（含 LGPL-3.0 协议与第三方开源组件列表）和「赞助」（微信 / 支付宝二维切换、长按保存到相册）两个二级页面，全面适配双风格与横屏双栏等高对齐布局。
+  - **横屏与挖孔摄像头全面适配**：全应用顶栏、列表、侧栏、悬浮按钮、锚定菜单与弹窗统一适配横向安全区（`WindowInsets.safeDrawing`），90° 与 270° 横屏下自动避让摄像头挖孔，背景与渐变模糊保持全屏无黑边沉浸；横屏主界面重构为左侧悬浮竖向液态玻璃导航栏（`LiquidVerticalNavRail`，支持按住上下拖动与果冻放大折射）、顶部内联搜索栏与 `2` 图标操作胶囊，大横屏（≥ `720.dp`）点击应用时右侧平滑展开分栏详情检查器（Master-Detail `AppInspectorPane`）；设置、关于、开源软件声明、赞助、遥测组件清理、预设与日志页均自动切换为双列/自适应网格布局，筛选菜单与各弹窗均采用紧凑横屏网格与 160dp 阻尼过冲容错。
+  - **更跟手连贯的交互细节**：弹出菜单（更多 / 筛选 / 预设 / 设置）移植 [Costben/coui17](https://github.com/Costben/coui17) 的三波独立弹簧与贝塞尔重力弧开合动画，搭配共享单遮罩标量弹簧拖动高亮（保留 retarget 速度与快点最小可见度），同时支持 `surfaceAlpha` 无伪影动画与同步零延迟 2D 弹性拖动；修复弹窗、对话框与搜索栏预测性返回手势提交时回弹至 100% 再收缩的闪烁问题，取消返回手势平滑回弹。搜索框（主界面与预设概览弹窗）均支持自动拉起输入法、有界弹性拖动与双向预测性返回；预设「添加应用」模式同步支持侧滑预测性返回预览；一屏能完整显示的弹窗自动禁用多余拖动；导航栏、顶栏操作胶囊、开关与分段滑块均提供细腻震动反馈。
+  - **渐进模糊按需分布**：主界面与列表弹窗（预设概览 / 差异检测）按滚动状态按需开启顶部与底部 `ProgressiveEdgeBlur`，设置 / 日志 / 预设 / 开源声明 / 遥测组件清理等二级页保留顶部渐进模糊（双栏页面同步监听左右两栏滚动状态）；「特殊标志」弹窗移除多余模糊，全部条目一屏清晰展示。
+  - 参考 `Moriafly/SaltUI` 的圆角分组设置卡片与 Tonal 风险徽章；应用详情弹窗优化包名胶囊复制反馈与已卸载应用关闭按钮；日志页支持 `LocalLiquidBackdrop` 作用域、圆角裁剪水波纹、Tonal 明暗语义色、稳定 `key` 与空状态提示；支持双击左上角「CantaNeo」平滑回顶、全局状态栏与导航栏全沉浸，以及多页面预测性返回圆角卡片动画。
+- **性能、内存与安装包体积优化**：
+  - **按需懒加载 + 有界 LRU 图标缓存**：Android 端图标分辨率封顶 `128px`，取消冷启动全量预解码与 `ApplicationInfo` 强引用驻留，改为可见项按需加载 + 上限 100 张 LRU 缓存，`onTrimMemory` 退后台自动回收图标与 UAD 内存缓存；预设概览与差异弹窗同步接入按需懒加载（真机 543 应用实测：Bitmap 内存 **56.4 MB → 1.2 MB**，Native Heap **110.7 MB → 57.9 MB**，总 PSS **151.1 MB → 107.3 MB**）。
+  - **单次高速扫描 & 轻量缓存**：Root / Shizuku 扫描合并为单次 `dumpsys package p` 流式读取（实测应用列表冷启动加载耗时 **1,640 ms → 168 ms**）；`AppInfo` 预缓存小写排序/搜索键；UAD 标注列表仅落盘 `description` 与 `removal` 精简字段并补上 `@Volatile`；`FileAppStorage` 增加 `AtomicMoveNotSupportedException` 兜底与失败清理临时文件。
+  - **轻量网络栈 & APK 瘦身**：Android / Desktop 移除重型 `Ktor + OkHttp` 网络栈改用标准库 `HttpURLConnection`（支持 gzip 与超时）；配置 `localeFilters`（`en`, `zh-rCN`）、`abiFilters`（`arm64-v8a`, `armeabi-v7a`），排除冗余元数据与 `kotlin_builtins`，移除传统 `ic_launcher.png` 并优化赞助二维码 JPG，Release APK 从 **4.96 MB（`5,196,013 B`）降至 4.21 MB（`4,410,480 B`，-15.1%）**。
   - `LiquidGlassSwitch` 仅在按住/拖动过渡时计算 `blur`/`lens`，静止态零离屏模糊开销；**Material 3 Expressive** 模式下跳过全部 `rememberLayerBackdrop` 离屏图层分配。
   - `AppTile` 仅在 M3E 下启用圆角形变动画并复用静态圆角形状，`AppBadge` 静态复用 `BADGE_SHAPE` 并按 `(color, isDark)` 缓存配色；`PrivilegeSnapshot` 后台串行预热消除设置页闪烁；修复冷启动双加载转圈并消除 `MainScreen` 组合期状态写入。
-  - 独立 `mutableStateMapOf` 图标缓存并由叶子 `AppIconImage` 按需读取，下拉刷新跳过已缓存及已尝试包名，流式图标到达零过滤、零重排；风险徽章引入内存缓存、5 分钟会话冷却、8 秒超时与后台解析，列表与徽章更新合并为单次快照写入。
+  - 风险徽章引入内存缓存、5 分钟会话冷却、8 秒超时与后台解析，列表与徽章更新合并为单次快照写入。
   - `LiquidInteractiveHighlight` 延迟编译 AGSL `RuntimeShader`，并将 `gestureModifier` 统一置于 `graphicsLayer` 之前以消除坐标反馈震荡；`AppListViewModel` 单趟过滤并短路空搜索词，批量勾选/取消改用单次快照 `removeAll`；复用全局 `CAPSULE_SHAPE`、`Dropdown` 缓存 `BorderStroke`；`CantaApp` 消除切换标签页时的 `NavHost` 重组并跳过静止页多余裁切阴影；`LogUtils` 改为跨平台无锁 `StateFlow` 快照（上限 500 条并预格式化时间戳）。
   - 全应用 `ProgressiveEdgeBlur` 统一使用 `derivedStateOf` 监听滚动状态（`canScrollBackward` / `canScrollForward`），静止或短列表时跳过离屏模糊 Pass，降低 GPU 功耗并提升帧时间稳定性；各标签页共享托管滚动状态并常驻保活，跨标签或往返设置/预设/日志页均完整保留滚动进度。
 - **全简体中文与隐私精简**：
@@ -109,7 +117,7 @@ sha256sum -c SHA256SUMS.txt
 ```
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\cantaneo-v10.5-release.apk -Algorithm SHA256
+Get-FileHash .\cantaneo-v10.6-release.apk -Algorithm SHA256
 ```
 
 ## 构建说明
@@ -135,7 +143,7 @@ Get-FileHash .\cantaneo-v10.5-release.apk -Algorithm SHA256
 
 - [samolego/Canta](https://github.com/samolego/Canta) — 上游原版项目（CantaNeo 独立演化自该项目，遵循 LGPL-3.0 协议）
 - [iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku) & Dhizuku-API — Device Owner 权限共享框架
-- [Eynnzerr/TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner) — Dhizuku 权限调用参考
+- [Eynnzerr/TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner) — 遥测组件清理清单、Dhizuku 权限与 `dumpsys` 隐藏包探测参考（MIT）
 - [Universal-Debloater-Alliance/universal-android-debloater-next-generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) — 应用精简与风险说明列表
 - [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) — 免 Root 系统 API 调用框架
 - [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) — 实时液态玻璃折射与物理动效参考
