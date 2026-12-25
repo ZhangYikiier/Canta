@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -60,38 +62,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastRoundToInt
-import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
@@ -108,24 +99,19 @@ import io.github.samolego.canta.generated.resources.sponsor_wechat
 import io.github.samolego.canta.generated.resources.sponsor_wechat_caption
 import io.github.samolego.canta.generated.resources.sponsor_wechat_hint
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
-import io.github.samolego.canta.ui.component.DampedDragAnimation
 import io.github.samolego.canta.ui.component.ExpressiveMotion
-import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
-import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.math.tanh
 
 private enum class SponsorChannel(
     val drawable: DrawableResource,
@@ -315,7 +301,6 @@ fun SponsorScreen(
                                         alipayLabel = alipayLabel,
                                         isExpressive = isExpressive,
                                         isDark = isDark,
-                                        surfaceBackgroundColor = pageBg,
                                         onSelect = { selectedChannel = it },
                                     )
                                 }
@@ -408,7 +393,6 @@ fun SponsorScreen(
                                         alipayLabel = alipayLabel,
                                         isExpressive = isExpressive,
                                         isDark = isDark,
-                                        surfaceBackgroundColor = cardColor,
                                         onSelect = { selectedChannel = it },
                                     )
                                     Spacer(modifier = Modifier.height(22.dp))
@@ -538,7 +522,6 @@ private fun SponsorSegmentedSwitcher(
     alipayLabel: String,
     isExpressive: Boolean,
     isDark: Boolean,
-    surfaceBackgroundColor: Color,
     onSelect: (SponsorChannel) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -554,22 +537,21 @@ private fun SponsorSegmentedSwitcher(
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val haptic = LocalHapticFeedback.current
         val animationScope = rememberCoroutineScope()
-        val innerPadPx = with(density) { 4.dp.toPx() }
-        val tapSlopPx = with(density) { 12.dp.toPx() }
+        val innerPadPx = with(density) { 3.dp.toPx() }
+        val tapSlopPx = with(density) { 10.dp.toPx() }
+        val settleSpring = remember { spring<Float>(dampingRatio = 0.82f, stiffness = 520f) }
 
         val activeTextColor = if (isDark) Color.White else Color.Black
         val inactiveTextColor = if (isDark) Color(0xFF98989F) else Color(0xFF6C6C70)
         val trackColor = Color(0xFF787880).copy(alpha = if (isDark) 0.24f else 0.12f)
         val trackBorderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
-        val restPillBg = if (isDark) Color(0xFF48484A) else Color.White
-        val restPillBorderColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.04f)
+        val pillColor = if (isDark) Color(0xFF48484A) else Color.White
+        val pillBorderColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.05f)
 
+        val position = remember { Animatable(selectedIndex.toFloat()) }
         var committedIndex by remember { mutableIntStateOf(selectedIndex) }
         var lastHapticSlot by remember { mutableIntStateOf(selectedIndex) }
         var tabWidthPx by remember { mutableFloatStateOf(1f) }
-        var barWidthPx by remember { mutableFloatStateOf(1f) }
-        val overPullX = remember { Animatable(0f) }
-        var overPullJob by remember { mutableStateOf<Job?>(null) }
         val currentOnSelect by rememberUpdatedState(onSelect)
 
         fun fingerToSlot(x: Float): Float {
@@ -578,145 +560,113 @@ private fun SponsorSegmentedSwitcher(
             return mapped.fastCoerceIn(0f, (tabsCount - 1).toFloat())
         }
 
-        val drag = remember(animationScope, tabsCount, isLtr) {
-            DampedDragAnimation(
-                animationScope = animationScope,
-                initialValue = selectedIndex.toFloat(),
-                valueRange = 0f..(tabsCount - 1).toFloat(),
-                initialScale = 1f,
-                pressedScaleX = 1.14f,
-                pressedScaleY = 50f / 38f,
-                onDragStarted = { pos ->
-                    overPullJob?.cancel()
-                    overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        overPullX.snapTo(0f)
-                    }
-                    val target = fingerToSlot(pos.x)
-                    lastHapticSlot = target.fastRoundToInt()
-                    if (target.fastRoundToInt() != committedIndex) {
-                        animateToValue(target)
-                    }
-                },
-                onDrag = { _, pos, _ ->
-                    val rawOver = when {
-                        pos.x < 0f -> pos.x
-                        pos.x > barWidthPx -> pos.x - barWidthPx
-                        else -> 0f
-                    }
-                    overPullJob?.cancel()
-                    overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        overPullX.snapTo(rawOver)
-                    }
-                    val slot = fingerToSlot(pos.x)
-                    val rounded = slot.fastRoundToInt()
-                    if (rounded != lastHapticSlot) {
-                        lastHapticSlot = rounded
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    updateValue(slot)
-                },
-                onDragStopped = { totalDrag, tapPosition ->
-                    overPullJob?.cancel()
-                    overPullJob = animationScope.launch {
-                        overPullX.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f))
-                    }
-                    val isTap = abs(totalDrag.x) < tapSlopPx
-                    val targetIndex = if (isTap) {
-                        val raw = if (isLtr) {
-                            (tapPosition.x - innerPadPx) / tabWidthPx.coerceAtLeast(1f)
-                        } else {
-                            tabsCount - (tapPosition.x - innerPadPx) / tabWidthPx.coerceAtLeast(1f)
-                        }
-                        raw.toInt().fastCoerceIn(0, tabsCount - 1)
-                    } else {
-                        targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
-                    }
-                    if (isTap && targetIndex != committedIndex) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    }
-                    committedIndex = targetIndex
-                    lastHapticSlot = targetIndex
-                    animateToValue(targetIndex.toFloat())
-                    currentOnSelect(if (targetIndex == 0) SponsorChannel.WECHAT else SponsorChannel.ALIPAY)
-                },
-            )
-        }
-
-        val interactiveHighlight = remember(animationScope, drag) {
-            LiquidInteractiveHighlight(
-                animationScope = animationScope,
-                position = { size, _ ->
-                    val x = if (isLtr) {
-                        innerPadPx + (drag.value + 0.5f) * tabWidthPx
-                    } else {
-                        size.width - innerPadPx - (drag.value + 0.5f) * tabWidthPx
-                    }
-                    Offset(x, size.height / 2f)
-                },
-            )
-        }
-
         LaunchedEffect(selectedIndex) {
             if (selectedIndex != committedIndex) {
                 committedIndex = selectedIndex
                 lastHapticSlot = selectedIndex
-                drag.animateToValue(selectedIndex.toFloat(), withPressPulse = true)
+                position.animateTo(selectedIndex.toFloat(), settleSpring)
             }
         }
-
-        val surfaceBackdrop = rememberCanvasBackdrop {
-            drawRect(surfaceBackgroundColor)
-        }
-        val trackBackdrop = rememberLayerBackdrop()
-        val combinedBackdrop = rememberCombinedBackdrop(surfaceBackdrop, trackBackdrop)
-        val dropletProgress = drag.pressProgress
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp)
-                .then(interactiveHighlight.gestureModifier)
-                .graphicsLayer {
-                    val offset = interactiveHighlight.offset
-                    val maxOffset = size.minDimension.coerceAtLeast(1f)
-                    val maxLean = 4.dp.toPx()
-                    val normSlot = (drag.value / (tabsCount - 1).toFloat()) * 2f - 1f
-                    val mappedSlot = if (isLtr) normSlot else -normSlot
-                    translationX = mappedSlot * drag.pressProgress * maxLean +
-                        3.dp.toPx() * tanh(overPullX.value / 36.dp.toPx())
-                    translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
-                },
+                .height(44.dp)
+                .clip(CAPSULE_SHAPE)
+                .background(trackColor)
+                .border(0.75.dp, trackBorderColor, CAPSULE_SHAPE)
+                .pointerInput(isLtr, tabsCount) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val startX = down.position.x
+                        var hasDragged = false
+                        var pointerId = down.id
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == pointerId }
+                                ?: event.changes.firstOrNull()
+                                ?: break
+                            pointerId = change.id
+                            if (!change.pressed) {
+                                break
+                            }
+                            if (!hasDragged && abs(change.position.x - startX) > tapSlopPx) {
+                                hasDragged = true
+                            }
+                            if (hasDragged) {
+                                change.consume()
+                                val slot = fingerToSlot(change.position.x)
+                                val rounded = slot.fastRoundToInt()
+                                if (rounded != lastHapticSlot) {
+                                    lastHapticSlot = rounded
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                    position.snapTo(slot)
+                                }
+                            }
+                        }
+
+                        val targetIndex = if (!hasDragged) {
+                            val raw = if (isLtr) {
+                                (startX - innerPadPx) / tabWidthPx.coerceAtLeast(1f)
+                            } else {
+                                tabsCount - (startX - innerPadPx) / tabWidthPx.coerceAtLeast(1f)
+                            }
+                            raw.toInt().fastCoerceIn(0, tabsCount - 1)
+                        } else {
+                            position.value.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                        }
+
+                        if (!hasDragged && targetIndex != committedIndex) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        committedIndex = targetIndex
+                        lastHapticSlot = targetIndex
+                        animationScope.launch {
+                            position.animateTo(targetIndex.toFloat(), settleSpring)
+                        }
+                        currentOnSelect(if (targetIndex == 0) SponsorChannel.WECHAT else SponsorChannel.ALIPAY)
+                    }
+                }
+                .padding(3.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             val maxWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-            barWidthPx = maxWidthPx
-            val computedTabWidthPx = ((maxWidthPx - innerPadPx * 2f) / tabsCount).coerceAtLeast(1f)
+            val computedTabWidthPx = (maxWidthPx / tabsCount).coerceAtLeast(1f)
             val halfWidthDp = with(density) { computedTabWidthPx.toDp() }
             tabWidthPx = computedTabWidthPx
 
-            val indicatorTranslationX = if (isLtr) {
-                drag.value * computedTabWidthPx
+            val indicatorX = if (isLtr) {
+                position.value * computedTabWidthPx
             } else {
-                (tabsCount - 1 - drag.value) * computedTabWidthPx
+                (tabsCount - 1 - position.value) * computedTabWidthPx
             }
-            val restPillAlpha = (1f - dropletProgress).fastCoerceIn(0f, 1f)
 
-            // Layer 1: Pure neutral recessed track with base labels whose colors track the droplet position.
-            Row(
+            // Layer 1: Solid crisp floating capsule sliding smoothly across the neutral track.
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .clip(CAPSULE_SHAPE)
-                    .background(trackColor, CAPSULE_SHAPE)
-                    .border(0.75.dp, trackBorderColor, CAPSULE_SHAPE)
-                    .then(interactiveHighlight.modifier)
-                    .then(drag.modifier)
-                    .padding(horizontal = 4.dp),
+                    .width(halfWidthDp)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = indicatorX
+                    },
+                shape = CAPSULE_SHAPE,
+                color = pillColor,
+                border = BorderStroke(0.5.dp, pillBorderColor),
+                tonalElevation = 0.dp,
+                shadowElevation = if (isDark) 1.dp else 2.dp,
+            ) {}
+
+            // Layer 2: Channel labels smoothly interpolating weight and color with the sliding capsule.
+            Row(
+                modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 channels.forEachIndexed { index, (_, label) ->
-                    val activeWeight = (1f - abs(drag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
+                    val activeWeight = (1f - abs(position.value - index)).fastCoerceIn(0f, 1f)
                     val itemColor = lerpColor(inactiveTextColor, activeTextColor, activeWeight)
-                    val isVisuallySelected = drag.value.fastRoundToInt() == index
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -726,133 +676,13 @@ private fun SponsorSegmentedSwitcher(
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isVisuallySelected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontWeight = if (activeWeight >= 0.5f) FontWeight.SemiBold else FontWeight.Medium,
                             color = itemColor,
                             maxLines = 1,
                         )
                     }
                 }
             }
-
-            // Layer 2: Permanently mounted hidden concentric inner capsule backdrop sampled by Layer 3.
-            Box(
-                modifier = Modifier
-                    .clearAndSetSemantics { }
-                    .alpha(0f)
-                    .layerBackdrop(trackBackdrop)
-                    .fillMaxWidth()
-                    .height(38.dp)
-                    .background(trackColor, CAPSULE_SHAPE)
-                    .then(
-                        if (dropletProgress > 0.005f) {
-                            Modifier.border(
-                                width = 0.75.dp,
-                                color = Color.White.copy(alpha = (if (isDark) 0.25f else 0.75f) * dropletProgress),
-                                shape = CAPSULE_SHAPE,
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(halfWidthDp)
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            translationX = indicatorTranslationX
-                        }
-                        .background(restPillBg.copy(alpha = restPillBg.alpha * restPillAlpha), CAPSULE_SHAPE),
-                )
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    channels.forEach { (_, label) ->
-                        val labelScale = lerp(1f, 1.12f, dropletProgress)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .graphicsLayer {
-                                    scaleX = labelScale
-                                    scaleY = labelScale
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = activeTextColor,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Layer 3: Permanently mounted optical Liquid Glass droplet lens (alpha stays 1f -> zero shadow clipping).
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .width(halfWidthDp)
-                    .height(38.dp)
-                    .graphicsLayer {
-                        translationX = indicatorTranslationX
-                    }
-                    .drawBackdrop(
-                        backdrop = combinedBackdrop,
-                        shape = { CAPSULE_SHAPE },
-                        effects = {
-                            if (dropletProgress > 0.005f) {
-                                lens(
-                                    refractionHeight = 12f.dp.toPx() * dropletProgress,
-                                    refractionAmount = 16f.dp.toPx() * dropletProgress,
-                                    depthEffect = true,
-                                    chromaticAberration = true,
-                                )
-                            }
-                        },
-                        highlight = {
-                            Highlight.Default.copy(
-                                alpha = lerp(if (isDark) 0.20f else 0.40f, 1f, dropletProgress),
-                            )
-                        },
-                        shadow = {
-                            val restAlpha = if (isDark) 0.20f else 0.08f
-                            val dragAlpha = if (isDark) 0.28f else 0.14f
-                            Shadow(
-                                radius = lerp(6f, 18f, dropletProgress).dp,
-                                offset = DpOffset(0.dp, lerp(2f, 4f, dropletProgress).dp),
-                                color = Color.Black.copy(alpha = lerp(restAlpha, dragAlpha, dropletProgress)),
-                            )
-                        },
-                        innerShadow = {
-                            InnerShadow(
-                                radius = 7.dp * dropletProgress,
-                                offset = DpOffset(0.dp, 1.dp),
-                                color = Color.Black.copy(alpha = if (isDark) 0.22f else 0.12f),
-                                alpha = dropletProgress,
-                            )
-                        },
-                        layerBlock = {
-                            scaleX = drag.scaleX
-                            scaleY = drag.scaleY
-                            val velocity = drag.velocity / 10f
-                            scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                            scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                        },
-                        onDrawSurface = {
-                            val progress = drag.pressProgress
-                            drawRect(
-                                Color.White.copy(alpha = (if (isDark) 0.10f else 0.24f) * progress),
-                            )
-                        },
-                    ),
-            )
         }
         return
     }

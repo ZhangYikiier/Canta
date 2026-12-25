@@ -5,11 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -160,97 +163,149 @@ fun OpenSourceLicensesScreen(
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .horizontalSafeDrawingPadding()
-                        .padding(
-                            top = statusBarTop + 72.dp,
-                            bottom = navBottom + 36.dp,
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Column(
+                val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+                val leftScrollState = rememberScrollState()
+
+                val projectLicenseCard: @Composable (Dp) -> Unit = { horizontalPadding ->
+                    val projectCardShape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
+                    val projectCardColor = if (isExpressive) {
+                        if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+                    } else {
+                        liquidGlassCardContainerColor()
+                    }
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 720.dp),
+                            .padding(horizontal = horizontalPadding),
+                        shape = projectCardShape,
+                        color = projectCardColor,
+                        border = BorderStroke(
+                            width = if (isExpressive) 0.5.dp else 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(
+                                alpha = if (isExpressive) 0.18f else if (isDark) 0.30f else 0.45f,
+                            ),
+                        ),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp,
                     ) {
-                        val projectCardShape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
-                        val projectCardColor = if (isExpressive) {
-                            if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
-                        } else {
-                            liquidGlassCardContainerColor()
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.open_source_project_license_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                )
+                                LicenseBadge(license = "LGPL-3.0")
+                            }
+                            Text(
+                                text = stringResource(Res.string.open_source_project_license_body),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        Surface(
+                    }
+                }
+
+                val thirdPartyList: @Composable (Dp, Dp) -> Unit = { groupHorizontalPadding, titleHorizontalPadding ->
+                    SaltSectionTitle(
+                        text = stringResource(Res.string.open_source_third_party_section),
+                        horizontalPadding = titleHorizontalPadding,
+                    )
+                    SaltRoundedGroup(horizontalPadding = groupHorizontalPadding) {
+                        OPEN_SOURCE_LIBRARIES.forEachIndexed { index, lib ->
+                            val position = when {
+                                OPEN_SOURCE_LIBRARIES.size == 1 -> SettingRowPosition.SINGLE
+                                index == 0 -> SettingRowPosition.TOP
+                                index == OPEN_SOURCE_LIBRARIES.lastIndex -> SettingRowPosition.BOTTOM
+                                else -> SettingRowPosition.MIDDLE
+                            }
+                            LicenseRow(
+                                library = lib,
+                                position = position,
+                                isExpressive = isExpressive,
+                                isDark = isDark,
+                                onClick = { platform.openUrl(lib.url) },
+                            )
+                            if (index < OPEN_SOURCE_LIBRARIES.lastIndex) {
+                                SaltGroupDivider()
+                            }
+                        }
+                    }
+                }
+
+                if (isTwoColumn) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .horizontalSafeDrawingPadding()
+                            .widthIn(max = 960.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.82f)
+                                .fillMaxHeight()
+                                .verticalScroll(leftScrollState)
+                                .padding(
+                                    top = statusBarTop + 64.dp,
+                                    bottom = navBottom + 20.dp,
+                                ),
+                        ) {
+                            projectLicenseCard(0.dp)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1.18f)
+                                .fillMaxHeight()
+                                .verticalScroll(scrollState)
+                                .padding(
+                                    top = statusBarTop + 52.dp,
+                                    bottom = navBottom + 24.dp,
+                                ),
+                        ) {
+                            thirdPartyList(0.dp, 8.dp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = statusBarTop + 72.dp,
+                                bottom = navBottom + 36.dp,
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            shape = projectCardShape,
-                            color = projectCardColor,
-                            border = BorderStroke(
-                                width = if (isExpressive) 0.5.dp else 0.75.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(
-                                    alpha = if (isExpressive) 0.18f else if (isDark) 0.30f else 0.45f,
-                                ),
-                            ),
-                            tonalElevation = 0.dp,
-                            shadowElevation = 0.dp,
+                                .widthIn(max = 720.dp),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.open_source_project_license_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    LicenseBadge(license = "LGPL-3.0")
-                                }
-                                Text(
-                                    text = stringResource(Res.string.open_source_project_license_body),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            projectLicenseCard(16.dp)
+                            thirdPartyList(16.dp, 24.dp)
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
-
-                        SaltSectionTitle(stringResource(Res.string.open_source_third_party_section))
-
-                        SaltRoundedGroup {
-                            OPEN_SOURCE_LIBRARIES.forEachIndexed { index, lib ->
-                                val position = when {
-                                    OPEN_SOURCE_LIBRARIES.size == 1 -> SettingRowPosition.SINGLE
-                                    index == 0 -> SettingRowPosition.TOP
-                                    index == OPEN_SOURCE_LIBRARIES.lastIndex -> SettingRowPosition.BOTTOM
-                                    else -> SettingRowPosition.MIDDLE
-                                }
-                                LicenseRow(
-                                    library = lib,
-                                    position = position,
-                                    isExpressive = isExpressive,
-                                    isDark = isDark,
-                                    onClick = { platform.openUrl(lib.url) },
-                                )
-                                if (index < OPEN_SOURCE_LIBRARIES.lastIndex) {
-                                    SaltGroupDivider()
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
             }
