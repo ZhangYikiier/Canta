@@ -80,7 +80,7 @@ import io.github.samolego.canta.ui.component.DisabledBadge
 import io.github.samolego.canta.ui.component.HiddenBadge
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
-import io.github.samolego.canta.ui.component.LiquidIconButton
+import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.SuspendedBadge
@@ -433,7 +433,7 @@ fun AppInspectorPane(
                         .height(74.dp),
                 )
 
-                LiquidIconButton(
+                LiquidGlassFab(
                     icon = CantaIcons.Close,
                     contentDescription = stringResource(Res.string.close),
                     onClick = onClose,
