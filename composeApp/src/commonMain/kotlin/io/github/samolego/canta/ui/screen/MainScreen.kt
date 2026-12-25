@@ -861,13 +861,14 @@ fun MainScreen(
             )
 
             // On portrait or narrower landscape screens, show AppInfoDialog modally.
-            if (!useSplitInspector && inspectedApp != null) {
+            val modalApp = inspectedApp
+            if (!useSplitInspector && modalApp != null) {
                 AppInfoDialog(
-                    appInfo = inspectedApp,
+                    appInfo = modalApp,
                     platform = platform,
                     handler = handler,
                     onDismiss = { selectedAppForInfo = null },
-                    icon = appListViewModel.iconFor(inspectedApp),
+                    icon = appListViewModel.iconFor(modalApp),
                 )
             }
 
