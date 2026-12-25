@@ -190,7 +190,11 @@ fun CantaDialog(
         } else {
             Color(0xFFFCFCFC).copy(alpha = 0.62f)
         }
-        val scrimAlpha = alpha.value * (1f - 0.55f * bp) * if (isDark) 0.44f else 0.24f
+        val scrimAlpha = if (isExpressive) {
+            alpha.value * (1f - 0.55f * bp) * if (isDark) 0.44f else 0.24f
+        } else {
+            alpha.value * if (isDark) 0.44f else 0.24f
+        }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -220,10 +224,9 @@ fun CantaDialog(
                     }
                 )
                 .heightIn(max = maxCardHeight)
-            val cardInner: @Composable () -> Unit = {
+            val cardInner: @Composable (Modifier) -> Unit = { innerModifier ->
                 Column(
-                    modifier = Modifier
-                        .alpha(cardAlpha)
+                    modifier = innerModifier
                         .animateContentSize(
                             animationSpec = spring(
                                 dampingRatio = 0.86f,
@@ -241,10 +244,13 @@ fun CantaDialog(
                 )
             }
             if (isExpressive) {
+                val m3eShadow = rememberUnclippedShadowElevation(
+                    targetElevation = 10.dp,
+                    alpha = cardAlpha,
+                )
                 Surface(
                     modifier = cardSizeModifier
                         .then(motionModifier)
-                        .clip(shape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -256,14 +262,27 @@ fun CantaDialog(
                         0.5.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
                     ),
-                    shadowElevation = 10.dp,
+                    shadowElevation = m3eShadow,
                 ) {
-                    cardInner()
+                    cardInner(Modifier)
                 }
             } else {
+                val glassContainerMotion = Modifier.graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    translationY = offsetY.value.dp.toPx()
+                }
+                val glassContentMotion = Modifier.graphicsLayer {
+                    val currentBp = backProgress.value
+                    val backScale = 1f - 0.08f * currentBp
+                    scaleX = backScale
+                    scaleY = backScale
+                    translationX = direction * 20.dp.toPx() * currentBp
+                    this.alpha = (alpha.value * (1f - 0.85f * currentBp)).coerceIn(0f, 1f)
+                }
                 Box(
                     modifier = cardSizeModifier
-                        .then(baseMotionModifier)
+                        .then(glassContainerMotion)
                         .liquidGlassSurface(
                             backdrop = backdrop,
                             shape = shape,
@@ -272,7 +291,7 @@ fun CantaDialog(
                             refractionAmount = 12.dp,
                             tint = glassTint,
                             chromaticAberration = false,
-                            surfaceAlpha = cardAlpha,
+                            surfaceAlpha = alpha.value,
                         )
                         .clip(shape)
                         .clickable(
@@ -281,12 +300,16 @@ fun CantaDialog(
                             onClick = {},
                         ),
                 ) {
-                    cardInner()
+                    cardInner(glassContentMotion)
                 }
             }
         }
     } else {
         val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.45f)
+        val fallbackShadow = rememberUnclippedShadowElevation(
+            targetElevation = if (isDark) 12.dp else 8.dp,
+            alpha = cardAlpha,
+        )
         BasicAlertDialog(
             onDismissRequest = onDismissRequest,
             modifier = if (widthFraction != null) Modifier.fillMaxWidth(widthFraction) else Modifier,
@@ -302,7 +325,7 @@ fun CantaDialog(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(0.75.dp, borderColor),
                 tonalElevation = 0.dp,
-                shadowElevation = if (isDark) 12.dp else 8.dp,
+                shadowElevation = fallbackShadow,
             ) {
                 Column(
                     modifier = Modifier

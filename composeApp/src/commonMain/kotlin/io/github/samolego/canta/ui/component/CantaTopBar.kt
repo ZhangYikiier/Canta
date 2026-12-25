@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,10 +57,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -715,7 +718,6 @@ private fun ExpressiveTopBarContent(
             Surface(
                 modifier = Modifier
                     .height(barHeight)
-                    .clip(titleShape)
                     .pointerInput(onTitleDoubleTap) {
                         detectTapGestures(
                             onTap = {},
@@ -848,17 +850,21 @@ private fun ExpressiveTopBarContent(
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         if (searchProgress < 0.99f) {
+            val topRowAlpha = (1f - searchProgress).fastCoerceIn(0f, 1f)
+            val titleShadow = rememberUnclippedShadowElevation(
+                targetElevation = if (isDark) 2.dp else 3.dp,
+                alpha = topRowAlpha,
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .alpha((1f - searchProgress).fastCoerceIn(0f, 1f)),
+                    .alpha(topRowAlpha),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
                     modifier = Modifier
                         .height(barHeight)
-                        .clip(titleShape)
                         .pointerInput(onTitleDoubleTap) {
                             detectTapGestures(
                                 onTap = {},
@@ -871,7 +877,7 @@ private fun ExpressiveTopBarContent(
                     shape = titleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.28f)),
-                    shadowElevation = if (isDark) 2.dp else 3.dp,
+                    shadowElevation = titleShadow,
                 ) {
                     Box(
                         modifier = Modifier.padding(horizontal = 20.dp),
@@ -888,6 +894,7 @@ private fun ExpressiveTopBarContent(
                 ExpressiveConnectedButtonGroup(
                     height = barHeight,
                     itemWidth = 46.dp,
+                    shadowAlpha = topRowAlpha,
                     items = listOf(
                         ExpressiveConnectedAction(
                             icon = Icons.Default.Search,
@@ -922,6 +929,11 @@ private fun ExpressiveTopBarContent(
                 }
             }
             val searchShape = RoundedCornerShape(28.dp)
+            val searchAlpha = (searchProgress * (1f - 0.35f * searchBackProgress.value)).fastCoerceIn(0f, 1f)
+            val searchShadow = rememberUnclippedShadowElevation(
+                targetElevation = 4.dp,
+                alpha = searchAlpha,
+            )
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -930,12 +942,12 @@ private fun ExpressiveTopBarContent(
                         val s = lerp(0.94f, 1f, searchProgress) * (1f - 0.05f * searchBackProgress.value)
                         scaleX = s
                         scaleY = s
-                        alpha = (searchProgress * (1f - 0.35f * searchBackProgress.value)).fastCoerceIn(0f, 1f)
+                        alpha = searchAlpha
                     },
                 shape = searchShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)),
-                shadowElevation = 4.dp,
+                shadowElevation = searchShadow,
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
@@ -1021,9 +1033,13 @@ private fun TopBarDraggableActionsPill(
     val pad = 4.dp
     val innerHeight = pillHeight - 8.dp
     val pillWidth = slotWidth * count + pad * 2
+    val defaultPillWidthPx = with(density) { pillWidth.toPx() }.coerceAtLeast(1f)
     val slotWidthPx = with(density) { slotWidth.toPx() }
     val padPx = with(density) { pad.toPx() }
     val tapSlopPx = with(density) { 10.dp.toPx() }
+    var pillWidthPx by remember(defaultPillWidthPx) { mutableFloatStateOf(defaultPillWidthPx) }
+    val overPullX = remember { Animatable(0f) }
+    var overPullJob by remember { mutableStateOf<Job?>(null) }
 
     fun fingerToSlot(x: Float): Float {
         val raw = (x - padPx) / slotWidthPx - 0.5f
@@ -1040,6 +1056,10 @@ private fun TopBarDraggableActionsPill(
             pressedScaleX = pressedScaleX,
             pressedScaleY = pressedScaleY,
             onDragStarted = { pos ->
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    overPullX.snapTo(0f)
+                }
                 val target = fingerToSlot(pos.x)
                 if (activeMenuIndex != null) {
                     animateToValue(target)
@@ -1048,9 +1068,22 @@ private fun TopBarDraggableActionsPill(
                 }
             },
             onDrag = { _, pos, _ ->
+                val rawOver = when {
+                    pos.x < 0f -> pos.x
+                    pos.x > pillWidthPx -> pos.x - pillWidthPx
+                    else -> 0f
+                }
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    overPullX.snapTo(rawOver)
+                }
                 updateValue(fingerToSlot(pos.x))
             },
             onDragStopped = { totalDrag, tapPosition ->
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch {
+                    overPullX.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f))
+                }
                 val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
                     val raw = if (isLtr) {
                         (tapPosition.x - padPx) / slotWidthPx
@@ -1090,11 +1123,16 @@ private fun TopBarDraggableActionsPill(
         modifier = Modifier
             .width(pillWidth)
             .height(pillHeight)
+            .onSizeChanged { pillWidthPx = it.width.toFloat().coerceAtLeast(1f) }
             .then(actionsHighlight.gestureModifier)
             .graphicsLayer {
                 val offset = actionsHighlight.offset
                 val maxOffset = size.minDimension.coerceAtLeast(1f)
-                translationX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                val maxLean = 4.dp.toPx()
+                val normSlot = if (count > 1) (drag.value / (count - 1).toFloat()) * 2f - 1f else 0f
+                val mappedSlot = if (isLtr) normSlot else -normSlot
+                translationX = mappedSlot * drag.pressProgress * maxLean +
+                    3.dp.toPx() * tanh(overPullX.value / 36.dp.toPx())
                 translationY = maxOffset * tanh(0.06f * offset.y / maxOffset)
             },
         contentAlignment = Alignment.CenterStart,
@@ -1119,7 +1157,12 @@ private fun TopBarDraggableActionsPill(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { index, (icon, desc) ->
-                val highlighted = activeMenuIndex == index
+                val highlightedWeight = if (activeMenuIndex != null) {
+                    (1f - abs(drag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                val iconTint = lerpColor(MaterialTheme.colorScheme.onSurface, accentColor, highlightedWeight)
                 Box(
                     modifier = Modifier
                         .width(slotWidth)
@@ -1129,7 +1172,7 @@ private fun TopBarDraggableActionsPill(
                     Icon(
                         imageVector = icon,
                         contentDescription = desc,
-                        tint = if (highlighted) accentColor else MaterialTheme.colorScheme.onSurface,
+                        tint = iconTint,
                         modifier = Modifier
                             .size(22.dp)
                             .alpha(surfaceAlpha),

@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +81,7 @@ import io.github.samolego.canta.ui.component.SuspendedBadge
 import io.github.samolego.canta.ui.component.SystemBadge
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.liquidGlassSurface
+import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import io.github.samolego.canta.ui.component.text.UrlText
 import io.github.samolego.canta.util.formatFileSize
 import kotlinx.coroutines.launch
@@ -244,6 +246,8 @@ fun AppInspectorPane(
     handler: CantaHandler,
     backdrop: Backdrop?,
     surfaceAlpha: Float,
+    contentBackProgress: Float = 0f,
+    contentBackEdge: Int = 0,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -396,6 +400,10 @@ fun AppInspectorPane(
     }
 
     if (isExpressive) {
+        val m3eShadow = rememberUnclippedShadowElevation(
+            targetElevation = if (isDark) 2.dp else 3.dp,
+            alpha = surfaceAlpha,
+        )
         Surface(
             modifier = modifier.alpha(surfaceAlpha),
             shape = shape,
@@ -404,11 +412,12 @@ fun AppInspectorPane(
                 0.75.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
             ),
-            shadowElevation = if (isDark) 2.dp else 3.dp,
+            shadowElevation = m3eShadow,
         ) {
             containerContent()
         }
     } else {
+        val backDir = if (contentBackEdge == 0) 1f else -1f
         Box(
             modifier = modifier
                 .liquidGlassSurface(
@@ -423,7 +432,19 @@ fun AppInspectorPane(
                 )
                 .clip(shape),
         ) {
-            containerContent()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val backScale = 1f - 0.06f * contentBackProgress
+                        scaleX = backScale
+                        scaleY = backScale
+                        translationX = backDir * 20.dp.toPx() * contentBackProgress
+                        alpha = (1f - 0.85f * contentBackProgress).coerceIn(0f, 1f)
+                    },
+            ) {
+                containerContent()
+            }
         }
     }
 }

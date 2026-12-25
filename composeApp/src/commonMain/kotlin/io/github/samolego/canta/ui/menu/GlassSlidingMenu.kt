@@ -88,6 +88,7 @@ import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.liquidGlassSurface
+import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -114,6 +115,7 @@ internal fun Modifier.liquidMenuDragTransform(
     restTransformOrigin: TransformOrigin,
     interactionEnabled: Boolean = transition.interactionEnabled,
     dragEnabled: Boolean = true,
+    animateContainerOnBack: Boolean = true,
 ): Modifier = this
     .then(if (interactionEnabled && dragEnabled) highlight.gestureModifier else Modifier)
     .graphicsLayer {
@@ -141,9 +143,18 @@ internal fun Modifier.liquidMenuDragTransform(
         }
 
         // Clamp lower bound slightly above 0 to keep backdrop shader matrices invertible.
-        val rawScale = transition.effectiveScale
+        val rawScale = if (animateContainerOnBack) {
+            transition.effectiveScale
+        } else {
+            transition.scaleProgress.value.coerceAtLeast(0f)
+        }
         val safeScale = rawScale.coerceAtLeast(0.001f)
-        val pathPoint = gravityPath.pointAt(transition.effectivePath)
+        val rawPath = if (animateContainerOnBack) {
+            transition.effectivePath
+        } else {
+            transition.pathProgress.value
+        }
+        val pathPoint = gravityPath.pointAt(rawPath)
         val pivotCompX = size.width * (0.5f - restTransformOrigin.pivotFractionX) * (1f - safeScale)
         val pivotCompY = size.height * (0.5f - restTransformOrigin.pivotFractionY) * (1f - safeScale)
 
@@ -153,8 +164,8 @@ internal fun Modifier.liquidMenuDragTransform(
         translationY = dragY + pathPoint.y + pivotCompY
         transformOrigin = if (
             rawScale < 0.999f ||
-            transition.effectivePath < 0.999f ||
-            transition.backProgress.value > 0.001f
+            rawPath < 0.999f ||
+            (animateContainerOnBack && transition.backProgress.value > 0.001f)
         ) {
             restTransformOrigin
         } else {
@@ -751,8 +762,10 @@ fun LiquidGlassAnchoredMenu(
                 gravityPath = gravityPath,
                 restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
                 dragEnabled = !isExpressive,
+                animateContainerOnBack = isExpressive,
             )
         if (isExpressive) {
+            val shadowElev = rememberUnclippedShadowElevation(8.dp, effectiveAlpha)
             Surface(
                 modifier = menuModifier.alpha(effectiveAlpha),
                 shape = shape,
@@ -761,7 +774,7 @@ fun LiquidGlassAnchoredMenu(
                     0.5.dp,
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
                 ),
-                shadowElevation = 8.dp,
+                shadowElevation = shadowElev,
             ) {
                 Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
                     GlassSlidingMenuList(
@@ -772,6 +785,7 @@ fun LiquidGlassAnchoredMenu(
                 }
             }
         } else {
+            val bp = transition.backProgress.value
             Box(
                 modifier = menuModifier
                     .liquidGlassSurface(
@@ -782,13 +796,20 @@ fun LiquidGlassAnchoredMenu(
                         refractionAmount = 12.dp,
                         tint = glassTint,
                         chromaticAberration = false,
-                        surfaceAlpha = effectiveAlpha,
+                        surfaceAlpha = transition.alphaProgress.value,
                     )
                     .clip(shape)
                     .then(menuHighlight.modifier)
                     .padding(horizontal = 6.dp, vertical = 6.dp),
             ) {
-                Box(modifier = Modifier.alpha(effectiveAlpha)) {
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        val backScale = 1f - 0.08f * bp
+                        scaleX = backScale
+                        scaleY = backScale
+                        alpha = effectiveAlpha
+                    },
+                ) {
                     GlassSlidingMenuList(
                         entries = entries,
                         dividerColor = dividerColor,

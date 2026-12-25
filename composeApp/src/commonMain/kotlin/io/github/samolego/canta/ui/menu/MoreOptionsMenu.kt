@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,6 +57,7 @@ import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
+import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import io.github.samolego.canta.ui.navigation.Screen
 import org.jetbrains.compose.resources.stringResource
 
@@ -214,8 +216,10 @@ fun MoreOptionsMenu(
                     gravityPath = gravityPath,
                     restTransformOrigin = TransformOrigin(0.90f, 0f),
                     dragEnabled = !isExpressive,
+                    animateContainerOnBack = isExpressive,
                 )
             if (isExpressive) {
+                val shadowElev = rememberUnclippedShadowElevation(8.dp, effectiveAlpha)
                 Surface(
                     modifier = menuBaseModifier.alpha(effectiveAlpha),
                     shape = shape,
@@ -224,7 +228,7 @@ fun MoreOptionsMenu(
                         0.5.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.24f else 0.30f),
                     ),
-                    shadowElevation = 8.dp,
+                    shadowElevation = shadowElev,
                 ) {
                     Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
                         GlassSlidingMenuList(
@@ -235,6 +239,7 @@ fun MoreOptionsMenu(
                     }
                 }
             } else {
+                val bp = transition.backProgress.value
                 Box(
                     modifier = menuBaseModifier
                         .liquidGlassSurface(
@@ -245,13 +250,20 @@ fun MoreOptionsMenu(
                             refractionAmount = 12.dp,
                             tint = glassTint,
                             chromaticAberration = false,
-                            surfaceAlpha = effectiveAlpha,
+                            surfaceAlpha = transition.alphaProgress.value,
                         )
                         .clip(shape)
                         .then(menuHighlight.modifier)
                         .padding(horizontal = 6.dp, vertical = 6.dp),
                 ) {
-                    Box(modifier = Modifier.alpha(effectiveAlpha)) {
+                    Box(
+                        modifier = Modifier.graphicsLayer {
+                            val backScale = 1f - 0.08f * bp
+                            scaleX = backScale
+                            scaleY = backScale
+                            alpha = effectiveAlpha
+                        },
+                    ) {
                         GlassSlidingMenuList(
                             entries = menuEntries,
                             dividerColor = dividerColor,

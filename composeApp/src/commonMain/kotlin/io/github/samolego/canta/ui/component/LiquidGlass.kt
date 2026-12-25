@@ -1,5 +1,6 @@
 package io.github.samolego.canta.ui.component
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,7 +44,9 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -98,6 +101,9 @@ import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.tanh
@@ -143,6 +149,13 @@ fun Modifier.liquidGlassSurface(
     val resolvedTint = (if (tint.isSpecified) tint else defaultGlassTint).let {
         it.copy(alpha = it.alpha * clampedAlpha)
     }
+    val shadowAllowed = clampedAlpha >= 0.995f
+    val smoothShadowAlpha by animateFloatAsState(
+        targetValue = if (shadowAllowed) 1f else 0f,
+        animationSpec = tween(durationMillis = if (shadowAllowed) 120 else 0),
+        label = "liquidGlassShadowAlpha",
+    )
+    val effectiveShadowAlpha = if (shadowAllowed) smoothShadowAlpha else 0f
 
     return this.drawBackdrop(
         backdrop = backdrop,
@@ -165,11 +178,15 @@ fun Modifier.liquidGlassSurface(
             Highlight.Default.copy(alpha = (if (isDark) 0.55f else 0.92f) * clampedAlpha)
         },
         shadow = {
-            Shadow(
-                radius = shadowRadius,
-                offset = DpOffset(0.dp, shadowOffsetY),
-                color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.10f) * shadowAlphaScale * clampedAlpha),
-            )
+            if (shadowAllowed && effectiveShadowAlpha > 0.005f) {
+                Shadow(
+                    radius = shadowRadius,
+                    offset = DpOffset(0.dp, shadowOffsetY),
+                    color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.10f) * shadowAlphaScale * effectiveShadowAlpha),
+                )
+            } else {
+                null
+            }
         },
         innerShadow = {
             InnerShadow(
@@ -179,9 +196,9 @@ fun Modifier.liquidGlassSurface(
                 alpha = 0.7f * clampedAlpha,
             )
         },
-        layerBlock = if (clampedAlpha < 1f || layerScale != 1f) {
+        layerBlock = if (!shadowAllowed || layerScale != 1f) {
             {
-                alpha = clampedAlpha
+                alpha = if (shadowAllowed) 1f else clampedAlpha
                 scaleX = layerScale
                 scaleY = layerScale
             }
@@ -230,6 +247,9 @@ fun LiquidBottomNavBar(
 
     var committedIndex by remember { mutableIntStateOf(selectedIndex) }
     var tabWidthPx by remember { mutableIntStateOf(1) }
+    var barWidthPx by remember { mutableFloatStateOf(1f) }
+    val overPullX = remember { Animatable(0f) }
+    var overPullJob by remember { mutableStateOf<Job?>(null) }
     val currentOnSelect by rememberUpdatedState(onSelect)
 
     fun fingerToSlot(x: Float): Float {
@@ -247,15 +267,32 @@ fun LiquidBottomNavBar(
             pressedScaleX = 78f / 56f,
             pressedScaleY = 78f / 56f,
             onDragStarted = { pos ->
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    overPullX.snapTo(0f)
+                }
                 val target = fingerToSlot(pos.x)
                 if (target.fastRoundToInt() != committedIndex) {
                     animateToValue(target)
                 }
             },
             onDrag = { _, pos, _ ->
+                val rawOver = when {
+                    pos.x < 0f -> pos.x
+                    pos.x > barWidthPx -> pos.x - barWidthPx
+                    else -> 0f
+                }
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    overPullX.snapTo(rawOver)
+                }
                 updateValue(fingerToSlot(pos.x))
             },
             onDragStopped = { totalDrag, tapPosition ->
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch {
+                    overPullX.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f))
+                }
                 val targetIndex = if (abs(totalDrag.x) < tapSlopPx) {
                     val raw = if (isLtr) {
                         (tapPosition.x - innerPadPx) / tabWidthPx.toFloat()
@@ -305,12 +342,17 @@ fun LiquidBottomNavBar(
             .graphicsLayer {
                 val offset = interactiveHighlight.offset
                 val maxOffset = size.minDimension.coerceAtLeast(1f)
-                translationX = maxOffset * tanh(0.05f * offset.x / maxOffset)
+                val maxLean = 6.dp.toPx()
+                val normSlot = if (tabsCount > 1) (barDrag.value / (tabsCount - 1).toFloat()) * 2f - 1f else 0f
+                val mappedSlot = if (isLtr) normSlot else -normSlot
+                translationX = mappedSlot * barDrag.pressProgress * maxLean +
+                    4.dp.toPx() * tanh(overPullX.value / 48.dp.toPx())
                 translationY = maxOffset * tanh(0.06f * offset.y / maxOffset)
             },
         contentAlignment = Alignment.CenterStart,
     ) {
         val maxWidthPx = constraints.maxWidth.toFloat()
+        barWidthPx = maxWidthPx.coerceAtLeast(1f)
         val computedTabWidthPx = ((maxWidthPx - innerPadPx * 2f) / tabsCount).coerceAtLeast(1f)
         val tabWidthDp = with(density) { computedTabWidthPx.toDp() }
         tabWidthPx = computedTabWidthPx.toInt().coerceAtLeast(1)
@@ -365,8 +407,10 @@ fun LiquidBottomNavBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, tab ->
-                val isSelected = index == selectedIndex
                 val contentColor = MaterialTheme.colorScheme.onSurface
+                val activeWeight = (1f - abs(barDrag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
+                val itemColor = lerpColor(contentColor.copy(alpha = 0.78f), accentColor, activeWeight)
+                val isVisuallySelected = barDrag.value.fastRoundToInt() == index
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -378,15 +422,15 @@ fun LiquidBottomNavBar(
                     Icon(
                         imageVector = tab.icon,
                         contentDescription = null,
-                        tint = if (isSelected) accentColor else contentColor.copy(alpha = 0.78f),
+                        tint = itemColor,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(tab.label),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) accentColor else contentColor.copy(alpha = 0.78f),
+                        fontWeight = if (isVisuallySelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = itemColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -581,6 +625,9 @@ fun LiquidVerticalNavRail(
 
     var committedIndex by remember { mutableIntStateOf(selectedIndex) }
     var slotHeightPx by remember { mutableIntStateOf(1) }
+    var railHeightPx by remember { mutableFloatStateOf(1f) }
+    val overPullY = remember { Animatable(0f) }
+    var overPullJob by remember { mutableStateOf<Job?>(null) }
     val currentOnSelect by rememberUpdatedState(onSelect)
 
     fun fingerToSlot(y: Float): Float {
@@ -597,15 +644,32 @@ fun LiquidVerticalNavRail(
             pressedScaleX = 88f / 66f,
             pressedScaleY = 103.33f / 73.33f,
             onDragStarted = { pos ->
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    overPullY.snapTo(0f)
+                }
                 val target = fingerToSlot(pos.y)
                 if (target.fastRoundToInt() != committedIndex) {
                     animateToValue(target)
                 }
             },
             onDrag = { _, pos, _ ->
+                val rawOver = when {
+                    pos.y < 0f -> pos.y
+                    pos.y > railHeightPx -> pos.y - railHeightPx
+                    else -> 0f
+                }
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    overPullY.snapTo(rawOver)
+                }
                 updateValue(fingerToSlot(pos.y))
             },
             onDragStopped = { totalDrag, tapPosition ->
+                overPullJob?.cancel()
+                overPullJob = animationScope.launch {
+                    overPullY.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 420f))
+                }
                 val targetIndex = if (abs(totalDrag.y) < tapSlopPx) {
                     ((tapPosition.y - innerPadPx) / slotHeightPx.toFloat())
                         .toInt()
@@ -647,12 +711,16 @@ fun LiquidVerticalNavRail(
             .graphicsLayer {
                 val offset = interactiveHighlight.offset
                 val maxOffset = size.minDimension.coerceAtLeast(1f)
+                val maxLean = 6.dp.toPx()
+                val normSlot = if (tabsCount > 1) (railDrag.value / (tabsCount - 1).toFloat()) * 2f - 1f else 0f
                 translationX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
+                translationY = normSlot * railDrag.pressProgress * maxLean +
+                    4.dp.toPx() * tanh(overPullY.value / 48.dp.toPx())
             },
         contentAlignment = Alignment.TopCenter,
     ) {
         val maxHeightPx = constraints.maxHeight.toFloat()
+        railHeightPx = maxHeightPx.coerceAtLeast(1f)
         val computedSlotHeightPx = ((maxHeightPx - innerPadPx * 2f) / tabsCount).coerceAtLeast(1f)
         val slotHeightDp = with(density) { computedSlotHeightPx.toDp() }
         slotHeightPx = computedSlotHeightPx.toInt().coerceAtLeast(1)
@@ -707,8 +775,10 @@ fun LiquidVerticalNavRail(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             tabs.forEachIndexed { index, tab ->
-                val isSelected = index == selectedIndex
                 val contentColor = MaterialTheme.colorScheme.onSurface
+                val activeWeight = (1f - abs(railDrag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
+                val itemColor = lerpColor(contentColor.copy(alpha = 0.78f), accentColor, activeWeight)
+                val isVisuallySelected = railDrag.value.fastRoundToInt() == index
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -720,15 +790,15 @@ fun LiquidVerticalNavRail(
                     Icon(
                         imageVector = tab.icon,
                         contentDescription = null,
-                        tint = if (isSelected) accentColor else contentColor.copy(alpha = 0.78f),
+                        tint = itemColor,
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(tab.label),
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) accentColor else contentColor.copy(alpha = 0.78f),
+                        fontWeight = if (isVisuallySelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = itemColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -918,6 +988,7 @@ fun LiquidActionPill(
             label = "expressiveActionPillCorner",
         )
         val expressiveShape = RoundedCornerShape(corner)
+        val expressiveShadow = rememberUnclippedShadowElevation(6.dp, effectiveAlpha)
         Surface(
             modifier = modifier
                 .height(height)
@@ -928,22 +999,23 @@ fun LiquidActionPill(
                     translationX = direction * 20.dp.toPx() * predictiveBackProgress
                     translationY = 12.dp.toPx() * predictiveBackProgress
                     alpha = effectiveAlpha
-                }
-                .clip(expressiveShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = !isOperating,
-                    role = Role.Button,
-                    onClick = onClick,
-                ),
+                },
             shape = expressiveShape,
             color = tint,
             contentColor = contentColor,
-            shadowElevation = 6.dp,
+            shadowElevation = expressiveShadow,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = horizontalPadding),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        enabled = !isOperating,
+                        role = Role.Button,
+                        onClick = onClick,
+                    )
+                    .padding(horizontal = horizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1302,6 +1374,10 @@ fun LiquidGlassFab(
             label = "expressiveFabScale",
         )
         val fabShape = RoundedCornerShape(corner)
+        val fabShadow = rememberUnclippedShadowElevation(
+            targetElevation = if (isPrimaryFab) 5.dp else 0.dp,
+            alpha = clampedAlpha,
+        )
         Surface(
             modifier = modifier
                 .size(size)
@@ -1309,20 +1385,23 @@ fun LiquidGlassFab(
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
-                }
-                .clip(fabShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onClick,
-                ),
+                },
             shape = fabShape,
             color = bgColor,
             contentColor = fgColor,
-            shadowElevation = if (isPrimaryFab) 5.dp else 0.dp,
+            shadowElevation = fabShadow,
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = contentDescription,
@@ -1627,6 +1706,13 @@ fun LiquidPullToRefreshIndicator(
     } else {
         Color.White.copy(alpha = 0.82f * dropletAlpha)
     }
+    val shadowAllowed = dropletAlpha >= 0.995f
+    val smoothShadowAlpha by animateFloatAsState(
+        targetValue = if (shadowAllowed) 1f else 0f,
+        animationSpec = tween(durationMillis = if (shadowAllowed) 100 else 0),
+        label = "ptrShadowAlpha",
+    )
+    val effectiveShadowAlpha = if (shadowAllowed) smoothShadowAlpha else 0f
 
     Box(
         modifier = modifier
@@ -1656,11 +1742,15 @@ fun LiquidPullToRefreshIndicator(
                             Highlight.Default.copy(alpha = (if (isDark) 0.60f else 0.95f) * dropletAlpha)
                         },
                         shadow = {
-                            Shadow(
-                                radius = 18.dp,
-                                offset = DpOffset(0.dp, 6.dp),
-                                color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.12f) * dropletAlpha),
-                            )
+                            if (shadowAllowed && effectiveShadowAlpha > 0.005f) {
+                                Shadow(
+                                    radius = 18.dp,
+                                    offset = DpOffset(0.dp, 6.dp),
+                                    color = Color.Black.copy(alpha = (if (isDark) 0.30f else 0.12f) * effectiveShadowAlpha),
+                                )
+                            } else {
+                                null
+                            }
                         },
                         innerShadow = {
                             InnerShadow(
@@ -1671,7 +1761,7 @@ fun LiquidPullToRefreshIndicator(
                             )
                         },
                         layerBlock = {
-                            alpha = dropletAlpha
+                            alpha = if (shadowAllowed) 1f else dropletAlpha
                             scaleX = scaleXVal
                             scaleY = scaleYVal
                         },
@@ -1687,7 +1777,7 @@ fun LiquidPullToRefreshIndicator(
                             scaleY = scaleYVal
                         }
                         .shadow(
-                            elevation = 8.dp * dropletAlpha,
+                            elevation = if (shadowAllowed) 8.dp * effectiveShadowAlpha else 0.dp,
                             shape = CAPSULE_SHAPE,
                             ambientColor = Color.Black.copy(alpha = if (isDark) 0.32f else 0.14f),
                             spotColor = Color.Black.copy(alpha = if (isDark) 0.32f else 0.14f),

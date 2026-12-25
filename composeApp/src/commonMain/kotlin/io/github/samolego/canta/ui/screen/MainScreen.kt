@@ -807,7 +807,11 @@ fun MainScreen(
             if (useSplitInspector && inspectorOpenProgress > 0.005f && lastInspectedApp != null) {
                 val displayApp = inspectedApp ?: lastInspectedApp!!
                 val inspectorBackDir = if (inspectorBackEdge == 0) 1f else -1f
-                val inspectorAlpha = (inspectorOpenProgress * (1f - 0.45f * inspectorBackProgress)).fastCoerceIn(0f, 1f)
+                val inspectorAlpha = if (isExpressive) {
+                    (inspectorOpenProgress * (1f - 0.45f * inspectorBackProgress)).fastCoerceIn(0f, 1f)
+                } else {
+                    inspectorOpenProgress.fastCoerceIn(0f, 1f)
+                }
                 val selectionEnabled = displayApp.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls
                 AppInspectorPane(
                     appInfo = displayApp,
@@ -825,6 +829,8 @@ fun MainScreen(
                     handler = handler,
                     backdrop = activeBackdrop,
                     surfaceAlpha = inspectorAlpha,
+                    contentBackProgress = if (isExpressive) 0f else inspectorBackProgress,
+                    contentBackEdge = inspectorBackEdge,
                     onClose = { selectedAppForInfo = null },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
@@ -836,10 +842,14 @@ fun MainScreen(
                         .fillMaxHeight()
                         .graphicsLayer {
                             val slidePx = (inspectorWidth.toPx() + 24.dp.toPx()) * (1f - inspectorOpenProgress)
-                            translationX = slidePx + inspectorBackDir * 24.dp.toPx() * inspectorBackProgress
-                            val backScale = 1f - 0.06f * inspectorBackProgress
-                            scaleX = backScale
-                            scaleY = backScale
+                            if (isExpressive) {
+                                translationX = slidePx + inspectorBackDir * 24.dp.toPx() * inspectorBackProgress
+                                val backScale = 1f - 0.06f * inspectorBackProgress
+                                scaleX = backScale
+                                scaleY = backScale
+                            } else {
+                                translationX = slidePx
+                            }
                         },
                 )
             }

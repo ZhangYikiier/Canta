@@ -63,6 +63,24 @@ object ExpressiveMotion {
     val EffectsSpring = spring<Float>(dampingRatio = 0.90f, stiffness = 600f)
 }
 
+/**
+ * Suppresses HWUI drop shadows while a layer is semi-transparent so the offscreen
+ * alpha buffer never clips rounded-corner shadows into hard rectangular boxes.
+ */
+@Composable
+internal fun rememberUnclippedShadowElevation(
+    targetElevation: Dp,
+    alpha: Float,
+): Dp {
+    val canDrawShadow = alpha >= 0.995f
+    val animated by animateDpAsState(
+        targetValue = if (canDrawShadow) targetElevation else 0.dp,
+        animationSpec = tween(durationMillis = if (canDrawShadow) 120 else 0),
+        label = "unclippedShadowElevation",
+    )
+    return if (canDrawShadow) animated else 0.dp
+}
+
 /** An item inside an [ExpressiveConnectedButtonGroup]. */
 data class ExpressiveConnectedAction(
     val icon: ImageVector,
@@ -385,9 +403,14 @@ fun ExpressiveConnectedButtonGroup(
     modifier: Modifier = Modifier,
     height: Dp = 46.dp,
     itemWidth: Dp = 46.dp,
+    shadowAlpha: Float = 1f,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val outerCorner = height / 2
+    val itemShadow = rememberUnclippedShadowElevation(
+        targetElevation = if (isDark) 2.dp else 3.dp,
+        alpha = shadowAlpha,
+    )
 
     Row(
         modifier = modifier,
@@ -436,14 +459,7 @@ fun ExpressiveConnectedButtonGroup(
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
-                    }
-                    .clip(shape)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = action.onClick,
-                    ),
+                    },
                 shape = shape,
                 color = bgColor,
                 border = if (action.active) {
@@ -454,9 +470,19 @@ fun ExpressiveConnectedButtonGroup(
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.28f),
                     )
                 },
-                shadowElevation = if (isDark) 2.dp else 3.dp,
+                shadowElevation = itemShadow,
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = action.onClick,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = action.icon,
                         contentDescription = action.contentDescription,
