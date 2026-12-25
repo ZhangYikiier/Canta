@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -23,8 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Android
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
@@ -284,7 +284,7 @@ fun AppIconImage(
         )
     } else {
         Icon(
-            imageVector = Icons.Default.Android,
+            imageVector = CantaIcons.Android,
             contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             modifier = Modifier.size(APP_ICON_SIZE),

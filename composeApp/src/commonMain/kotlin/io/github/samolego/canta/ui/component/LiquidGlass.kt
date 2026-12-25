@@ -57,9 +57,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -1749,6 +1751,69 @@ fun ProgressiveEdgeBlur(
                 },
         )
     }
+}
+
+/**
+ * Fades the scrollable content copy near the top/bottom edges via `BlendMode.DstIn`
+ * so translucent Liquid Glass edge blurs never show crisp ghosting or tint seams.
+ * Uses [drawWithCache] so gradient brushes are never reallocated across frames.
+ */
+fun Modifier.progressiveScrollEdgeFade(
+    topEdgeAlpha: Float,
+    bottomEdgeAlpha: Float,
+    topFadeHeight: Dp,
+    bottomFadeHeight: Dp,
+): Modifier {
+    val topAlpha = topEdgeAlpha.fastCoerceIn(0f, 1f)
+    val bottomAlpha = bottomEdgeAlpha.fastCoerceIn(0f, 1f)
+    if (topAlpha <= 0.005f && bottomAlpha <= 0.005f) return this
+    return this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithCache {
+            val topFadeH = if (topAlpha > 0.005f) minOf(topFadeHeight.toPx(), size.height * 0.45f) else 0f
+            val topBrush = if (topFadeH > 0f) {
+                Brush.verticalGradient(
+                    0.0f to Color.Black.copy(alpha = 1f - topAlpha),
+                    0.72f to Color.Black.copy(alpha = 1f - 0.55f * topAlpha),
+                    1.0f to Color.Black,
+                    startY = 0f,
+                    endY = topFadeH,
+                )
+            } else {
+                null
+            }
+            val bottomFadeH = if (bottomAlpha > 0.005f) minOf(bottomFadeHeight.toPx(), size.height * 0.45f) else 0f
+            val bottomStartY = size.height - bottomFadeH
+            val bottomBrush = if (bottomFadeH > 0f) {
+                Brush.verticalGradient(
+                    0.0f to Color.Black,
+                    0.28f to Color.Black.copy(alpha = 1f - 0.55f * bottomAlpha),
+                    1.0f to Color.Black.copy(alpha = 1f - bottomAlpha),
+                    startY = bottomStartY,
+                    endY = size.height,
+                )
+            } else {
+                null
+            }
+            onDrawWithContent {
+                drawContent()
+                if (topBrush != null) {
+                    drawRect(
+                        brush = topBrush,
+                        size = Size(size.width, topFadeH),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+                if (bottomBrush != null) {
+                    drawRect(
+                        brush = bottomBrush,
+                        topLeft = Offset(0f, bottomStartY),
+                        size = Size(size.width, bottomFadeH),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            }
+        }
 }
 
 /**

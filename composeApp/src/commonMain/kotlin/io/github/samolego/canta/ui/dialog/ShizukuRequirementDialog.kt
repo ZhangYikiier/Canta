@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.dialog
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -8,11 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Circle
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,6 +116,7 @@ internal fun ShizukuRequirementDialogContent(
         onDismissRequest = { onClose(false) },
         title = stringResource(Res.string.shizuku_required),
         widthFraction = WIDE_DIALOG_WIDTH,
+        progressiveEdgeBlur = true,
         buttons = {
             LiquidDialogButton(
                 text = stringResource(Res.string.open_settings),
@@ -143,7 +141,7 @@ internal fun ShizukuRequirementDialogContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.Info,
+                    imageVector = CantaIcons.Info,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
@@ -349,7 +347,7 @@ internal fun RequirementItem(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Icon(
-            imageVector = if (isCompleted) Icons.Default.Check else Icons.Default.Circle,
+            imageVector = if (isCompleted) CantaIcons.Check else CantaIcons.Circle,
             contentDescription = null,
             tint = if (isCompleted) GreenOk else Orange,
             modifier = Modifier.size(16.dp)
@@ -368,7 +366,7 @@ internal fun RequirementItem(
         if (!isCompleted) {
             IconButton(onClick = onActionClick, modifier = Modifier.size(32.dp)) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Default.ArrowForward,
+                    imageVector = CantaIcons.ArrowForward,
                     contentDescription = stringResource(Res.string.take_action),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)

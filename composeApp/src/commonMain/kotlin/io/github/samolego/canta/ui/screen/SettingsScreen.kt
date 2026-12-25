@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -27,25 +29,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -285,7 +268,7 @@ fun SettingsScreen(
                             SwitchSettingsItem(
                                 title = stringResource(Res.string.root_mode_title),
                                 description = rootDescription,
-                                icon = Icons.Default.Terminal,
+                                icon = CantaIcons.Terminal,
                                 iconTint = Color(0xFF10B981),
                                 position = privPos("root"),
                                 checked = rootModeEnabled && rootStatus == PrivilegeStatus.ACTIVE,
@@ -311,7 +294,7 @@ fun SettingsScreen(
                             SwitchSettingsItem(
                                 title = stringResource(Res.string.shizuku_mode_title),
                                 description = shizukuDescription,
-                                icon = Icons.Default.Bolt,
+                                icon = CantaIcons.Bolt,
                                 iconTint = Color(0xFF3B82F6),
                                 position = privPos("shizuku"),
                                 checked = shizukuModeEnabled && shizukuStatus == PrivilegeStatus.ACTIVE,
@@ -337,7 +320,7 @@ fun SettingsScreen(
                             SwitchSettingsItem(
                                 title = stringResource(Res.string.dhizuku_setting_title),
                                 description = dhizukuDescription,
-                                icon = Icons.Default.Security,
+                                icon = CantaIcons.Security,
                                 iconTint = Color(0xFF6366F1),
                                 position = privPos("dhizuku"),
                                 checked = dhizukuModeEnabled && dhizukuStatus == PrivilegeStatus.ACTIVE,
@@ -375,7 +358,7 @@ fun SettingsScreen(
                         SwitchSettingsItem(
                             title = stringResource(Res.string.auto_update_bloat_list),
                             description = stringResource(Res.string.auto_update_bloat_list_description),
-                            icon = Icons.Default.Update,
+                            icon = CantaIcons.Update,
                             iconTint = Color(0xFF3B82F6),
                             position = SettingRowPosition.MIDDLE,
                             checked = autoUpdateBloatList,
@@ -385,7 +368,7 @@ fun SettingsScreen(
                         SwitchSettingsItem(
                             title = stringResource(Res.string.require_auth_setting),
                             description = stringResource(Res.string.require_auth_setting_desc),
-                            icon = Icons.Default.Lock,
+                            icon = CantaIcons.Lock,
                             iconTint = Color(0xFFEF4444),
                             position = SettingRowPosition.BOTTOM,
                             checked = authEnabled,
@@ -404,13 +387,13 @@ fun SettingsScreen(
                         SettingsItem(
                             title = stringResource(Res.string.telemetry_cleaner_title),
                             description = stringResource(Res.string.telemetry_cleaner_desc),
-                            icon = Icons.Default.CleaningServices,
+                            icon = CantaIcons.CleaningServices,
                             iconTint = Color(0xFF0EA5E9),
                             position = SettingRowPosition.SINGLE,
                             onClick = onNavigateToTelemetryCleaner,
                             trailing = {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    imageVector = CantaIcons.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                     modifier = Modifier.size(20.dp),
@@ -434,7 +417,7 @@ fun SettingsScreen(
                         SettingsItem(
                             title = stringResource(Res.string.advanced_settings),
                             description = stringResource(Res.string.click_to_expand),
-                            icon = Icons.Default.Settings,
+                            icon = CantaIcons.Settings,
                             iconTint = Color(0xFF64748B),
                             position = if (advancedSettingsExpanded) SettingRowPosition.TOP else SettingRowPosition.SINGLE,
                             onClick = { advancedSettingsExpanded = !advancedSettingsExpanded },
@@ -457,7 +440,7 @@ fun SettingsScreen(
                                 SwitchSettingsItem(
                                     title = stringResource(Res.string.allow_unsafe_selections),
                                     description = stringResource(Res.string.allow_unsafe_uninstalls_description),
-                                    icon = Icons.Default.Close,
+                                    icon = CantaIcons.Close,
                                     iconTint = Color(0xFFEF4444),
                                     position = SettingRowPosition.MIDDLE,
                                     checked = allowUnsafe,
@@ -467,7 +450,7 @@ fun SettingsScreen(
                                 SettingsTextItem(
                                     title = stringResource(Res.string.bloat_list_url),
                                     description = stringResource(Res.string.bloat_list_url_description),
-                                    icon = Icons.Default.Link,
+                                    icon = CantaIcons.Link,
                                     iconTint = MaterialTheme.colorScheme.primary,
                                     position = SettingRowPosition.MIDDLE,
                                     keyboardType = KeyboardType.Uri,
@@ -478,7 +461,7 @@ fun SettingsScreen(
                                 SettingsTextItem(
                                     title = stringResource(Res.string.commits_url),
                                     description = stringResource(Res.string.commits_url_description),
-                                    icon = Icons.Default.Link,
+                                    icon = CantaIcons.Link,
                                     iconTint = MaterialTheme.colorScheme.primary,
                                     position = SettingRowPosition.BOTTOM,
                                     keyboardType = KeyboardType.Uri,
@@ -496,13 +479,13 @@ fun SettingsScreen(
                         SettingsItem(
                             title = stringResource(Res.string.about_title),
                             description = stringResource(Res.string.about_subtitle, BuildInfo.VERSION_NAME),
-                            icon = Icons.Default.Info,
+                            icon = CantaIcons.Info,
                             iconTint = MaterialTheme.colorScheme.primary,
                             position = SettingRowPosition.SINGLE,
                             onClick = onNavigateToAbout,
                             trailing = {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    imageVector = CantaIcons.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                     modifier = Modifier.size(20.dp),
@@ -590,8 +573,8 @@ fun SettingsScreen(
                 backdrop = activeBackdrop,
                 width = 236.dp,
                 entries = listOf(
-                    AppUiStyle.LIQUID_GLASS to (Icons.Default.AutoAwesome to uiStyleGlassLabel),
-                    AppUiStyle.MATERIAL_EXPRESSIVE to (Icons.Default.Palette to uiStyleExpressiveLabel),
+                    AppUiStyle.LIQUID_GLASS to (CantaIcons.AutoAwesome to uiStyleGlassLabel),
+                    AppUiStyle.MATERIAL_EXPRESSIVE to (CantaIcons.Palette to uiStyleExpressiveLabel),
                 ).mapIndexed { index, (style, iconAndLabel) ->
                     val isSelected = style == uiStyle
                     GlassSlidingMenuEntry(
@@ -606,7 +589,7 @@ fun SettingsScreen(
                             icon = iconAndLabel.first,
                             label = iconAndLabel.second,
                             isHovered = isHovered,
-                            trailingIcon = if (isSelected) Icons.Default.Check else null,
+                            trailingIcon = if (isSelected) CantaIcons.Check else null,
                         )
                     }
                 },
@@ -621,9 +604,9 @@ fun SettingsScreen(
                 backdrop = activeBackdrop,
                 width = 196.dp,
                 entries = listOf(
-                    AppThemeMode.SYSTEM to (Icons.Default.BrightnessAuto to themeSystemLabel),
-                    AppThemeMode.LIGHT to (Icons.Default.LightMode to themeLightLabel),
-                    AppThemeMode.DARK to (Icons.Default.DarkMode to themeDarkLabel),
+                    AppThemeMode.SYSTEM to (CantaIcons.BrightnessAuto to themeSystemLabel),
+                    AppThemeMode.LIGHT to (CantaIcons.LightMode to themeLightLabel),
+                    AppThemeMode.DARK to (CantaIcons.DarkMode to themeDarkLabel),
                 ).mapIndexed { index, (mode, iconAndLabel) ->
                     val isSelected = mode == themeMode
                     GlassSlidingMenuEntry(
@@ -638,7 +621,7 @@ fun SettingsScreen(
                             icon = iconAndLabel.first,
                             label = iconAndLabel.second,
                             isHovered = isHovered,
-                            trailingIcon = if (isSelected) Icons.Default.Check else null,
+                            trailingIcon = if (isSelected) CantaIcons.Check else null,
                         )
                     }
                 },
@@ -661,10 +644,10 @@ fun SettingsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = Icons.Default.AccountCircle,
+                                icon = CantaIcons.AccountCircle,
                                 label = user.label(),
                                 isHovered = isHovered,
-                                trailingIcon = if (isSelected) Icons.Default.Check else null,
+                                trailingIcon = if (isSelected) CantaIcons.Check else null,
                             )
                         }
                     },
@@ -715,7 +698,7 @@ private fun SettingValueTrailing(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = CantaIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.size(18.dp),
@@ -733,8 +716,8 @@ private fun UiStyleItem(
 ) {
     var menuAnchor by remember { mutableStateOf(Offset.Zero) }
     val icon = when (selectedStyle) {
-        AppUiStyle.LIQUID_GLASS -> Icons.Default.AutoAwesome
-        AppUiStyle.MATERIAL_EXPRESSIVE -> Icons.Default.Palette
+        AppUiStyle.LIQUID_GLASS -> CantaIcons.AutoAwesome
+        AppUiStyle.MATERIAL_EXPRESSIVE -> CantaIcons.Palette
     }
     SettingsItem(
         title = stringResource(Res.string.ui_style_title),
@@ -773,9 +756,9 @@ private fun ThemeModeItem(
 ) {
     var menuAnchor by remember { mutableStateOf(Offset.Zero) }
     val icon = when (selectedMode) {
-        AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-        AppThemeMode.LIGHT -> Icons.Default.LightMode
-        AppThemeMode.DARK -> Icons.Default.DarkMode
+        AppThemeMode.SYSTEM -> CantaIcons.BrightnessAuto
+        AppThemeMode.LIGHT -> CantaIcons.LightMode
+        AppThemeMode.DARK -> CantaIcons.DarkMode
     }
     SettingsItem(
         title = stringResource(Res.string.theme_mode_title),
@@ -808,7 +791,7 @@ private fun DeviceUserItem(
     SettingsItem(
         title = stringResource(Res.string.device_user),
         description = stringResource(Res.string.device_user_description),
-        icon = Icons.Default.AccountCircle,
+        icon = CantaIcons.AccountCircle,
         iconTint = Color(0xFF0EA5E9),
         position = position,
         onClick = { onOpenMenu(menuAnchor) },

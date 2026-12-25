@@ -1,9 +1,12 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,24 +43,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -181,6 +166,7 @@ import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
+import io.github.samolego.canta.ui.component.progressiveScrollEdgeFade
 import io.github.samolego.canta.ui.dialog.preset.ImportPresetDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetCreateDialog
 import io.github.samolego.canta.ui.dialog.preset.PresetEditDialog
@@ -399,7 +385,7 @@ fun PresetsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = Icons.Default.Apps,
+                                icon = CantaIcons.Apps,
                                 label = overviewLabel,
                                 isHovered = isHovered,
                             )
@@ -420,7 +406,7 @@ fun PresetsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = Icons.Default.Edit,
+                                icon = CantaIcons.Edit,
                                 label = editLabel,
                                 isHovered = isHovered,
                             )
@@ -435,7 +421,7 @@ fun PresetsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = Icons.Default.Add,
+                                icon = CantaIcons.Add,
                                 label = addAppsLabel,
                                 isHovered = isHovered,
                             )
@@ -450,7 +436,7 @@ fun PresetsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = Icons.Default.Share,
+                                icon = CantaIcons.Share,
                                 label = shareLabel,
                                 isHovered = isHovered,
                             )
@@ -477,7 +463,7 @@ fun PresetsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = Icons.Default.Delete,
+                                icon = CantaIcons.Delete,
                                 label = deleteLabel,
                                 isHovered = isHovered,
                                 isDestructive = true,
@@ -607,7 +593,7 @@ private fun ApplyPresetDiffDialog(
             buttons = {
                 LiquidDialogButton(
                     text = stringResource(Res.string.close),
-                    icon = Icons.Default.Close,
+                    icon = CantaIcons.Close,
                     tone = LiquidButtonTone.Neutral,
                     height = 44.dp,
                     onClick = onDismiss,
@@ -620,7 +606,7 @@ private fun ApplyPresetDiffDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.CheckCircle,
+                        imageVector = CantaIcons.CheckCircle,
                         contentDescription = null,
                         tint = GreenOk,
                         modifier = Modifier.size(22.dp),
@@ -654,18 +640,30 @@ private fun ApplyPresetDiffDialog(
     val edgeTint = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else if (isDark) {
-        Color(0xFF1C1C1E)
+        Color(0xFF262628)
     } else {
-        Color(0xFFFAF9FC)
+        Color(0xFFFFFFFF)
     }
     val activeDiffBackdrop = if (isExpressive) {
-        null
-    } else {
         rememberLayerBackdrop {
             drawRect(edgeTint)
             drawContent()
         }
+    } else {
+        rememberLayerBackdrop {
+            drawContent()
+        }
     }
+    val diffTopEdgeAlpha by animateFloatAsState(
+        targetValue = if (showDiffTopBlur) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "diffTopEdgeAlpha",
+    )
+    val diffBottomEdgeAlpha by animateFloatAsState(
+        targetValue = if (showDiffBottomBlur) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "diffBottomEdgeAlpha",
+    )
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -691,22 +689,38 @@ private fun ApplyPresetDiffDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dialogBodyHeight)
-                        .then(if (activeDiffBackdrop != null) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
-                ) {
-                    LazyVerticalGrid(
-                        state = diffListState,
-                        columns = if (useTwoColumns) GridCells.Adaptive(minSize = 250.dp) else GridCells.Fixed(1),
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = topHeaderHeight + 8.dp,
-                            bottom = 82.dp,
+                        .then(
+                            if (!isExpressive) {
+                                Modifier.progressiveScrollEdgeFade(
+                                    topEdgeAlpha = diffTopEdgeAlpha,
+                                    bottomEdgeAlpha = diffBottomEdgeAlpha,
+                                    topFadeHeight = topHeaderHeight,
+                                    bottomFadeHeight = 82.dp,
+                                )
+                            } else {
+                                Modifier
+                            }
                         ),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(activeDiffBackdrop),
                     ) {
-                        items(report.diffs, key = { it.packageName }) { diff ->
+                        LazyVerticalGrid(
+                            state = diffListState,
+                            columns = if (useTwoColumns) GridCells.Adaptive(minSize = 250.dp) else GridCells.Fixed(1),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = topHeaderHeight + 8.dp,
+                                bottom = 82.dp,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(report.diffs, key = { it.packageName }) { diff ->
                         val info = appsByPackage[diff.packageName]
                         val isChecked = diff.packageName in selectedPackages
                         val targetStyle = diff.targetAction.modeStyle(isDark)
@@ -757,7 +771,7 @@ private fun ApplyPresetDiffDialog(
                                         )
                                     } else {
                                         Icon(
-                                            imageVector = Icons.Default.Android,
+                                            imageVector = CantaIcons.Android,
                                             contentDescription = diff.packageName,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                             modifier = Modifier.size(32.dp),
@@ -805,6 +819,7 @@ private fun ApplyPresetDiffDialog(
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -878,11 +893,11 @@ private fun ApplyPresetDiffDialog(
             ) {
                 LiquidActionPill(
                     label = stringResource(Res.string.cancel),
-                    icon = Icons.Default.Close,
+                    icon = CantaIcons.Close,
                     isOperating = false,
                     tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    backdrop = activeDiffBackdrop,
+                    backdrop = if (isExpressive) null else activeDiffBackdrop,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
                     onClick = onDismiss,
@@ -891,11 +906,11 @@ private fun ApplyPresetDiffDialog(
 
                 LiquidActionPill(
                     label = stringResource(Res.string.preset_apply_now_count, checkedDiffs.size),
-                    icon = Icons.Default.Check,
+                    icon = CantaIcons.Check,
                     isOperating = checkedDiffs.isEmpty(),
                     tint = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    backdrop = activeDiffBackdrop,
+                    backdrop = if (isExpressive) null else activeDiffBackdrop,
                     surfaceAlpha = if (checkedDiffs.isNotEmpty()) 1f else 0.45f,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
@@ -1012,18 +1027,32 @@ private fun PresetOverviewDialog(
     val edgeTint = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else if (isDark) {
-        Color(0xFF1C1C1E)
+        Color(0xFF262628)
     } else {
-        Color(0xFFFAF9FC)
+        Color(0xFFFFFFFF)
     }
     val activeOverviewBackdrop = if (isExpressive) {
-        null
-    } else {
         rememberLayerBackdrop {
             drawRect(edgeTint)
             drawContent()
         }
+    } else {
+        rememberLayerBackdrop {
+            drawContent()
+        }
     }
+    val showOverviewTopBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
+    val showOverviewBottomBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
+    val overviewTopEdgeAlpha by animateFloatAsState(
+        targetValue = if (filteredPackages.isNotEmpty() && showOverviewTopBlur) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "overviewTopEdgeAlpha",
+    )
+    val overviewBottomEdgeAlpha by animateFloatAsState(
+        targetValue = if (filteredPackages.isNotEmpty() && showOverviewBottomBlur) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "overviewBottomEdgeAlpha",
+    )
 
     val itemCountForHeight = if (searchActive) sortedPackages.size.coerceAtLeast(3) else filteredPackages.size.coerceAtLeast(1)
 
@@ -1052,9 +1081,25 @@ private fun PresetOverviewDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(dialogBodyHeight)
-                        .then(if (activeOverviewBackdrop != null) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
+                        .then(
+                            if (!isExpressive) {
+                                Modifier.progressiveScrollEdgeFade(
+                                    topEdgeAlpha = overviewTopEdgeAlpha,
+                                    bottomEdgeAlpha = overviewBottomEdgeAlpha,
+                                    topFadeHeight = topHeaderHeight,
+                                    bottomFadeHeight = 82.dp,
+                                )
+                            } else {
+                                Modifier
+                            }
+                        ),
                 ) {
-                    if (filteredPackages.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(activeOverviewBackdrop),
+                    ) {
+                        if (filteredPackages.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1136,7 +1181,7 @@ private fun PresetOverviewDialog(
                                             )
                                         } else {
                                             Icon(
-                                                imageVector = Icons.Default.Android,
+                                                imageVector = CantaIcons.Android,
                                                 contentDescription = pkg,
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                                                 modifier = Modifier.size(32.dp),
@@ -1190,9 +1235,8 @@ private fun PresetOverviewDialog(
                     }
                 }
             }
+            }
 
-            val showOverviewTopBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
-            val showOverviewBottomBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
             ProgressiveEdgeBlur(
                 backdrop = activeOverviewBackdrop,
                 isTop = true,
@@ -1258,7 +1302,7 @@ private fun PresetOverviewDialog(
                                 )
                             }
                             LiquidGlassFab(
-                                icon = Icons.Default.Search,
+                                icon = CantaIcons.Search,
                                 contentDescription = stringResource(Res.string.search),
                                 backdrop = activeOverviewBackdrop,
                                 size = 42.dp,
@@ -1362,7 +1406,7 @@ private fun PresetOverviewDialog(
                                 .then(searchChildAlpha),
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                imageVector = CantaIcons.ArrowBack,
                                 contentDescription = stringResource(Res.string.close),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp),
@@ -1405,7 +1449,7 @@ private fun PresetOverviewDialog(
                                     .then(searchChildAlpha),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Clear,
+                                    imageVector = CantaIcons.Clear,
                                     contentDescription = stringResource(Res.string.clear_search),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
@@ -1431,11 +1475,11 @@ private fun PresetOverviewDialog(
                     val displayCount = if (selectedForRemoval.isNotEmpty()) selectedForRemoval.size else lastRemoveCount
                     LiquidActionPill(
                         label = stringResource(Res.string.preset_remove_count, displayCount),
-                        icon = Icons.Default.Delete,
+                        icon = CantaIcons.Delete,
                         isOperating = false,
                         tint = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        backdrop = activeOverviewBackdrop,
+                        backdrop = if (isExpressive) null else activeOverviewBackdrop,
                         surfaceAlpha = deleteProgress,
                         height = 44.dp,
                         horizontalPadding = 16.dp,
@@ -1454,11 +1498,11 @@ private fun PresetOverviewDialog(
 
                 LiquidActionPill(
                     label = stringResource(Res.string.close),
-                    icon = Icons.Default.Close,
+                    icon = CantaIcons.Close,
                     isOperating = false,
                     tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    backdrop = activeOverviewBackdrop,
+                    backdrop = if (isExpressive) null else activeOverviewBackdrop,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
                     maxDragOffset = 10.dp,
@@ -1526,7 +1570,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Settings,
+                                imageVector = CantaIcons.Settings,
                                 contentDescription = stringResource(Res.string.presets),
                                 modifier = Modifier.size(36.dp),
                                 tint = MaterialTheme.colorScheme.primary
@@ -1554,7 +1598,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
                 ) {
                     LiquidDialogButton(
                         text = stringResource(Res.string.create_preset),
-                        icon = Icons.Default.Add,
+                        icon = CantaIcons.Add,
                         tone = LiquidButtonTone.Primary,
                         height = 46.dp,
                         backdrop = null,
@@ -1563,7 +1607,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
                     )
                     LiquidDialogButton(
                         text = stringResource(Res.string.import_preset),
-                        icon = Icons.Default.Download,
+                        icon = CantaIcons.Download,
                         tone = LiquidButtonTone.Neutral,
                         height = 46.dp,
                         backdrop = null,
@@ -1585,7 +1629,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Settings,
+                            imageVector = CantaIcons.Settings,
                             contentDescription = stringResource(Res.string.presets),
                             modifier = Modifier.size(40.dp),
                             tint = MaterialTheme.colorScheme.primary
@@ -1615,7 +1659,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     LiquidDialogButton(
                         text = stringResource(Res.string.create_preset),
-                        icon = Icons.Default.Add,
+                        icon = CantaIcons.Add,
                         tone = LiquidButtonTone.Primary,
                         height = 46.dp,
                         backdrop = null,
@@ -1625,7 +1669,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
 
                     LiquidDialogButton(
                         text = stringResource(Res.string.import_preset),
-                        icon = Icons.Default.Download,
+                        icon = CantaIcons.Download,
                         tone = LiquidButtonTone.Neutral,
                         height = 46.dp,
                         backdrop = null,
@@ -1704,7 +1748,7 @@ private fun PresetCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.Apps,
+                            CantaIcons.Apps,
                             contentDescription = stringResource(Res.string.selected_apps),
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1717,7 +1761,7 @@ private fun PresetCard(
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Icon(
-                            Icons.Default.Schedule,
+                            CantaIcons.Schedule,
                             contentDescription = null,
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1756,7 +1800,7 @@ private fun PresetCard(
                 }
 
                 LiquidGlassFab(
-                    icon = Icons.Default.MoreVert,
+                    icon = CantaIcons.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
                     backdrop = null,
                     size = 40.dp,
@@ -1775,7 +1819,7 @@ private fun PresetCard(
 
             LiquidDialogButton(
                 text = stringResource(Res.string.apply_preset),
-                icon = Icons.Default.PlayArrow,
+                icon = CantaIcons.PlayArrow,
                 tone = LiquidButtonTone.Primary,
                 height = 46.dp,
                 backdrop = null,

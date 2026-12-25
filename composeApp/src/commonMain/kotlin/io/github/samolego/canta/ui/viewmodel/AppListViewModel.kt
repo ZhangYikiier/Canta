@@ -112,11 +112,7 @@ class AppListViewModel(
 
     fun iconForPackage(packageName: String): ImageBitmap? {
         val cached = _appIcons[packageName]
-        if (cached != null) {
-            iconAccessOrder.remove(packageName)
-            iconAccessOrder.add(packageName)
-            return cached
-        }
+        if (cached != null) return cached
         if (cantaHandler.supportsOnDemandIcons &&
             packageName !in missingIconPackages &&
             inFlightIconLoads.add(packageName)
@@ -228,6 +224,7 @@ class AppListViewModel(
                 }
             }
             applyBloatData(bloatDeferred.await())
+            bloatRepository.retainOnly(all.mapTo(HashSet(all.size)) { it.packageName })
             LogUtils.i(TAG, "已加载特殊标志，耗时 ${currentTimeMillis() - badgesStart}ms")
         } finally {
             isLoading = false

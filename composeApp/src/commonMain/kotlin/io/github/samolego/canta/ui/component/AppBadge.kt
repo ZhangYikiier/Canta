@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,11 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DisabledByDefault
-import androidx.compose.material.icons.filled.PauseCircle
-import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,7 +64,7 @@ fun HiddenBadge() {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     AppBadgeContent(
         label = stringResource(Res.string.badge_hidden),
-        icon = Icons.Default.VisibilityOff,
+        icon = CantaIcons.VisibilityOff,
         color = if (isExpressive) MaterialTheme.colorScheme.error else Color(0xFF8B5CF6),
     )
 }
@@ -77,7 +74,7 @@ fun DisabledBadge() {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     AppBadgeContent(
         label = stringResource(Res.string.badge_disabled),
-        icon = Icons.Default.DisabledByDefault,
+        icon = CantaIcons.DisabledByDefault,
         color = if (isExpressive) MaterialTheme.colorScheme.tertiary else Color(0xFFD97706),
     )
 }
@@ -87,7 +84,7 @@ fun SuspendedBadge() {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     AppBadgeContent(
         label = stringResource(Res.string.badge_suspended),
-        icon = Icons.Default.PauseCircle,
+        icon = CantaIcons.PauseCircle,
         color = if (isExpressive) MaterialTheme.colorScheme.secondary else Color(0xFF0284C7),
     )
 }
@@ -97,7 +94,7 @@ fun CantaBadge() {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     AppBadgeContent(
         label = APP_NAME.uppercase(),
-        icon = Icons.Default.RestoreFromTrash,
+        icon = CantaIcons.RestoreFromTrash,
         color = if (isExpressive) Color(0xFFD32F2F) else Color(0xFFE53935),
     )
 }

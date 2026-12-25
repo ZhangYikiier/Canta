@@ -49,4 +49,21 @@ class FileAppStorageTest {
         assertEquals(20, reloaded.state.value.latestBloatCommitHash.length)
         assertTrue(directory.list()!!.none { it.endsWith(".tmp") })
     }
+
+    @Test
+    fun compressesAndReadsBackGzipAndLegacyPlaintext() = runTest {
+        val file = directory.resolve("bloat_list.json")
+        val sample = """{"com.example.app":{"description":"${"test ".repeat(200)}","removal":"Recommended"}}"""
+        val sampleBytes = sample.encodeToByteArray()
+
+        // Legacy uncompressed file is readable even when compress = true.
+        file.writeBytes(sampleBytes)
+        val compressedStorage = FileAppStorage(file, compress = true)
+        assertContentEquals(sampleBytes, compressedStorage.read())
+
+        // Subsequent writes store GZIP bytes smaller than raw text and round-trip cleanly.
+        compressedStorage.write(sampleBytes)
+        assertTrue(file.length() < sampleBytes.size / 2, "expected significant GZIP compression")
+        assertContentEquals(sampleBytes, compressedStorage.read())
+    }
 }

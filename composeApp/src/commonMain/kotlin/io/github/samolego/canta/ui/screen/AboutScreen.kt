@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,12 +29,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -232,7 +228,7 @@ fun AboutScreen(
                 val menuGroup: @Composable () -> Unit = {
                     val chevron: @Composable () -> Unit = {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            imageVector = CantaIcons.KeyboardArrowRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                             modifier = Modifier.size(20.dp),
@@ -242,7 +238,7 @@ fun AboutScreen(
                         SettingsItem(
                             title = stringResource(Res.string.about_project_url),
                             description = CANTANEO_PROJECT_URL,
-                            icon = Icons.Default.Code,
+                            icon = CantaIcons.Code,
                             iconTint = MaterialTheme.colorScheme.primary,
                             position = SettingRowPosition.TOP,
                             onClick = { platform.openUrl(CANTANEO_PROJECT_URL) },
@@ -252,7 +248,7 @@ fun AboutScreen(
                         SettingsItem(
                             title = stringResource(Res.string.about_disclaimer),
                             description = stringResource(Res.string.about_disclaimer_desc),
-                            icon = Icons.Default.Warning,
+                            icon = CantaIcons.Warning,
                             iconTint = Color(0xFFF59E0B),
                             position = SettingRowPosition.MIDDLE,
                             onClick = { showDisclaimerDialog = true },
@@ -262,7 +258,7 @@ fun AboutScreen(
                         SettingsItem(
                             title = stringResource(Res.string.about_open_source),
                             description = stringResource(Res.string.about_open_source_desc),
-                            icon = Icons.Default.Description,
+                            icon = CantaIcons.Description,
                             iconTint = Color(0xFF0284C7),
                             position = SettingRowPosition.MIDDLE,
                             onClick = onNavigateToLicenses,
@@ -272,7 +268,7 @@ fun AboutScreen(
                         SettingsItem(
                             title = stringResource(Res.string.about_sponsor),
                             description = stringResource(Res.string.about_sponsor_desc),
-                            icon = Icons.Default.Favorite,
+                            icon = CantaIcons.Favorite,
                             iconTint = Color(0xFFF43F5E),
                             position = SettingRowPosition.BOTTOM,
                             onClick = onNavigateToSponsor,

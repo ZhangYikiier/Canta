@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.menu
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -27,8 +29,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -204,7 +204,7 @@ fun FiltersMenu(
                                     trailingContent = if (isSelected) {
                                         {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = CantaIcons.Check,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp),

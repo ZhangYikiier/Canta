@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -21,10 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -515,7 +513,7 @@ fun SwitchSettingsItem(
                     onCheckedChange = null,
                     thumbContent = {
                         Icon(
-                            imageVector = if (checked) Icons.Default.Check else Icons.Default.Close,
+                            imageVector = if (checked) CantaIcons.Check else CantaIcons.Close,
                             contentDescription = null,
                             modifier = Modifier.size(if (checked) 14.dp else 12.dp),
                         )
@@ -550,7 +548,7 @@ fun ExpandIcon(expanded: Boolean) {
         label = "expandIconRotation",
     )
     Icon(
-        imageVector = Icons.Default.ExpandMore,
+        imageVector = CantaIcons.ExpandMore,
         contentDescription = stringResource(if (expanded) Res.string.collapse else Res.string.expand),
         modifier = Modifier.graphicsLayer { rotationZ = rotation },
     )

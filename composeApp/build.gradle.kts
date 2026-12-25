@@ -186,7 +186,6 @@ kotlin {
                 api(compose.foundation)
                 api(compose.material3)
                 api(compose.ui)
-                implementation(compose.materialIconsExtended)
                 implementation(compose.components.resources)
 
                 implementation(libs.androidx.lifecycle.viewmodel.compose)

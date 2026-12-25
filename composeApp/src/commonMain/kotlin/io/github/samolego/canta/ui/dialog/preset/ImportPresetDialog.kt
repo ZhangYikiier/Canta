@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.dialog.preset
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -7,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -95,13 +94,13 @@ fun ImportPresetDialog(
                     selected = selectedTab == ImportSource.CLIPBOARD,
                     onClick = { selectedTab = ImportSource.CLIPBOARD },
                     text = { Text(stringResource(Res.string.clipboard)) },
-                    icon = { Icon(Icons.Default.ContentPaste, contentDescription = stringResource(Res.string.clipboard)) }
+                    icon = { Icon(CantaIcons.ContentPaste, contentDescription = stringResource(Res.string.clipboard)) }
                 )
                 Tab(
                     selected = selectedTab == ImportSource.TEXT,
                     onClick = { selectedTab = ImportSource.TEXT },
                     text = { Text(stringResource(Res.string.text)) },
-                    icon = { Icon(Icons.Default.Download, contentDescription = stringResource(Res.string.text)) }
+                    icon = { Icon(CantaIcons.Download, contentDescription = stringResource(Res.string.text)) }
                 )
             }
 
@@ -120,7 +119,7 @@ fun ImportPresetDialog(
 
                         LiquidDialogButton(
                             text = stringResource(Res.string.import_preset_clipboard),
-                            icon = Icons.Default.ContentPaste,
+                            icon = CantaIcons.ContentPaste,
                             tone = LiquidButtonTone.Primary,
                             height = 46.dp,
                             modifier = Modifier.fillMaxWidth(),

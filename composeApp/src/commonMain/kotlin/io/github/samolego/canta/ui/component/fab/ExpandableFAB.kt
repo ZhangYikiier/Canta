@@ -1,13 +1,12 @@
 package io.github.samolego.canta.ui.component.fab
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -65,7 +64,7 @@ fun ExpandableFAB(
     ) {
         if (expandProgress > 0.005f) {
             LiquidGlassFab(
-                icon = Icons.Default.Download,
+                icon = CantaIcons.Download,
                 contentDescription = topDescription,
                 backdrop = backdrop,
                 size = 48.dp,
@@ -84,7 +83,7 @@ fun ExpandableFAB(
         }
 
         LiquidGlassFab(
-            icon = Icons.Default.Add,
+            icon = CantaIcons.Add,
             contentDescription = if (isExpanded) bottomDescription else expandDescription,
             backdrop = backdrop,
             size = 56.dp,

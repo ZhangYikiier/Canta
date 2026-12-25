@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.component
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -27,12 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.FilterAlt
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -201,8 +197,8 @@ fun CantaTopBar(
             LiquidInteractiveHighlight(animationScope = animationScope)
         }
         val landscapeItems = listOf(
-            Icons.Default.FilterAlt to filterLabel,
-            Icons.Default.MoreVert to moreLabel,
+            CantaIcons.FilterAlt to filterLabel,
+            CantaIcons.MoreVert to moreLabel,
         )
         val landscapeActiveIndex = when (activeMenuIndex) {
             1 -> 0
@@ -316,7 +312,7 @@ fun CantaTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Search,
+                        imageVector = CantaIcons.Search,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
@@ -357,7 +353,7 @@ fun CantaTopBar(
                     if (appListViewModel.searchQuery.isNotEmpty()) {
                         IconClickButton(
                             onClick = { appListViewModel.searchQuery = "" },
-                            icon = Icons.Default.Clear,
+                            icon = CantaIcons.Clear,
                             contentDescription = stringResource(Res.string.clear_search),
                         )
                     }
@@ -506,9 +502,9 @@ fun CantaTopBar(
                 // Right draggable 3-icon Liquid Glass capsule (Search / Filter / More).
                 TopBarDraggableActionsPill(
                     items = listOf(
-                        Icons.Default.Search to searchLabel,
-                        Icons.Default.FilterAlt to filterLabel,
-                        Icons.Default.MoreVert to moreLabel,
+                        CantaIcons.Search to searchLabel,
+                        CantaIcons.FilterAlt to filterLabel,
+                        CantaIcons.MoreVert to moreLabel,
                     ),
                     backdrop = backdrop,
                     activeMenuIndex = activeMenuIndex,
@@ -588,7 +584,7 @@ fun CantaTopBar(
                             searchActive = false
                             appListViewModel.searchQuery = ""
                         },
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        icon = CantaIcons.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
                     )
                 }
@@ -636,7 +632,7 @@ fun CantaTopBar(
                                 searchActive = false
                             }
                         },
-                        icon = Icons.Default.Clear,
+                        icon = CantaIcons.Clear,
                         contentDescription = stringResource(Res.string.clear_search),
                     )
                 }
@@ -779,7 +775,7 @@ private fun ExpressiveTopBarContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Search,
+                            imageVector = CantaIcons.Search,
                             contentDescription = null,
                             tint = if (inlineSearchFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
@@ -817,7 +813,7 @@ private fun ExpressiveTopBarContent(
                         if (appListViewModel.searchQuery.isNotEmpty()) {
                             IconClickButton(
                                 onClick = { appListViewModel.searchQuery = "" },
-                                icon = Icons.Default.Clear,
+                                icon = CantaIcons.Clear,
                                 contentDescription = stringResource(Res.string.clear_search),
                             )
                         }
@@ -830,13 +826,13 @@ private fun ExpressiveTopBarContent(
                 itemWidth = 46.dp,
                 items = listOf(
                     ExpressiveConnectedAction(
-                        icon = Icons.Default.FilterAlt,
+                        icon = CantaIcons.FilterAlt,
                         contentDescription = filterLabel,
                         active = activeMenuIndex == 1,
                         onClick = onFilterClick,
                     ),
                     ExpressiveConnectedAction(
-                        icon = Icons.Default.MoreVert,
+                        icon = CantaIcons.MoreVert,
                         contentDescription = moreLabel,
                         active = activeMenuIndex == 2,
                         onClick = onMoreClick,
@@ -907,19 +903,19 @@ private fun ExpressiveTopBarContent(
                     shadowAlpha = topRowAlpha,
                     items = listOf(
                         ExpressiveConnectedAction(
-                            icon = Icons.Default.Search,
+                            icon = CantaIcons.Search,
                             contentDescription = searchLabel,
                             active = false,
                             onClick = { onSearchActiveChange(true) },
                         ),
                         ExpressiveConnectedAction(
-                            icon = Icons.Default.FilterAlt,
+                            icon = CantaIcons.FilterAlt,
                             contentDescription = filterLabel,
                             active = activeMenuIndex == 1,
                             onClick = onFilterClick,
                         ),
                         ExpressiveConnectedAction(
-                            icon = Icons.Default.MoreVert,
+                            icon = CantaIcons.MoreVert,
                             contentDescription = moreLabel,
                             active = activeMenuIndex == 2,
                             onClick = onMoreClick,
@@ -969,7 +965,7 @@ private fun ExpressiveTopBarContent(
                             onSearchActiveChange(false)
                             appListViewModel.searchQuery = ""
                         },
-                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        icon = CantaIcons.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
                     )
                     BasicTextField(
@@ -1010,7 +1006,7 @@ private fun ExpressiveTopBarContent(
                                 onSearchActiveChange(false)
                             }
                         },
-                        icon = Icons.Default.Clear,
+                        icon = CantaIcons.Clear,
                         contentDescription = stringResource(Res.string.clear_search),
                     )
                 }

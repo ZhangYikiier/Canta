@@ -50,13 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -286,44 +280,13 @@ fun CantaDialog(
                         label = "dialogBottomEdgeAlpha",
                     )
 
-                    val scrollFadeModifier = if (!isExpressive && (topEdgeAlpha > 0.005f || bottomEdgeAlpha > 0.005f)) {
-                        Modifier
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                if (topEdgeAlpha > 0.005f) {
-                                    val topFadeH = minOf((topContentPad + 8.dp).toPx(), size.height * 0.45f)
-                                    val topBrush = Brush.verticalGradient(
-                                        0.0f to Color.Black.copy(alpha = 1f - topEdgeAlpha),
-                                        0.72f to Color.Black.copy(alpha = 1f - 0.55f * topEdgeAlpha),
-                                        1.0f to Color.Black,
-                                        startY = 0f,
-                                        endY = topFadeH,
-                                    )
-                                    drawRect(
-                                        brush = topBrush,
-                                        size = Size(size.width, topFadeH),
-                                        blendMode = BlendMode.DstIn,
-                                    )
-                                }
-                                if (bottomEdgeAlpha > 0.005f) {
-                                    val bottomFadeH = minOf((bottomContentPad + 8.dp).toPx(), size.height * 0.45f)
-                                    val startY = size.height - bottomFadeH
-                                    val bottomBrush = Brush.verticalGradient(
-                                        0.0f to Color.Black,
-                                        0.28f to Color.Black.copy(alpha = 1f - 0.55f * bottomEdgeAlpha),
-                                        1.0f to Color.Black.copy(alpha = 1f - bottomEdgeAlpha),
-                                        startY = startY,
-                                        endY = size.height,
-                                    )
-                                    drawRect(
-                                        brush = bottomBrush,
-                                        topLeft = Offset(0f, startY),
-                                        size = Size(size.width, bottomFadeH),
-                                        blendMode = BlendMode.DstIn,
-                                    )
-                                }
-                            }
+                    val scrollFadeModifier = if (!isExpressive) {
+                        Modifier.progressiveScrollEdgeFade(
+                            topEdgeAlpha = topEdgeAlpha,
+                            bottomEdgeAlpha = bottomEdgeAlpha,
+                            topFadeHeight = topContentPad + 8.dp,
+                            bottomFadeHeight = bottomContentPad + 8.dp,
+                        )
                     } else {
                         Modifier
                     }

@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.dialog
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -18,13 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DisabledByDefault
-import androidx.compose.material.icons.filled.PauseCircle
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -193,32 +188,32 @@ private fun ActionOptionRow(
 
     when (action) {
         AppAction.UNINSTALL -> {
-            icon = Icons.Default.Delete
+            icon = CantaIcons.Delete
             title = stringResource(Res.string.action_uninstall)
             description = stringResource(Res.string.action_uninstall_desc)
         }
         AppAction.HIDE -> {
-            icon = Icons.Default.VisibilityOff
+            icon = CantaIcons.VisibilityOff
             title = stringResource(Res.string.action_hide)
             description = stringResource(Res.string.action_hide_desc)
         }
         AppAction.DISABLE -> {
-            icon = Icons.Default.DisabledByDefault
+            icon = CantaIcons.DisabledByDefault
             title = stringResource(Res.string.action_disable)
             description = stringResource(Res.string.action_disable_desc)
         }
         AppAction.SUSPEND -> {
-            icon = Icons.Default.PauseCircle
+            icon = CantaIcons.PauseCircle
             title = stringResource(Res.string.action_suspend)
             description = stringResource(Res.string.action_suspend_desc)
         }
         AppAction.FREEZE -> {
-            icon = Icons.Default.AcUnit
+            icon = CantaIcons.AcUnit
             title = stringResource(Res.string.action_freeze)
             description = stringResource(Res.string.action_freeze_desc)
         }
         AppAction.UNFREEZE, AppAction.REINSTALL -> {
-            icon = Icons.Default.Restore
+            icon = CantaIcons.Restore
             title = stringResource(Res.string.action_unfreeze)
             description = stringResource(Res.string.action_unfreeze_desc)
         }

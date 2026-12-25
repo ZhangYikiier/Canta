@@ -1,9 +1,7 @@
 package io.github.samolego.canta.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.filled.AutoDelete
-import androidx.compose.material.icons.filled.DeleteForever
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.generated.resources.Res
@@ -14,9 +12,9 @@ import org.jetbrains.compose.resources.StringResource
 
 /** The three app tabs: installed apps, restricted (hidden/disabled/suspended) apps, and uninstalled apps. */
 enum class AppsType(val icon: ImageVector, val label: StringResource) {
-    INSTALLED(Icons.Default.AutoDelete, Res.string.tab_installed),
-    RESTRICTED(Icons.Default.AcUnit, Res.string.tab_restricted),
-    UNINSTALLED(Icons.Default.DeleteForever, Res.string.tab_uninstalled);
+    INSTALLED(CantaIcons.AutoDelete, Res.string.tab_installed),
+    RESTRICTED(CantaIcons.AcUnit, Res.string.tab_restricted),
+    UNINSTALLED(CantaIcons.DeleteForever, Res.string.tab_uninstalled);
 
     fun matches(app: AppInfo): Boolean = when (this) {
         INSTALLED -> !app.isUninstalled && !app.isRestricted

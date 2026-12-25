@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -26,11 +28,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.InstallMobile
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -343,7 +340,7 @@ fun MainScreen(
             val pageBackDirection = if (pageBackEdge == 0) 1f else -1f
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = AppsType.entries.size - 1,
+                beyondViewportPageCount = 1,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
@@ -710,19 +707,19 @@ fun MainScreen(
                         val (label, icon, tint, contentColor) = when (selectedAppsType) {
                             AppsType.INSTALLED -> PillStyle(
                                 label = stringResource(Res.string.fab_action_count, displayCount),
-                                icon = if (handler.supportsAppControlModes) Icons.Default.Tune else Icons.Default.Delete,
+                                icon = if (handler.supportsAppControlModes) CantaIcons.Tune else CantaIcons.Delete,
                                 tint = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
                             )
                             AppsType.RESTRICTED -> PillStyle(
                                 label = stringResource(Res.string.fab_unfreeze_count, displayCount),
-                                icon = Icons.Default.Restore,
+                                icon = CantaIcons.Restore,
                                 tint = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                             AppsType.UNINSTALLED -> PillStyle(
                                 label = stringResource(Res.string.fab_reinstall_count, displayCount),
-                                icon = Icons.Default.InstallMobile,
+                                icon = CantaIcons.InstallMobile,
                                 tint = MaterialTheme.colorScheme.tertiaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                             )

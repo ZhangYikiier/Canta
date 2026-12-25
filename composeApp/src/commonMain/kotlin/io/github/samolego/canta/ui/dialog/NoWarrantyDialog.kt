@@ -38,6 +38,7 @@ fun NoWarrantyDialog(
         title = stringResource(Res.string.disclaimer),
         dismissible = false,
         scrollable = true,
+        progressiveEdgeBlur = true,
         buttons = {
             LiquidDialogButton(
                 text = stringResource(Res.string.cancel),

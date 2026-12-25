@@ -1,7 +1,7 @@
 package io.github.samolego.canta.ui.component.fab
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Save
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,7 +23,7 @@ fun PresetEditFAB(
 ) {
     LiquidActionPill(
         label = stringResource(Res.string.save),
-        icon = Icons.Default.Save,
+        icon = CantaIcons.Save,
         isOperating = false,
         tint = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,

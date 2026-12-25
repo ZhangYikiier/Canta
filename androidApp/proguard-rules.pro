@@ -11,3 +11,9 @@
 # Dhizuku client API references hidden framework internals (e.g. ActivityThread).
 -dontwarn android.app.ActivityThread
 -dontwarn com.rosan.dhizuku.**
+
+# Strip verbose/debug Android logs from third-party libraries in release builds.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

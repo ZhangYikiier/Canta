@@ -64,6 +64,17 @@ class BloatRepository(
         memoryCache = null
     }
 
+    /** Retains only entries matching packages installed on the current device to shrink Java heap. */
+    fun retainOnly(packageNames: Set<String>) {
+        val current = memoryCache ?: return
+        if (current.size <= packageNames.size) return
+        val trimmed = HashMap<String, BloatData>(packageNames.size)
+        for (pkg in packageNames) {
+            current[pkg]?.let { trimmed[pkg] = it }
+        }
+        memoryCache = trimmed
+    }
+
     suspend fun load(): Map<String, BloatData> {
         val cached = memoryCache ?: withContext(workDispatcher) { readCache() }?.also { memoryCache = it }
         if (cached == null) {

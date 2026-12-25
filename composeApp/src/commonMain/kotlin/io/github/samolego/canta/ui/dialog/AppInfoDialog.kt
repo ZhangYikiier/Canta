@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.dialog
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -30,12 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,13 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -90,12 +80,14 @@ import io.github.samolego.canta.ui.component.DisabledBadge
 import io.github.samolego.canta.ui.component.HiddenBadge
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
+import io.github.samolego.canta.ui.component.LiquidIconButton
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.SuspendedBadge
 import io.github.samolego.canta.ui.component.SystemBadge
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.liquidGlassSurface
+import io.github.samolego.canta.ui.component.progressiveScrollEdgeFade
 import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import io.github.samolego.canta.ui.component.text.UrlText
 import io.github.samolego.canta.util.formatFileSize
@@ -120,14 +112,14 @@ fun AppInfoDialog(
             if (appInfo.isUninstalled) {
                 LiquidDialogButton(
                     text = stringResource(Res.string.close),
-                    icon = Icons.Default.Close,
+                    icon = CantaIcons.Close,
                     tone = LiquidButtonTone.Neutral,
                     onClick = onDismiss,
                 )
             } else {
                 LiquidDialogButton(
                     text = stringResource(Res.string.app_settings),
-                    icon = Icons.Default.Settings,
+                    icon = CantaIcons.Settings,
                     tone = LiquidButtonTone.Primary,
                     onClick = { scope.launch { handler.openAppDetails(appInfo.packageName) } },
                 )
@@ -276,6 +268,25 @@ fun AppInspectorPane(
         SaltGlassDefaults.DialogLightTint
     }
 
+    val edgeTint = if (isExpressive) {
+        if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+    } else if (isDark) {
+        Color(0xFF262628)
+    } else {
+        Color(0xFFFFFFFF)
+    }
+    // Single hoisted backdrop reused across app switches so AnimatedContent never holds two offscreen layers.
+    val innerInspectorBackdrop = if (isExpressive) {
+        rememberLayerBackdrop {
+            drawRect(edgeTint)
+            drawContent()
+        }
+    } else {
+        rememberLayerBackdrop {
+            drawContent()
+        }
+    }
+
     val containerContent: @Composable () -> Unit = {
         AnimatedContent(
             targetState = appInfo,
@@ -302,61 +313,13 @@ fun AppInspectorPane(
                 animationSpec = tween(durationMillis = 180),
                 label = "inspectorBottomEdgeAlpha",
             )
-            val edgeTint = if (isExpressive) {
-                if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
-            } else if (isDark) {
-                Color(0xFF262628)
-            } else {
-                Color(0xFFFFFFFF)
-            }
-            val innerInspectorBackdrop = if (isExpressive) {
-                rememberLayerBackdrop {
-                    drawRect(edgeTint)
-                    drawContent()
-                }
-            } else {
-                rememberLayerBackdrop {
-                    drawContent()
-                }
-            }
-            val scrollFadeModifier = if (!isExpressive && (topEdgeAlpha > 0.005f || bottomEdgeAlpha > 0.005f)) {
-                Modifier
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        if (topEdgeAlpha > 0.005f) {
-                            val topFadeH = minOf(42.dp.toPx(), size.height * 0.45f)
-                            val topBrush = Brush.verticalGradient(
-                                0.0f to Color.Black.copy(alpha = 1f - topEdgeAlpha),
-                                0.72f to Color.Black.copy(alpha = 1f - 0.55f * topEdgeAlpha),
-                                1.0f to Color.Black,
-                                startY = 0f,
-                                endY = topFadeH,
-                            )
-                            drawRect(
-                                brush = topBrush,
-                                size = Size(size.width, topFadeH),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                        if (bottomEdgeAlpha > 0.005f) {
-                            val bottomFadeH = minOf(68.dp.toPx(), size.height * 0.45f)
-                            val startY = size.height - bottomFadeH
-                            val bottomBrush = Brush.verticalGradient(
-                                0.0f to Color.Black,
-                                0.28f to Color.Black.copy(alpha = 1f - 0.55f * bottomEdgeAlpha),
-                                1.0f to Color.Black.copy(alpha = 1f - bottomEdgeAlpha),
-                                startY = startY,
-                                endY = size.height,
-                            )
-                            drawRect(
-                                brush = bottomBrush,
-                                topLeft = Offset(0f, startY),
-                                size = Size(size.width, bottomFadeH),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        }
-                    }
+            val scrollFadeModifier = if (!isExpressive) {
+                Modifier.progressiveScrollEdgeFade(
+                    topEdgeAlpha = topEdgeAlpha,
+                    bottomEdgeAlpha = bottomEdgeAlpha,
+                    topFadeHeight = 42.dp,
+                    bottomFadeHeight = 68.dp,
+                )
             } else {
                 Modifier
             }
@@ -375,7 +338,7 @@ fun AppInspectorPane(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(innerInspectorBackdrop),
+                            .then(if (!isExpressive || canScroll) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
                     ) {
                         Column(
                             modifier = Modifier
@@ -391,7 +354,7 @@ fun AppInspectorPane(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(end = 36.dp),
+                                    .padding(end = 40.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
@@ -470,29 +433,18 @@ fun AppInspectorPane(
                         .height(74.dp),
                 )
 
-                val closeBgColor = if (isExpressive) {
-                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
-                } else if (isDark) {
-                    Color(0xFF3A3A3C).copy(alpha = 0.65f)
-                } else {
-                    Color.White.copy(alpha = 0.78f)
-                }
-                IconButton(
+                LiquidIconButton(
+                    icon = CantaIcons.Close,
+                    contentDescription = stringResource(Res.string.close),
                     onClick = onClose,
+                    backdrop = if (isExpressive) null else innerInspectorBackdrop,
+                    size = 34.dp,
+                    iconSize = 18.dp,
+                    maxDragOffset = 8.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 10.dp, end = 10.dp)
-                        .size(32.dp)
-                        .clip(CAPSULE_SHAPE)
-                        .background(closeBgColor),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(Res.string.close),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                        .padding(top = 10.dp, end = 10.dp),
+                )
 
                 Row(
                     modifier = Modifier
@@ -503,7 +455,7 @@ fun AppInspectorPane(
                 ) {
                     LiquidDialogButton(
                         text = stringResource(if (isSelected) Res.string.inspector_selected else Res.string.inspector_select),
-                        icon = if (isSelected) Icons.Default.Check else Icons.Default.CheckBoxOutlineBlank,
+                        icon = if (isSelected) CantaIcons.Check else CantaIcons.CheckBoxOutlineBlank,
                         tone = if (isSelected) LiquidButtonTone.Primary else LiquidButtonTone.Neutral,
                         enabled = selectionEnabled,
                         height = 40.dp,
@@ -515,7 +467,7 @@ fun AppInspectorPane(
                     if (!targetApp.isUninstalled) {
                         LiquidDialogButton(
                             text = stringResource(Res.string.app_settings),
-                            icon = Icons.Default.Settings,
+                            icon = CantaIcons.Settings,
                             tone = LiquidButtonTone.Neutral,
                             height = 40.dp,
                             horizontalPadding = 12.dp,
@@ -584,7 +536,7 @@ private fun PackageNameChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Default.ContentCopy,
+            CantaIcons.ContentCopy,
             modifier = Modifier.size(13.dp),
             contentDescription = stringResource(Res.string.copy_package_name_to_clipboard),
         )

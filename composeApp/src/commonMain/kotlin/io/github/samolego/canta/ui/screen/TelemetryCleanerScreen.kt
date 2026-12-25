@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.screen
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -34,14 +36,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Update
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -437,7 +431,7 @@ fun TelemetryCleanerScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.CleaningServices,
+                                        imageVector = CantaIcons.CleaningServices,
                                         contentDescription = null,
                                         tint = Color(0xFF0EA5E9),
                                         modifier = Modifier.size(21.dp),
@@ -512,7 +506,7 @@ fun TelemetryCleanerScreen(
                                 }
                                 CompactPillButton(
                                     text = stringResource(Res.string.telemetry_rescan),
-                                    icon = Icons.Default.Update,
+                                    icon = CantaIcons.Update,
                                     isExpressive = isExpressive,
                                     isDark = isDark,
                                     onClick = {
@@ -537,7 +531,7 @@ fun TelemetryCleanerScreen(
                                         else Res.string.telemetry_action_manage,
                                         selectedPackages.size,
                                     ),
-                                    icon = if (allSelectedUninstalled) Icons.Default.Restore else Icons.Default.Bolt,
+                                    icon = if (allSelectedUninstalled) CantaIcons.Restore else CantaIcons.Bolt,
                                     tone = if (allSelectedUninstalled) LiquidButtonTone.Primary else LiquidButtonTone.Destructive,
                                     backdrop = null,
                                     onClick = triggerPrimaryAction,
@@ -696,7 +690,7 @@ fun TelemetryCleanerScreen(
                 ) {
                     LiquidDialogButton(
                         text = stringResource(Res.string.telemetry_clear_selection),
-                        icon = Icons.Default.Clear,
+                        icon = CantaIcons.Clear,
                         tone = LiquidButtonTone.Neutral,
                         backdrop = activeBackdrop,
                         onClick = {
@@ -710,7 +704,7 @@ fun TelemetryCleanerScreen(
                             else Res.string.telemetry_action_manage,
                             selectedPackages.size,
                         ),
-                        icon = if (allSelectedUninstalled) Icons.Default.Restore else Icons.Default.Bolt,
+                        icon = if (allSelectedUninstalled) CantaIcons.Restore else CantaIcons.Bolt,
                         tone = if (allSelectedUninstalled) LiquidButtonTone.Primary else LiquidButtonTone.Destructive,
                         backdrop = activeBackdrop,
                         onClick = triggerPrimaryAction,
@@ -953,7 +947,7 @@ private fun TelemetryComponentRow(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Warning,
+                                        imageVector = CantaIcons.Warning,
                                         contentDescription = null,
                                         tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
                                         modifier = Modifier.size(11.dp),
@@ -1012,7 +1006,7 @@ private fun TelemetryComponentRow(
                             modifier = Modifier.align(Alignment.End),
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Info,
+                                imageVector = CantaIcons.Info,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )

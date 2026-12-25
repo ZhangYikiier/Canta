@@ -1,5 +1,7 @@
 package io.github.samolego.canta.ui.menu
 
+import io.github.samolego.canta.ui.icon.CantaIcons
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Surface
@@ -17,11 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -145,7 +142,7 @@ fun MoreOptionsMenu(
                     },
                 ) { isHovered ->
                     GlassMenuItemContent(
-                        icon = Icons.Default.Info,
+                        icon = CantaIcons.Info,
                         label = badgeInfoLabel,
                         isHovered = isHovered,
                     )
@@ -159,7 +156,7 @@ fun MoreOptionsMenu(
                     },
                 ) { isHovered ->
                     GlassMenuItemContent(
-                        icon = Icons.Default.Description,
+                        icon = CantaIcons.Description,
                         label = logsLabel,
                         isHovered = isHovered,
                     )
@@ -173,7 +170,7 @@ fun MoreOptionsMenu(
                     },
                 ) { isHovered ->
                     GlassMenuItemContent(
-                        icon = Icons.Default.Settings,
+                        icon = CantaIcons.Settings,
                         label = settingsLabel,
                         isHovered = isHovered,
                     )
@@ -187,7 +184,7 @@ fun MoreOptionsMenu(
                     },
                 ) { isHovered ->
                     GlassMenuItemContent(
-                        icon = Icons.Default.Tune,
+                        icon = CantaIcons.Tune,
                         label = presetsLabel,
                         isHovered = isHovered,
                     )

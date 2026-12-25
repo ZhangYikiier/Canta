@@ -3,6 +3,7 @@ package io.github.samolego.canta
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +15,8 @@ class MainActivity : FragmentActivity() {
 
     private val app: CantaApplication
         get() = application as CantaApplication
+
+    private var lastFocusRefreshMs = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -57,7 +60,11 @@ class MainActivity : FragmentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
-            app.dependencies.handler.refreshPrivilegeSnapshot()
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastFocusRefreshMs >= 1_500L) {
+                lastFocusRefreshMs = now
+                app.dependencies.handler.refreshPrivilegeSnapshot()
+            }
         }
     }
 
