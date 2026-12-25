@@ -239,10 +239,10 @@ class DampedDragAnimation(
 class LiquidInteractiveHighlight(
     private val animationScope: CoroutineScope,
     private val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset },
-    private val ambientAlpha: Float = 0.03f,
+    private val ambientAlpha: Float = 0.05f,
     private val maxHighlightAlpha: Float = 0.16f,
-    private val radiusScale: Float = 1.05f,
-    private val maxRadius: Dp = 72.dp,
+    private val radiusScale: Float = 1.35f,
+    private val maxRadius: Dp = 128.dp,
 ) {
     private val pressProgressAnimationSpec = spring(0.65f, 480f, 0.001f)
     private val releaseOffsetAnimationSpec = spring(0.66f, 420f, Offset.VisibilityThreshold)
@@ -270,7 +270,7 @@ uniform float2 position;
 
 half4 main(float2 coord) {
     float dist = distance(coord, position);
-    float intensity = smoothstep(radius, 0.0, dist);
+    float intensity = smoothstep(radius, radius * 0.22, dist);
     return color * intensity;
 }"""
             )
@@ -303,7 +303,7 @@ half4 main(float2 coord) {
                     drawRect(ShaderBrush(activeShader.asComposeShader()), blendMode = BlendMode.Plus)
                 }
             } else {
-                val fallbackAlpha = (ambientAlpha + maxHighlightAlpha * 0.55f).coerceAtMost(0.14f)
+                val fallbackAlpha = (ambientAlpha + maxHighlightAlpha * 0.70f).coerceAtMost(0.18f)
                 if (fallbackAlpha > 0f) {
                     drawRect(Color.White.copy(alpha = fallbackAlpha * progress), blendMode = BlendMode.Plus)
                 }
