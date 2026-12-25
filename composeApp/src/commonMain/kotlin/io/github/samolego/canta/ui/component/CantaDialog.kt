@@ -201,7 +201,7 @@ fun CantaDialog(
                     .padding(horizontal = if (widthFraction != null) 18.dp else 28.dp, vertical = verticalMargin)
                     .then(
                         if (widthFraction != null) {
-                            Modifier.fillMaxWidth()
+                            Modifier.widthIn(max = if (isLandscape) 660.dp else 520.dp).fillMaxWidth()
                         } else {
                             Modifier.widthIn(min = 280.dp, max = 420.dp).fillMaxWidth()
                         }
@@ -235,7 +235,13 @@ fun CantaDialog(
                             )
                         )
                         .then(if (scrollable) Modifier.verticalScroll(scrollState, enabled = canScroll) else Modifier)
-                        .padding(contentPadding),
+                        .then(
+                            if (isLandscape && contentPadding >= 20.dp) {
+                                Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
+                            } else {
+                                Modifier.padding(contentPadding)
+                            }
+                        ),
                     content = cardBody,
                 )
             }

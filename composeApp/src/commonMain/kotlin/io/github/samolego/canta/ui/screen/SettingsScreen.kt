@@ -11,7 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -168,174 +171,228 @@ fun SettingsScreen(
 
     CompositionLocalProvider(LocalLiquidBackdrop provides settingsBackdrop) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
                     .layerBackdrop(settingsBackdrop),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .horizontalSafeDrawingPadding()
-                        .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
-                ) {
-            if (supportsDhizuku || deviceUsers.size > 1) {
-                SaltSectionTitle(stringResource(Res.string.settings_group_privilege))
-                SaltRoundedGroup {
-                    if (deviceUsers.size > 1) {
-                        DeviceUserItem(
-                            users = deviceUsers,
-                            selectedId = selectedUserId,
-                            onOpenMenu = { anchor ->
-                                userMenuAnchor = anchor
-                                showUserMenu = true
-                            },
-                        )
+                val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+                val hasPrivilegeGroup = supportsDhizuku || deviceUsers.size > 1
+                val groupHPad = if (isTwoColumn) 0.dp else 16.dp
+                val titleHPad = if (isTwoColumn) 8.dp else 24.dp
+
+                val privilegeSection: @Composable () -> Unit = {
+                    SaltSectionTitle(stringResource(Res.string.settings_group_privilege), horizontalPadding = titleHPad)
+                    SaltRoundedGroup(horizontalPadding = groupHPad) {
+                        if (deviceUsers.size > 1) {
+                            DeviceUserItem(
+                                users = deviceUsers,
+                                selectedId = selectedUserId,
+                                onOpenMenu = { anchor ->
+                                    userMenuAnchor = anchor
+                                    showUserMenu = true
+                                },
+                            )
+                            if (supportsDhizuku) {
+                                SaltGroupDivider()
+                            }
+                        }
                         if (supportsDhizuku) {
-                            SaltGroupDivider()
+                            val dhizukuDescription = stringResource(
+                                when (dhizukuStatus) {
+                                    PrivilegeStatus.ACTIVE -> Res.string.dhizuku_status_active
+                                    PrivilegeStatus.NOT_AUTHORIZED -> Res.string.dhizuku_status_not_authorized
+                                    PrivilegeStatus.NOT_RUNNING -> Res.string.dhizuku_status_not_running
+                                    PrivilegeStatus.NOT_AVAILABLE -> Res.string.dhizuku_status_not_available
+                                }
+                            )
+                            SettingsItem(
+                                title = stringResource(Res.string.dhizuku_setting_title),
+                                description = dhizukuDescription,
+                                icon = Icons.Default.Security,
+                                onClick = onDhizukuClick,
+                                trailing = {
+                                    if (dhizukuStatus == PrivilegeStatus.ACTIVE) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = GreenOk,
+                                        )
+                                    }
+                                },
+                            )
                         }
                     }
-                    if (supportsDhizuku) {
-                        val dhizukuDescription = stringResource(
-                            when (dhizukuStatus) {
-                                PrivilegeStatus.ACTIVE -> Res.string.dhizuku_status_active
-                                PrivilegeStatus.NOT_AUTHORIZED -> Res.string.dhizuku_status_not_authorized
-                                PrivilegeStatus.NOT_RUNNING -> Res.string.dhizuku_status_not_running
-                                PrivilegeStatus.NOT_AVAILABLE -> Res.string.dhizuku_status_not_available
-                            }
+                }
+
+                val appearanceSection: @Composable () -> Unit = {
+                    SaltSectionTitle(stringResource(Res.string.settings_group_appearance), horizontalPadding = titleHPad)
+                    SaltRoundedGroup(horizontalPadding = groupHPad) {
+                        ThemeModeItem(
+                            selectedMode = themeMode,
+                            onOpenMenu = { anchor ->
+                                showUserMenu = false
+                                themeMenuAnchor = anchor
+                                showThemeMenu = true
+                            },
                         )
-                        SettingsItem(
-                            title = stringResource(Res.string.dhizuku_setting_title),
-                            description = dhizukuDescription,
-                            icon = Icons.Default.Security,
-                            onClick = onDhizukuClick,
-                            trailing = {
-                                if (dhizukuStatus == PrivilegeStatus.ACTIVE) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = GreenOk,
-                                    )
+                        SaltGroupDivider()
+                        SwitchSettingsItem(
+                            title = stringResource(Res.string.auto_update_bloat_list),
+                            description = stringResource(Res.string.auto_update_bloat_list_description),
+                            icon = Icons.Default.Update,
+                            checked = autoUpdateBloatList,
+                            onCheckedChange = settingsViewModel::saveAutoUpdateBloatList,
+                        )
+                        SaltGroupDivider()
+                        SwitchSettingsItem(
+                            title = stringResource(Res.string.require_auth_setting),
+                            description = stringResource(Res.string.require_auth_setting_desc),
+                            icon = Icons.Default.Lock,
+                            checked = authEnabled,
+                            onCheckedChange = { enabled ->
+                                platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
+                                    settingsViewModel.saveAuthEnabled(enabled)
                                 }
                             },
                         )
                     }
                 }
-            }
 
-            SaltSectionTitle(stringResource(Res.string.settings_group_appearance))
-            SaltRoundedGroup {
-                ThemeModeItem(
-                    selectedMode = themeMode,
-                    onOpenMenu = { anchor ->
-                        showUserMenu = false
-                        themeMenuAnchor = anchor
-                        showThemeMenu = true
-                    },
-                )
-                SaltGroupDivider()
-                SwitchSettingsItem(
-                    title = stringResource(Res.string.auto_update_bloat_list),
-                    description = stringResource(Res.string.auto_update_bloat_list_description),
-                    icon = Icons.Default.Update,
-                    checked = autoUpdateBloatList,
-                    onCheckedChange = settingsViewModel::saveAutoUpdateBloatList,
-                )
-                SaltGroupDivider()
-                SwitchSettingsItem(
-                    title = stringResource(Res.string.require_auth_setting),
-                    description = stringResource(Res.string.require_auth_setting_desc),
-                    icon = Icons.Default.Lock,
-                    checked = authEnabled,
-                    onCheckedChange = { enabled ->
-                        platform.requireBiometric(title = authRequiredTitle, subtitle = authRequiredSubtitle) {
-                            settingsViewModel.saveAuthEnabled(enabled)
+                val advancedSection: @Composable () -> Unit = {
+                    SaltSectionTitle(stringResource(Res.string.settings_group_advanced), horizontalPadding = titleHPad)
+                    SaltRoundedGroup(
+                        horizontalPadding = groupHPad,
+                        modifier = Modifier.graphicsLayer {
+                            val scale = 1f - 0.03f * advancedBackProgress
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - 0.25f * advancedBackProgress
+                        },
+                    ) {
+                        SettingsItem(
+                            title = stringResource(Res.string.advanced_settings),
+                            description = stringResource(Res.string.click_to_expand),
+                            icon = Icons.Default.Settings,
+                            onClick = { advancedSettingsExpanded = !advancedSettingsExpanded },
+                            trailing = { ExpandIcon(advancedSettingsExpanded) },
+                        )
+
+                        AnimatedVisibility(
+                            visible = advancedSettingsExpanded,
+                            enter = expandVertically(
+                                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                            ) + fadeIn(),
+                            exit = shrinkVertically(
+                                animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium),
+                            ) + fadeOut(),
+                        ) {
+                            Column {
+                                SaltGroupDivider()
+                                SwitchSettingsItem(
+                                    title = stringResource(Res.string.allow_unsafe_selections),
+                                    description = stringResource(Res.string.allow_unsafe_uninstalls_description),
+                                    icon = Icons.Default.Close,
+                                    checked = allowUnsafe,
+                                    onCheckedChange = settingsViewModel::saveAllowUnsafeUninstalls,
+                                )
+                                SaltGroupDivider()
+                                SettingsTextItem(
+                                    title = stringResource(Res.string.bloat_list_url),
+                                    description = stringResource(Res.string.bloat_list_url_description),
+                                    icon = Icons.Default.Link,
+                                    keyboardType = KeyboardType.Uri,
+                                    storedValue = bloatListUrl,
+                                    onCommit = settingsViewModel::saveBloatListUrl,
+                                )
+                                SaltGroupDivider()
+                                SettingsTextItem(
+                                    title = stringResource(Res.string.commits_url),
+                                    description = stringResource(Res.string.commits_url_description),
+                                    icon = Icons.Default.Link,
+                                    keyboardType = KeyboardType.Uri,
+                                    storedValue = commitsUrl,
+                                    onCommit = settingsViewModel::saveCommitsUrl,
+                                )
+                            }
                         }
-                    },
-                )
-            }
+                    }
+                }
 
-            SaltSectionTitle(stringResource(Res.string.settings_group_advanced))
-            SaltRoundedGroup(
-                modifier = Modifier.graphicsLayer {
-                    val scale = 1f - 0.03f * advancedBackProgress
-                    scaleX = scale
-                    scaleY = scale
-                    alpha = 1f - 0.25f * advancedBackProgress
-                },
-            ) {
-                SettingsItem(
-                    title = stringResource(Res.string.advanced_settings),
-                    description = stringResource(Res.string.click_to_expand),
-                    icon = Icons.Default.Settings,
-                    onClick = { advancedSettingsExpanded = !advancedSettingsExpanded },
-                    trailing = { ExpandIcon(advancedSettingsExpanded) },
-                )
-
-                AnimatedVisibility(
-                    visible = advancedSettingsExpanded,
-                    enter = expandVertically(
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                    ) + fadeIn(),
-                    exit = shrinkVertically(
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium),
-                    ) + fadeOut(),
-                ) {
-                    Column {
-                        SaltGroupDivider()
-                        SwitchSettingsItem(
-                            title = stringResource(Res.string.allow_unsafe_selections),
-                            description = stringResource(Res.string.allow_unsafe_uninstalls_description),
-                            icon = Icons.Default.Close,
-                            checked = allowUnsafe,
-                            onCheckedChange = settingsViewModel::saveAllowUnsafeUninstalls,
+                val footerSection: @Composable () -> Unit = {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.app_version, BuildInfo.VERSION_NAME),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable(onClick = onVersionTap),
                         )
-                        SaltGroupDivider()
-                        SettingsTextItem(
-                            title = stringResource(Res.string.bloat_list_url),
-                            description = stringResource(Res.string.bloat_list_url_description),
-                            icon = Icons.Default.Link,
-                            keyboardType = KeyboardType.Uri,
-                            storedValue = bloatListUrl,
-                            onCommit = settingsViewModel::saveBloatListUrl,
-                        )
-                        SaltGroupDivider()
-                        SettingsTextItem(
-                            title = stringResource(Res.string.commits_url),
-                            description = stringResource(Res.string.commits_url_description),
-                            icon = Icons.Default.Link,
-                            keyboardType = KeyboardType.Uri,
-                            storedValue = commitsUrl,
-                            onCommit = settingsViewModel::saveCommitsUrl,
+                        Text(
+                            text = CANTA_WEBSITE,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.clickable { platform.openUrl(CANTA_WEBSITE) },
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(24.dp))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.app_version, BuildInfo.VERSION_NAME),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable(onClick = onVersionTap),
-                )
-                Text(
-                    text = CANTA_WEBSITE,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.clickable { platform.openUrl(CANTA_WEBSITE) },
-                )
-            }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .horizontalSafeDrawingPadding()
+                        .padding(
+                            top = statusBarTop + if (isTwoColumn) 60.dp else 68.dp,
+                            bottom = navBottom + if (isTwoColumn) 28.dp else 44.dp,
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (isTwoColumn) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 960.dp)
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (hasPrivilegeGroup) {
+                                    privilegeSection()
+                                    advancedSection()
+                                    footerSection()
+                                } else {
+                                    appearanceSection()
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                if (hasPrivilegeGroup) {
+                                    appearanceSection()
+                                } else {
+                                    advancedSection()
+                                    footerSection()
+                                }
+                            }
+                        }
+                    } else {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            if (hasPrivilegeGroup) {
+                                privilegeSection()
+                            }
+                            appearanceSection()
+                            advancedSection()
+                            footerSection()
+                        }
+                    }
                 }
             }
             ProgressiveEdgeBlur(

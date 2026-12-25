@@ -1,15 +1,18 @@
 package io.github.samolego.canta.ui.screen
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +21,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -64,6 +69,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.PrivilegeStatus
+import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
@@ -81,6 +87,7 @@ import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaTopBar
 import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidBottomNavBar
+import io.github.samolego.canta.ui.component.LiquidVerticalNavRail
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
@@ -89,6 +96,7 @@ import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.fab.PresetEditFAB
 import io.github.samolego.canta.ui.dialog.AppActionDialog
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
+import io.github.samolego.canta.ui.dialog.AppInspectorPane
 import io.github.samolego.canta.ui.dialog.DeviceChooserDialog
 import io.github.samolego.canta.ui.dialog.ExplainBadgesDialog
 import io.github.samolego.canta.ui.dialog.NoWarrantyDialog
@@ -152,12 +160,18 @@ fun MainScreen(
     var showFiltersMenu by remember { mutableStateOf(false) }
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
     var selectedAppForInfo by remember { mutableStateOf<AppInfo?>(null) }
+    var lastInspectedApp by remember { mutableStateOf<AppInfo?>(null) }
+
+    val inspectedApp = selectedAppForInfo?.let { sel ->
+        appListViewModel.apps.firstOrNull { it.packageName == sel.packageName } ?: sel
+    }
+    if (inspectedApp != null) {
+        lastInspectedApp = inspectedApp
+    }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val topClearance = statusBarTop + FLOATING_TOP_BAR_HEIGHT
-    val bottomClearance = navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE +
-        if (presetEditMode || appListViewModel.selectedApps.isNotEmpty() || appListViewModel.isOperating) 64.dp else 0.dp
+    val allowUnsafeUninstalls by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
 
     var selectionBackProgress by remember { mutableFloatStateOf(0f) }
     var selectionBackEdge by remember { mutableIntStateOf(0) }
@@ -165,86 +179,131 @@ fun MainScreen(
     var tabBackEdge by remember { mutableIntStateOf(0) }
     var presetEditBackProgress by remember { mutableFloatStateOf(0f) }
     var presetEditBackEdge by remember { mutableIntStateOf(0) }
-
-    val anyOverlayOpen = showFiltersMenu || showMoreOptionsMenu || selectedAppForInfo != null || mainViewModel.dialog != null
-
-    // Predictive back clears multi-selection cleanly without blocking system back when idle.
-    PlatformPredictiveBackHandler(
-        enabled = appListViewModel.selectedApps.isNotEmpty() &&
-            !appListViewModel.isOperating &&
-            !presetEditMode &&
-            !anyOverlayOpen,
-        onProgress = { progress, edge ->
-            selectionBackProgress = progress
-            selectionBackEdge = edge
-        },
-        onCancel = { selectionBackProgress = 0f },
-        onBack = {
-            selectionBackProgress = 0f
-            appListViewModel.selectedApps.clear()
-        },
-    )
-
-    // On secondary tabs with no active selection/overlay, predictive back returns to the first tab.
-    PlatformPredictiveBackHandler(
-        enabled = pagerState.currentPage > 0 &&
-            appListViewModel.selectedApps.isEmpty() &&
-            !appListViewModel.isOperating &&
-            !presetEditMode &&
-            !anyOverlayOpen,
-        onProgress = { progress, edge ->
-            tabBackProgress = progress
-            tabBackEdge = edge
-        },
-        onCancel = { tabBackProgress = 0f },
-        onBack = {
-            tabBackProgress = 0f
-            pageScrollJob?.cancel()
-            pageScrollJob = coroutineScope.launch {
-                val currentGrid = gridStates[pagerState.currentPage]
-                if (currentGrid.isScrollInProgress) {
-                    currentGrid.scrollToItem(
-                        currentGrid.firstVisibleItemIndex,
-                        currentGrid.firstVisibleItemScrollOffset,
-                    )
-                }
-                if (abs(pagerState.currentPage) > 1) {
-                    pagerState.scrollToPage(0)
-                } else {
-                    pagerState.animateScrollToPage(0)
-                }
-            }
-        },
-    )
+    var inspectorBackProgress by remember { mutableFloatStateOf(0f) }
+    var inspectorBackEdge by remember { mutableIntStateOf(0) }
 
     val currentPresetEditMode by rememberUpdatedState(presetEditMode)
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.drop(1).collect {
             appListViewModel.selectedFilter = Filter.any
+            selectedAppForInfo = null
             if (!currentPresetEditMode) {
                 appListViewModel.selectedApps.clear()
             }
         }
     }
 
-    // Pressing back during preset-add cancels edit mode and returns to Presets with live preview.
-    PlatformPredictiveBackHandler(
-        enabled = presetEditMode && !anyOverlayOpen,
-        onProgress = { progress, edge ->
-            presetEditBackProgress = progress
-            presetEditBackEdge = edge
-        },
-        onCancel = { presetEditBackProgress = 0f },
-        onBack = {
-            presetEditBackProgress = 0f
-            onPresetEditCancel()
-        },
-    )
+    val switchToTab: (Int) -> Unit = { index ->
+        pageScrollJob?.cancel()
+        pageScrollJob = coroutineScope.launch {
+            val currentGrid = gridStates[pagerState.currentPage]
+            if (currentGrid.isScrollInProgress) {
+                currentGrid.scrollToItem(
+                    currentGrid.firstVisibleItemIndex,
+                    currentGrid.firstVisibleItemScrollOffset,
+                )
+            }
+            if (abs(pagerState.currentPage - index) > 1) {
+                pagerState.scrollToPage(index)
+            } else {
+                pagerState.animateScrollToPage(index)
+            }
+        }
+    }
 
     CompositionLocalProvider(
         LocalLiquidBackdrop provides backdrop,
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            val isLandscapeLayout = maxWidth > maxHeight && maxWidth >= 600.dp
+            val useSplitInspector = isLandscapeLayout && maxWidth >= 720.dp
+            val inspectorWidth = (maxWidth * 0.38f).coerceIn(296.dp, 368.dp)
+            val railStartClearance = if (isLandscapeLayout) 94.dp else 0.dp
+            val animatedInspectorClearance by animateDpAsState(
+                targetValue = if (useSplitInspector && inspectedApp != null) inspectorWidth + 12.dp else 0.dp,
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
+                label = "inspectorClearance",
+            )
+            val currentCount = appListViewModel.selectedApps.size
+            val actionPillVisible = presetEditMode || currentCount > 0 || appListViewModel.isOperating
+            val topClearance = statusBarTop + if (isLandscapeLayout) 56.dp else FLOATING_TOP_BAR_HEIGHT
+            val bottomClearance = if (isLandscapeLayout) {
+                navBarBottom + if (actionPillVisible) 66.dp else 14.dp
+            } else {
+                navBarBottom + FLOATING_BOTTOM_NAV_CLEARANCE + if (actionPillVisible) 64.dp else 0.dp
+            }
+            val anyOverlayOpen = showFiltersMenu ||
+                showMoreOptionsMenu ||
+                inspectedApp != null ||
+                mainViewModel.dialog != null
+
+            // Predictive back dismisses the split inspector pane smoothly on wide landscape screens.
+            PlatformPredictiveBackHandler(
+                enabled = useSplitInspector &&
+                    inspectedApp != null &&
+                    !showFiltersMenu &&
+                    !showMoreOptionsMenu &&
+                    mainViewModel.dialog == null,
+                onProgress = { progress, edge ->
+                    inspectorBackProgress = progress
+                    inspectorBackEdge = edge
+                },
+                onCancel = { inspectorBackProgress = 0f },
+                onBack = {
+                    inspectorBackProgress = 0f
+                    selectedAppForInfo = null
+                },
+            )
+
+            // Predictive back clears multi-selection cleanly without blocking system back when idle.
+            PlatformPredictiveBackHandler(
+                enabled = appListViewModel.selectedApps.isNotEmpty() &&
+                    !appListViewModel.isOperating &&
+                    !presetEditMode &&
+                    !anyOverlayOpen,
+                onProgress = { progress, edge ->
+                    selectionBackProgress = progress
+                    selectionBackEdge = edge
+                },
+                onCancel = { selectionBackProgress = 0f },
+                onBack = {
+                    selectionBackProgress = 0f
+                    appListViewModel.selectedApps.clear()
+                },
+            )
+
+            // On secondary tabs with no active selection/overlay, predictive back returns to the first tab.
+            PlatformPredictiveBackHandler(
+                enabled = pagerState.currentPage > 0 &&
+                    appListViewModel.selectedApps.isEmpty() &&
+                    !appListViewModel.isOperating &&
+                    !presetEditMode &&
+                    !anyOverlayOpen,
+                onProgress = { progress, edge ->
+                    tabBackProgress = progress
+                    tabBackEdge = edge
+                },
+                onCancel = { tabBackProgress = 0f },
+                onBack = {
+                    tabBackProgress = 0f
+                    switchToTab(0)
+                },
+            )
+
+            // Pressing back during preset-add cancels edit mode and returns to Presets with live preview.
+            PlatformPredictiveBackHandler(
+                enabled = presetEditMode && !anyOverlayOpen,
+                onProgress = { progress, edge ->
+                    presetEditBackProgress = progress
+                    presetEditBackEdge = edge
+                },
+                onCancel = { presetEditBackProgress = 0f },
+                onBack = {
+                    presetEditBackProgress = 0f
+                    onPresetEditCancel()
+                },
+            )
+
             // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
             val pageBackProgress = maxOf(tabBackProgress, presetEditBackProgress)
             val pageBackEdge = if (presetEditBackProgress >= tabBackProgress) presetEditBackEdge else tabBackEdge
@@ -273,7 +332,11 @@ fun MainScreen(
                             isRefreshing = appListViewModel.isLoading,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = statusBarTop + 76.dp),
+                                .padding(
+                                    top = statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp,
+                                    start = railStartClearance,
+                                    end = animatedInspectorClearance,
+                                ),
                         )
                     },
                 ) {
@@ -286,14 +349,16 @@ fun MainScreen(
                         enableSelectAll = enableSelectAll,
                         topContentPadding = topClearance,
                         bottomContentPadding = bottomClearance,
+                        extraStartPadding = railStartClearance,
+                        extraEndPadding = animatedInspectorClearance,
+                        inspectedPackageName = if (useSplitInspector) inspectedApp?.packageName else null,
                         gridState = gridStates[page],
                         onAppClick = { selectedAppForInfo = it },
                     )
                 }
             }
 
-            // Progressive edge blur at the top & bottom (outside layerBackdrop so glass capsules stay crisp).
-            // Enabled only when the active tab can actually scroll past that edge.
+            // Progressive edge blur at the top (and bottom in portrait only).
             val activeGridState = gridStates[pagerState.currentPage]
             val showTopBlur by remember(activeGridState) {
                 derivedStateOf { activeGridState.canScrollBackward }
@@ -309,18 +374,20 @@ fun MainScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(statusBarTop + 76.dp),
+                    .height(statusBarTop + if (isLandscapeLayout) 62.dp else 76.dp),
             )
-            ProgressiveEdgeBlur(
-                backdrop = backdrop,
-                isTop = false,
-                tintColor = pageBg,
-                visible = showBottomBlur,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(navBarBottom + 88.dp),
-            )
+            if (!isLandscapeLayout) {
+                ProgressiveEdgeBlur(
+                    backdrop = backdrop,
+                    isTop = false,
+                    tintColor = pageBg,
+                    visible = showBottomBlur,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(navBarBottom + 88.dp),
+                )
+            }
 
             // Floating draggable Liquid Glass top bar.
             val anyTopMenuOpen = showFiltersMenu || showMoreOptionsMenu
@@ -354,6 +421,7 @@ fun MainScreen(
                         else -> null
                     },
                     backdrop = backdrop,
+                    isLandscape = isLandscapeLayout,
                     onTitleDoubleTap = {
                         val targetGrid = gridStates[pagerState.currentPage]
                         coroutineScope.launch {
@@ -375,7 +443,11 @@ fun MainScreen(
                     Row(
                         modifier = Modifier
                             .horizontalSafeDrawingPadding()
-                            .padding(top = 6.dp)
+                            .padding(
+                                top = 6.dp,
+                                start = railStartClearance,
+                                end = animatedInspectorClearance,
+                            )
                             .graphicsLayer {
                                 val s = lerp(0.92f, 1f, operatingProgress)
                                 scaleX = s
@@ -421,7 +493,11 @@ fun MainScreen(
                     Row(
                         modifier = Modifier
                             .horizontalSafeDrawingPadding()
-                            .padding(top = 6.dp)
+                            .padding(
+                                top = 6.dp,
+                                start = railStartClearance,
+                                end = animatedInspectorClearance,
+                            )
                             .graphicsLayer {
                                 val s = lerp(0.92f, 1f, badgeLoadingProgress)
                                 scaleX = s
@@ -478,7 +554,11 @@ fun MainScreen(
                     Row(
                         modifier = Modifier
                             .horizontalSafeDrawingPadding()
-                            .padding(top = 6.dp)
+                            .padding(
+                                top = 6.dp,
+                                start = railStartClearance,
+                                end = animatedInspectorClearance,
+                            )
                             .graphicsLayer {
                                 val s = lerp(0.92f, 1f, editBannerProgress) * (1f - 0.06f * presetEditBackProgress)
                                 scaleX = s
@@ -537,13 +617,11 @@ fun MainScreen(
                 }
             }
 
-            // Floating Liquid Glass action pill above the bottom bar.
-            val currentCount = appListViewModel.selectedApps.size
+            // Floating Liquid Glass action pill (above bottom bar in portrait, bottom-right of grid in landscape).
             var lastActionCount by remember { mutableIntStateOf(currentCount) }
             if (currentCount > 0) {
                 lastActionCount = currentCount
             }
-            val actionPillVisible = presetEditMode || currentCount > 0 || appListViewModel.isOperating
             val actionPillProgress by animateFloatAsState(
                 targetValue = if (actionPillVisible) 1f else 0f,
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
@@ -555,7 +633,10 @@ fun MainScreen(
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
                         .horizontalSafeDrawingPadding()
-                        .padding(end = 16.dp, bottom = 86.dp)
+                        .padding(
+                            end = 16.dp + animatedInspectorClearance,
+                            bottom = if (isLandscapeLayout) 14.dp else 86.dp,
+                        )
                         .graphicsLayer {
                             val s = lerp(0.86f, 1f, actionPillProgress)
                             scaleX = s
@@ -609,36 +690,79 @@ fun MainScreen(
                 }
             }
 
-            // Draggable iOS-style Liquid Glass bottom capsule navigation.
-            LiquidBottomNavBar(
-                selectedIndex = pagerState.targetPage,
-                onSelect = { index ->
-                    pageScrollJob?.cancel()
-                    pageScrollJob = coroutineScope.launch {
-                        // Stop any lingering vertical fling on the active tab so it cannot disrupt switching.
-                        val currentGrid = gridStates[pagerState.currentPage]
-                        if (currentGrid.isScrollInProgress) {
-                            currentGrid.scrollToItem(
-                                currentGrid.firstVisibleItemIndex,
-                                currentGrid.firstVisibleItemScrollOffset,
-                            )
-                        }
-                        // Non-adjacent tab jumps (e.g. 已卸载 <-> 已安装) switch deterministically
-                        // without sweeping through 已受控; adjacent tabs keep smooth slide animation.
-                        if (abs(pagerState.currentPage - index) > 1) {
-                            pagerState.scrollToPage(index)
-                        } else {
-                            pagerState.animateScrollToPage(index)
-                        }
-                    }
-                },
-                backdrop = backdrop,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .horizontalSafeDrawingPadding()
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
+            // Navigation chrome: vertical Liquid Glass rail on landscape, bottom capsule bar on portrait.
+            if (isLandscapeLayout) {
+                LiquidVerticalNavRail(
+                    selectedIndex = pagerState.targetPage,
+                    onSelect = switchToTab,
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .horizontalSafeDrawingPadding()
+                        .padding(
+                            start = 12.dp,
+                            top = statusBarTop + 48.dp,
+                            bottom = navBarBottom + 8.dp,
+                        ),
+                )
+            } else {
+                LiquidBottomNavBar(
+                    selectedIndex = pagerState.targetPage,
+                    onSelect = switchToTab,
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .horizontalSafeDrawingPadding()
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                )
+            }
+
+            // Wide landscape Master-Detail Liquid Glass side inspector pane.
+            val inspectorOpenProgress by animateFloatAsState(
+                targetValue = if (useSplitInspector && inspectedApp != null) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
+                label = "inspectorOpenProgress",
             )
+            if (useSplitInspector && inspectorOpenProgress > 0.005f && lastInspectedApp != null) {
+                val displayApp = inspectedApp ?: lastInspectedApp!!
+                val inspectorBackDir = if (inspectorBackEdge == 0) 1f else -1f
+                val inspectorAlpha = (inspectorOpenProgress * (1f - 0.45f * inspectorBackProgress)).fastCoerceIn(0f, 1f)
+                val selectionEnabled = displayApp.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls
+                AppInspectorPane(
+                    appInfo = displayApp,
+                    icon = appListViewModel.iconFor(displayApp),
+                    isSelected = displayApp.packageName in appListViewModel.selectedApps,
+                    selectionEnabled = selectionEnabled,
+                    onToggleSelect = { checked ->
+                        if (checked) {
+                            appListViewModel.selectedApps.add(displayApp.packageName)
+                        } else {
+                            appListViewModel.selectedApps.remove(displayApp.packageName)
+                        }
+                    },
+                    platform = platform,
+                    handler = handler,
+                    backdrop = backdrop,
+                    surfaceAlpha = inspectorAlpha,
+                    onClose = { selectedAppForInfo = null },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .horizontalSafeDrawingPadding()
+                        .padding(top = 56.dp, bottom = 12.dp, end = 12.dp)
+                        .width(inspectorWidth)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            val slidePx = (inspectorWidth.toPx() + 24.dp.toPx()) * (1f - inspectorOpenProgress)
+                            translationX = slidePx + inspectorBackDir * 24.dp.toPx() * inspectorBackProgress
+                            val backScale = 1f - 0.06f * inspectorBackProgress
+                            scaleX = backScale
+                            scaleY = backScale
+                        },
+                )
+            }
 
             // In-window Liquid Glass popover menus (outside layerBackdrop to prevent recursive capture).
             FiltersMenu(
@@ -656,14 +780,14 @@ fun MainScreen(
                 backdrop = backdrop,
             )
 
-            // App info & MainDialogs rendered in-window so they receive real Liquid Glass refraction.
-            selectedAppForInfo?.let { info ->
+            // On portrait or narrower landscape screens, show AppInfoDialog modally.
+            if (!useSplitInspector && inspectedApp != null) {
                 AppInfoDialog(
-                    appInfo = info,
+                    appInfo = inspectedApp,
                     platform = platform,
                     handler = handler,
                     onDismiss = { selectedAppForInfo = null },
-                    icon = appListViewModel.iconFor(info),
+                    icon = appListViewModel.iconFor(inspectedApp),
                 )
             }
 

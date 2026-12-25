@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -32,9 +33,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -274,7 +276,7 @@ fun PresetsScreen(
     val addAppsLabel = stringResource(Res.string.add_apps)
     val shareLabel = stringResource(Res.string.share)
     val deleteLabel = stringResource(Res.string.delete)
-    val presetsListState = rememberLazyListState()
+    val presetsListState = rememberLazyGridState()
     val showTopBlur by remember(presetsListState) { derivedStateOf { presetsListState.canScrollBackward } }
 
     CompositionLocalProvider(
@@ -300,8 +302,9 @@ fun PresetsScreen(
                         )
                     }
                 } else {
-                    LazyColumn(
+                    LazyVerticalGrid(
                         state = presetsListState,
+                        columns = GridCells.Adaptive(minSize = 320.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp + safeStart,
@@ -309,7 +312,8 @@ fun PresetsScreen(
                             top = statusBarTop + 72.dp,
                             bottom = navBottom + 88.dp,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(presets, key = { it.uuid }) { preset ->
                             PresetCard(
@@ -573,7 +577,7 @@ private fun ApplyPresetDiffDialog(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
-    val diffListState = rememberLazyListState()
+    val diffListState = rememberLazyGridState()
     val showDiffTopBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollBackward } }
     val showDiffBottomBlur by remember(diffListState) { derivedStateOf { diffListState.canScrollForward } }
     val selectedPackages = remember(report.preset.uuid, report.diffs) {
@@ -630,42 +634,53 @@ private fun ApplyPresetDiffDialog(
     val checkedDiffs = report.diffs.filter { it.packageName in selectedPackages }
     val needsDhizuku = checkedDiffs.any { it.targetAction == PresetAppAction.HIDE } && !dhizukuAuthorized
     val needsShizuku = checkedDiffs.any { it.targetAction == PresetAppAction.DISABLE } && !shizukuAuthorized
+    val baseTopHeaderHeight = if (needsDhizuku || needsShizuku || report.missingOnDeviceCount > 0) 114.dp else 94.dp
     val edgeTint = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFAF9FC)
     val diffListBackdrop = rememberLayerBackdrop {
         drawRect(edgeTint)
         drawContent()
     }
-    val topHeaderHeight = if (needsDhizuku || needsShizuku || report.missingOnDeviceCount > 0) 114.dp else 94.dp
-    val dialogBodyHeight = (topHeaderHeight + (report.diffs.size * 86 + 24).dp + 86.dp).coerceIn(260.dp, 540.dp)
 
     CantaDialog(
         onDismissRequest = onDismiss,
         widthFraction = WIDE_DIALOG_WIDTH,
         contentPadding = 0.dp,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(dialogBodyHeight),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val useTwoColumns = maxWidth >= 500.dp
+            val topHeaderHeight = if (useTwoColumns) {
+                if (needsDhizuku || needsShizuku || report.missingOnDeviceCount > 0) 94.dp else 80.dp
+            } else {
+                baseTopHeaderHeight
+            }
+            val estimatedRows = if (useTwoColumns) (report.diffs.size + 1) / 2 else report.diffs.size
+            val dialogBodyHeight = (topHeaderHeight + (estimatedRows * 86 + 24).dp + 86.dp)
+                .coerceIn(240.dp, if (useTwoColumns) 420.dp else 540.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(dialogBodyHeight)
-                    .layerBackdrop(diffListBackdrop),
+                    .height(dialogBodyHeight),
             ) {
-                LazyColumn(
-                    state = diffListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = topHeaderHeight + 8.dp,
-                        bottom = 82.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(dialogBodyHeight)
+                        .layerBackdrop(diffListBackdrop),
                 ) {
-                    items(report.diffs, key = { it.packageName }) { diff ->
+                    LazyVerticalGrid(
+                        state = diffListState,
+                        columns = if (useTwoColumns) GridCells.Adaptive(minSize = 250.dp) else GridCells.Fixed(1),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = topHeaderHeight + 8.dp,
+                            bottom = 82.dp,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(report.diffs, key = { it.packageName }) { diff ->
                         val info = appsByPackage[diff.packageName]
                         val isChecked = diff.packageName in selectedPackages
                         val targetStyle = diff.targetAction.modeStyle(isDark)
@@ -863,6 +878,7 @@ private fun ApplyPresetDiffDialog(
                 )
             }
         }
+        }
     }
 }
 
@@ -877,7 +893,7 @@ private fun PresetOverviewDialog(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val haptic = LocalHapticFeedback.current
-    val overviewListState = rememberLazyListState()
+    val overviewListState = rememberLazyGridState()
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val sortedPackages = remember(preset.apps, appsByPackage) {
         preset.apps.sortedBy { pkg -> (appsByPackage[pkg]?.name ?: pkg).lowercase() }
@@ -973,11 +989,6 @@ private fun PresetOverviewDialog(
     }
 
     val itemCountForHeight = if (searchActive) sortedPackages.size.coerceAtLeast(3) else filteredPackages.size.coerceAtLeast(1)
-    val dialogBodyHeight = if (preset.apps.isEmpty()) {
-        260.dp
-    } else {
-        (114.dp + (itemCountForHeight * 72 + 24).dp + 86.dp).coerceIn(280.dp, 540.dp)
-    }
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -985,47 +996,59 @@ private fun PresetOverviewDialog(
         dismissible = !searchActive && !showRemoveConfirm,
         contentPadding = 0.dp,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(dialogBodyHeight),
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val useTwoColumns = maxWidth >= 500.dp
+            val topHeaderHeight = if (useTwoColumns) 80.dp else 114.dp
+            val estimatedRows = if (useTwoColumns) (itemCountForHeight + 1) / 2 else itemCountForHeight
+            val dialogBodyHeight = if (preset.apps.isEmpty()) {
+                if (useTwoColumns) 220.dp else 260.dp
+            } else {
+                (topHeaderHeight + (estimatedRows * 72 + 24).dp + 86.dp)
+                    .coerceIn(240.dp, if (useTwoColumns) 420.dp else 540.dp)
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(dialogBodyHeight)
-                    .layerBackdrop(overviewListBackdrop),
+                    .height(dialogBodyHeight),
             ) {
-                if (filteredPackages.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 114.dp, bottom = 80.dp, start = 24.dp, end = 24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (preset.apps.isEmpty()) Res.string.preset_overview_empty
-                                else Res.string.preset_overview_no_matches
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(dialogBodyHeight)
+                        .layerBackdrop(overviewListBackdrop),
+                ) {
+                    if (filteredPackages.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = topHeaderHeight, bottom = 80.dp, start = 24.dp, end = 24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (preset.apps.isEmpty()) Res.string.preset_overview_empty
+                                    else Res.string.preset_overview_no_matches
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            state = overviewListState,
+                            columns = if (useTwoColumns) GridCells.Adaptive(minSize = 250.dp) else GridCells.Fixed(1),
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = topHeaderHeight,
+                                bottom = 82.dp,
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        state = overviewListState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = 114.dp,
-                            bottom = 82.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(filteredPackages, key = { it }) { pkg ->
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(filteredPackages, key = { it }) { pkg ->
                             val info = appsByPackage[pkg]
                             val isSelected = pkg in selectedForRemoval
                             val targetAction = preset.actionFor(pkg)
@@ -1141,7 +1164,7 @@ private fun PresetOverviewDialog(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(106.dp),
+                    .height(topHeaderHeight - 8.dp),
             )
             ProgressiveEdgeBlur(
                 backdrop = overviewListBackdrop,
@@ -1393,6 +1416,7 @@ private fun PresetOverviewDialog(
                 )
             }
         }
+        }
     }
 
     if (showRemoveConfirm) {
@@ -1429,65 +1453,136 @@ private fun PresetOverviewDialog(
 
 @Composable
 private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Unit) {
-    Column(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            modifier = Modifier.size(80.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = stringResource(Res.string.presets),
-                    modifier = Modifier.size(40.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+        val isTwoColumn = maxWidth > maxHeight && maxWidth >= 560.dp
+        if (isTwoColumn) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f, fill = false),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Surface(
+                        modifier = Modifier.size(72.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = stringResource(Res.string.presets),
+                                modifier = Modifier.size(36.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(Res.string.no_presets),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(Res.string.presets_description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Column(
+                    modifier = Modifier.width(220.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    LiquidDialogButton(
+                        text = stringResource(Res.string.create_preset),
+                        icon = Icons.Default.Add,
+                        tone = LiquidButtonTone.Primary,
+                        height = 46.dp,
+                        backdrop = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onCreateClick,
+                    )
+                    LiquidDialogButton(
+                        text = stringResource(Res.string.import_preset),
+                        icon = Icons.Default.Download,
+                        tone = LiquidButtonTone.Neutral,
+                        height = 46.dp,
+                        backdrop = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onImportClick,
+                    )
+                }
             }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = stringResource(Res.string.no_presets),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            text = stringResource(Res.string.presets_description),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            LiquidDialogButton(
-                text = stringResource(Res.string.create_preset),
-                icon = Icons.Default.Add,
-                tone = LiquidButtonTone.Primary,
-                height = 46.dp,
-                backdrop = null,
+        } else {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = onCreateClick,
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Surface(
+                    modifier = Modifier.size(80.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(Res.string.presets),
+                            modifier = Modifier.size(40.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
 
-            LiquidDialogButton(
-                text = stringResource(Res.string.import_preset),
-                icon = Icons.Default.Download,
-                tone = LiquidButtonTone.Neutral,
-                height = 46.dp,
-                backdrop = null,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onImportClick,
-            )
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Text(
+                    text = stringResource(Res.string.no_presets),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = stringResource(Res.string.presets_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LiquidDialogButton(
+                        text = stringResource(Res.string.create_preset),
+                        icon = Icons.Default.Add,
+                        tone = LiquidButtonTone.Primary,
+                        height = 46.dp,
+                        backdrop = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onCreateClick,
+                    )
+
+                    LiquidDialogButton(
+                        text = stringResource(Res.string.import_preset),
+                        icon = Icons.Default.Download,
+                        tone = LiquidButtonTone.Neutral,
+                        height = 46.dp,
+                        backdrop = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onImportClick,
+                    )
+                }
+            }
         }
     }
 }

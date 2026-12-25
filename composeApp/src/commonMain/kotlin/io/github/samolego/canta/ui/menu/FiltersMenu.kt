@@ -115,17 +115,17 @@ fun FiltersMenu(
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
     ) {
-        val isLandscape = maxWidth > maxHeight
+        val isLandscape = maxWidth > maxHeight && maxWidth >= 600.dp
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val maxMenuHeight = (maxHeight - statusBarTop - navBottom - 80.dp).coerceAtLeast(140.dp)
+        val maxMenuHeight = (maxHeight - statusBarTop - navBottom - if (isLandscape) 68.dp else 80.dp).coerceAtLeast(140.dp)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(top = 64.dp, end = 24.dp),
+                .padding(top = if (isLandscape) 56.dp else 64.dp, end = if (isLandscape) 20.dp else 24.dp),
             contentAlignment = Alignment.TopEnd,
         ) {
         run {

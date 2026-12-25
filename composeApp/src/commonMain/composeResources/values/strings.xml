@@ -242,4 +242,6 @@
     <string name="fab_action_count">操作 · %1$d</string>
     <string name="fab_unfreeze_count">解冻 · %1$d</string>
     <string name="fab_reinstall_count">重装 · %1$d</string>
+    <string name="inspector_select">勾选应用</string>
+    <string name="inspector_selected">已勾选</string>
 </resources>

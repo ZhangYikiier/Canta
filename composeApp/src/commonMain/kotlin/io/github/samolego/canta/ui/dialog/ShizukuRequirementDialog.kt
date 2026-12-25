@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.dialog
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -114,34 +115,36 @@ internal fun ShizukuRequirementDialogContent(
             )
         },
     ) {
-        Column {
-            Text(
-                text = stringResource(Res.string.shizuku_requirement_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                usbRequirementRow()
-                RequirementItem(
-                    text = stringResource(Res.string.install_shizuku),
-                    isCompleted = status != PrivilegeStatus.NOT_AVAILABLE,
-                    onActionClick = { platform.openUrl(SHIZUKU_PLAY_STORE_URL) },
+        val shizukuColumn: @Composable () -> Unit = {
+            Column {
+                Text(
+                    text = stringResource(Res.string.shizuku_requirement_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
-                RequirementItem(
-                    text = stringResource(Res.string.start_shizuku_service),
-                    isCompleted = status == PrivilegeStatus.ACTIVE || status == PrivilegeStatus.NOT_AUTHORIZED,
-                    onActionClick = { platform.openUrl(SHIZUKU_GITHUB_URL) },
-                )
-                RequirementItem(
-                    text = stringResource(Res.string.grant_shizuku_permission_to_canta),
-                    isCompleted = status == PrivilegeStatus.ACTIVE || (isAuthorized && !handler.supportsDhizuku),
-                    onActionClick = { onClose(true) },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    usbRequirementRow()
+                    RequirementItem(
+                        text = stringResource(Res.string.install_shizuku),
+                        isCompleted = status != PrivilegeStatus.NOT_AVAILABLE,
+                        onActionClick = { platform.openUrl(SHIZUKU_PLAY_STORE_URL) },
+                    )
+                    RequirementItem(
+                        text = stringResource(Res.string.start_shizuku_service),
+                        isCompleted = status == PrivilegeStatus.ACTIVE || status == PrivilegeStatus.NOT_AUTHORIZED,
+                        onActionClick = { platform.openUrl(SHIZUKU_GITHUB_URL) },
+                    )
+                    RequirementItem(
+                        text = stringResource(Res.string.grant_shizuku_permission_to_canta),
+                        isCompleted = status == PrivilegeStatus.ACTIVE || (isAuthorized && !handler.supportsDhizuku),
+                        onActionClick = { onClose(true) },
+                    )
+                }
             }
-
-            if (handler.supportsDhizuku) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+        }
+        val dhizukuColumn: @Composable () -> Unit = {
+            Column {
                 Text(
                     text = stringResource(Res.string.dhizuku_boost_section_title),
                     style = MaterialTheme.typography.titleSmall,
@@ -192,6 +195,27 @@ internal fun ShizukuRequirementDialogContent(
                             }
                         },
                     )
+                }
+            }
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            if (maxWidth >= 520.dp && handler.supportsDhizuku) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) { shizukuColumn() }
+                    Column(modifier = Modifier.weight(1f)) { dhizukuColumn() }
+                }
+            } else {
+                Column {
+                    shizukuColumn()
+                    if (handler.supportsDhizuku) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+                        dhizukuColumn()
+                    }
                 }
             }
         }

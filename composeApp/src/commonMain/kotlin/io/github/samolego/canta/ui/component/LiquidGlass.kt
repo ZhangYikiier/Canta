@@ -532,6 +532,341 @@ fun LiquidBottomNavBar(
 }
 
 /**
+ * Floating vertical Liquid Glass capsule navigation rail for landscape screens.
+ * Vertical counterpart of [LiquidBottomNavBar] using the same damped drag physics,
+ * concentric double-capsule refraction, and balanced 4-side transparent glass rim.
+ */
+@Composable
+fun LiquidVerticalNavRail(
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val tabs = AppsType.entries
+    val tabsCount = tabs.size
+    val capsuleShape = CAPSULE_SHAPE
+    val accentColor = MaterialTheme.colorScheme.primary
+    val containerColor = if (isDark) {
+        Color(0xFF161616).copy(alpha = 0.40f)
+    } else {
+        Color(0xFFFAFAFA).copy(alpha = 0.36f)
+    }
+    val inactiveIndicatorColor = if (isDark) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        Color.Black.copy(alpha = 0.08f)
+    }
+
+    val railBackdrop = rememberLayerBackdrop()
+    val density = LocalDensity.current
+    val animationScope = rememberCoroutineScope()
+    val innerPadPx = with(density) { 4.dp.toPx() }
+    val tapSlopPx = with(density) { 12.dp.toPx() }
+    val verticalExpansionPx = with(density) { 22.dp.toPx() }
+
+    var committedIndex by remember { mutableIntStateOf(selectedIndex) }
+    var slotHeightPx by remember { mutableIntStateOf(1) }
+    val currentOnSelect by rememberUpdatedState(onSelect)
+
+    fun fingerToSlot(y: Float): Float {
+        val raw = (y - innerPadPx) / slotHeightPx.toFloat() - 0.5f
+        return raw.fastCoerceIn(0f, (tabsCount - 1).toFloat())
+    }
+
+    val railDrag = remember(animationScope, tabsCount) {
+        DampedDragAnimation(
+            animationScope = animationScope,
+            initialValue = selectedIndex.toFloat(),
+            valueRange = 0f..(tabsCount - 1).toFloat(),
+            initialScale = 1f,
+            pressedScaleX = 88f / 66f,
+            pressedScaleY = 96f / 74f,
+            onDragStarted = { pos ->
+                val target = fingerToSlot(pos.y)
+                if (target.fastRoundToInt() != committedIndex) {
+                    animateToValue(target)
+                }
+            },
+            onDrag = { _, pos, _ ->
+                updateValue(fingerToSlot(pos.y))
+            },
+            onDragStopped = { totalDrag, tapPosition ->
+                val targetIndex = if (abs(totalDrag.y) < tapSlopPx) {
+                    ((tapPosition.y - innerPadPx) / slotHeightPx.toFloat())
+                        .toInt()
+                        .fastCoerceIn(0, tabsCount - 1)
+                } else {
+                    targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
+                }
+                committedIndex = targetIndex
+                animateToValue(targetIndex.toFloat())
+                currentOnSelect(targetIndex)
+            },
+        )
+    }
+
+    val interactiveHighlight = remember(animationScope, railDrag) {
+        LiquidInteractiveHighlight(
+            animationScope = animationScope,
+            position = { size, _ ->
+                Offset(
+                    size.width / 2f,
+                    innerPadPx + (railDrag.value + 0.5f) * slotHeightPx,
+                )
+            },
+        )
+    }
+
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex != committedIndex) {
+            committedIndex = selectedIndex
+            railDrag.animateToValue(selectedIndex.toFloat(), withPressPulse = true)
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .width(74.dp)
+            .height(228.dp)
+            .then(interactiveHighlight.gestureModifier)
+            .graphicsLayer {
+                val offset = interactiveHighlight.offset
+                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                translationX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                translationY = maxOffset * tanh(0.05f * offset.y / maxOffset)
+            },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val maxHeightPx = constraints.maxHeight.toFloat()
+        val computedSlotHeightPx = ((maxHeightPx - innerPadPx * 2f) / tabsCount).coerceAtLeast(1f)
+        val slotHeightDp = with(density) { computedSlotHeightPx.toDp() }
+        slotHeightPx = computedSlotHeightPx.toInt().coerceAtLeast(1)
+        railDrag.pressedScaleX = 88f / 66f
+        railDrag.pressedScaleY = 1f + (verticalExpansionPx / computedSlotHeightPx).fastCoerceIn(0.22f, 0.36f)
+
+        // Layer 1: Clear vertical refractive glass track holding the base tab items.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (backdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { capsuleShape },
+                            effects = {
+                                vibrancy()
+                                blur(3.5.dp.toPx())
+                                lens(
+                                    refractionHeight = 9.dp.toPx(),
+                                    refractionAmount = 13.dp.toPx(),
+                                    depthEffect = true,
+                                    chromaticAberration = false,
+                                )
+                            },
+                            highlight = { Highlight.Default.copy(alpha = if (isDark) 0.50f else 0.88f) },
+                            shadow = {
+                                Shadow(
+                                    radius = 18.dp,
+                                    offset = DpOffset(0.dp, 6.dp),
+                                    color = Color.Black.copy(alpha = if (isDark) 0.30f else 0.12f),
+                                )
+                            },
+                            innerShadow = {
+                                InnerShadow(
+                                    radius = 6.dp,
+                                    offset = DpOffset(0.dp, 1.dp),
+                                    color = Color.White.copy(alpha = if (isDark) 0.12f else 0.40f),
+                                    alpha = 0.7f,
+                                )
+                            },
+                            onDrawSurface = { drawRect(containerColor) },
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .clip(capsuleShape)
+                .then(interactiveHighlight.modifier)
+                .then(railDrag.modifier)
+                .padding(vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val isSelected = index == selectedIndex
+                val contentColor = MaterialTheme.colorScheme.onSurface
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clip(capsuleShape),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = null,
+                        tint = if (isSelected) accentColor else contentColor.copy(alpha = 0.78f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(tab.label),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) accentColor else contentColor.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
+        // Layer 2: Concentric 66dp inner capsule backdrop (4dp left/right step-in with Highlight.Default rim).
+        if (backdrop != null) {
+            Column(
+                modifier = Modifier
+                    .clearAndSetSemantics { }
+                    .alpha(0f)
+                    .layerBackdrop(railBackdrop)
+                    .drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { capsuleShape },
+                        effects = {
+                            val progress = railDrag.pressProgress
+                            vibrancy()
+                            blur(3.5.dp.toPx())
+                            if (progress > 0.005f) {
+                                lens(
+                                    refractionHeight = 9.dp.toPx() * progress,
+                                    refractionAmount = 13.dp.toPx() * progress,
+                                    depthEffect = true,
+                                    chromaticAberration = false,
+                                )
+                            }
+                        },
+                        highlight = { Highlight.Default.copy(alpha = railDrag.pressProgress) },
+                        onDrawSurface = { drawRect(containerColor) },
+                    )
+                    .then(interactiveHighlight.modifier)
+                    .width(66.dp)
+                    .fillMaxHeight()
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                tabs.forEach { tab ->
+                    val scale = lerp(1f, 1.16f, railDrag.pressProgress)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(tab.label),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Layer 3: Unified vertical liquid glass droplet lens.
+        val dropletProgress = railDrag.pressProgress
+        val indicatorTranslationY = railDrag.value * computedSlotHeightPx
+
+        if (backdrop != null) {
+            val combinedBackdrop = rememberCombinedBackdrop(backdrop, railBackdrop)
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 4.dp)
+                    .width(66.dp)
+                    .height(slotHeightDp)
+                    .graphicsLayer {
+                        translationY = indicatorTranslationY
+                    }
+                    .drawBackdrop(
+                        backdrop = combinedBackdrop,
+                        shape = { capsuleShape },
+                        effects = {
+                            if (dropletProgress > 0.005f) {
+                                lens(
+                                    refractionHeight = 10f.dp.toPx() * dropletProgress,
+                                    refractionAmount = 14f.dp.toPx() * dropletProgress,
+                                    chromaticAberration = true,
+                                )
+                            }
+                        },
+                        highlight = { Highlight.Default.copy(alpha = dropletProgress) },
+                        shadow = {
+                            Shadow(
+                                radius = 24.dp,
+                                offset = DpOffset(0.dp, 4.dp),
+                                color = Color.Black.copy(alpha = (if (isDark) 0.24f else 0.10f) * dropletProgress),
+                            )
+                        },
+                        innerShadow = {
+                            InnerShadow(
+                                radius = 8.dp * dropletProgress,
+                                offset = DpOffset(0.dp, 1.dp),
+                                color = Color.Black.copy(alpha = if (isDark) 0.20f else 0.12f),
+                                alpha = dropletProgress,
+                            )
+                        },
+                        layerBlock = {
+                            scaleX = railDrag.scaleX
+                            scaleY = railDrag.scaleY
+                            val velocity = railDrag.velocity / 10f
+                            scaleY /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                            scaleX *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                        },
+                        onDrawSurface = {
+                            val progress = railDrag.pressProgress
+                            drawRect(inactiveIndicatorColor, alpha = (1f - progress).fastCoerceIn(0f, 1f))
+                            drawRect(
+                                if (isDark) Color.White.copy(alpha = 0.03f * progress)
+                                else Color.Black.copy(alpha = 0.03f * progress),
+                            )
+                        },
+                    ),
+            )
+        } else {
+            val restAlpha = (1f - dropletProgress).fastCoerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 4.dp)
+                    .width(66.dp)
+                    .height(slotHeightDp)
+                    .graphicsLayer {
+                        translationY = indicatorTranslationY
+                        scaleX = railDrag.scaleX
+                        scaleY = railDrag.scaleY
+                    }
+                    .clip(capsuleShape)
+                    .background(inactiveIndicatorColor.copy(alpha = inactiveIndicatorColor.alpha * restAlpha)),
+            )
+        }
+    }
+}
+
+/**
  * Floating clear Liquid Glass action pill with finger-tracking specular highlight
  * and elastic press-and-drag deformation.
  */

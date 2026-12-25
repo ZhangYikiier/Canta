@@ -73,7 +73,7 @@ import org.jetbrains.compose.resources.stringResource
 private val FAB_CLEARANCE = 64.dp
 
 /** Narrowest app tile; wider windows get more columns. */
-private val MIN_TILE_WIDTH = 360.dp
+private val MIN_TILE_WIDTH = 300.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -86,6 +86,9 @@ fun AppList(
     enableSelectAll: Boolean = false,
     topContentPadding: Dp = 0.dp,
     bottomContentPadding: Dp = FAB_CLEARANCE,
+    extraStartPadding: Dp = 0.dp,
+    extraEndPadding: Dp = 0.dp,
+    inspectedPackageName: String? = null,
     gridState: LazyGridState = rememberLazyGridState(),
     onAppClick: ((AppInfo) -> Unit)? = null,
 ) {
@@ -149,8 +152,8 @@ fun AppList(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        start = safeStart,
-                        end = safeEnd,
+                        start = safeStart + extraStartPadding,
+                        end = safeEnd + extraEndPadding,
                         top = topContentPadding,
                         bottom = bottomContentPadding,
                     ),
@@ -172,8 +175,8 @@ fun AppList(
                     columns = GridCells.Adaptive(minSize = MIN_TILE_WIDTH),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 12.dp + safeStart,
-                        end = 12.dp + safeEnd,
+                        start = 12.dp + safeStart + extraStartPadding,
+                        end = 12.dp + safeEnd + extraEndPadding,
                         top = topContentPadding + 4.dp,
                         bottom = bottomContentPadding,
                     ),
@@ -278,6 +281,7 @@ fun AppList(
                             ),
                             appInfo = appInfo,
                             isSelected = appListModel.selectedApps.contains(appInfo.packageName),
+                            isInspected = appInfo.packageName == inspectedPackageName,
                             enabled = appInfo.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls,
                             isDark = isDark,
                             iconProvider = { appListModel.iconFor(appInfo) },
@@ -303,8 +307,8 @@ fun AppList(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
-                            start = safeStart,
-                            end = safeEnd,
+                            start = safeStart + extraStartPadding,
+                            end = safeEnd + extraEndPadding,
                             top = topContentPadding,
                             bottom = bottomContentPadding,
                         ),

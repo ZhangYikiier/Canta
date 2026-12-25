@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -145,7 +146,8 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
         platform.messages.collect { snackbarHostState.showSnackbar(it) }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isLandscapeLayout = maxWidth > maxHeight && maxWidth >= 600.dp
         NavHost(
             navController = navController,
             startDestination = Screen.Main.route,
@@ -364,7 +366,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit) {
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .horizontalSafeDrawingPadding()
-                .padding(horizontal = 20.dp, vertical = if (isMainRoute) 84.dp else 20.dp),
+                .padding(horizontal = 20.dp, vertical = if (isMainRoute && !isLandscapeLayout) 84.dp else 16.dp),
         ) { data ->
             Surface(
                 shape = CAPSULE_SHAPE,

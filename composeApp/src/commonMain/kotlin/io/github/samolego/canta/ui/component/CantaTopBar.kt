@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,19 +45,24 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -102,17 +109,244 @@ fun CantaTopBar(
     onMoreClick: () -> Unit,
     activeMenuIndex: Int? = null,
     backdrop: Backdrop? = null,
+    isLandscape: Boolean = false,
     onTitleDoubleTap: () -> Unit = {},
 ) {
     var searchActive by remember { mutableStateOf(false) }
+    var inlineSearchFocused by remember { mutableStateOf(false) }
     val searchBackProgress = remember { Animatable(0f) }
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
     val searchFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
     val capsuleShape = CAPSULE_SHAPE
     val animationScope = rememberCoroutineScope()
+
+    val searchLabel = stringResource(Res.string.search)
+    val filterLabel = stringResource(Res.string.filter)
+    val moreLabel = stringResource(Res.string.more_options)
+
+    if (isLandscape) {
+        PlatformPredictiveBackHandler(
+            enabled = inlineSearchFocused || appListViewModel.searchQuery.isNotEmpty(),
+            onProgress = { progress, edge ->
+                searchBackJob?.cancel()
+                val clamped = progress.coerceIn(0f, 1f)
+                searchBackJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    searchBackProgress.snapTo(clamped)
+                }
+                searchBackEdge = edge
+            },
+            onCancel = {
+                searchBackJob?.cancel()
+                searchBackJob = animationScope.launch {
+                    searchBackProgress.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium))
+                }
+            },
+            onBack = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+                appListViewModel.searchQuery = ""
+                searchBackJob?.cancel()
+                animationScope.launch { searchBackProgress.snapTo(0f) }
+            },
+        )
+
+        LaunchedEffect(inlineSearchFocused, appListViewModel.searchQuery) {
+            if (!inlineSearchFocused && appListViewModel.searchQuery.isEmpty()) {
+                searchBackJob?.cancel()
+                searchBackProgress.snapTo(0f)
+            }
+        }
+
+        val titleHighlight = remember(animationScope) {
+            LiquidInteractiveHighlight(animationScope = animationScope)
+        }
+        val searchHighlight = remember(animationScope) {
+            LiquidInteractiveHighlight(animationScope = animationScope)
+        }
+        val landscapeItems = listOf(
+            Icons.Default.FilterAlt to filterLabel,
+            Icons.Default.MoreVert to moreLabel,
+        )
+        val landscapeActiveIndex = when (activeMenuIndex) {
+            1 -> 0
+            2 -> 1
+            else -> null
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .horizontalSafeDrawingPadding()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .height(44.dp)
+                    .then(titleHighlight.gestureModifier)
+                    .graphicsLayer {
+                        val offset = titleHighlight.offset
+                        val p = titleHighlight.pressProgress
+                        val maxOffset = size.minDimension.coerceAtLeast(1f)
+                        val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                        val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+                        translationX = dragX
+                        translationY = dragY
+                        scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
+                        scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
+                    }
+                    .liquidGlassSurface(
+                        backdrop = backdrop,
+                        shape = capsuleShape,
+                        blurRadius = 3.dp,
+                        refractionHeight = 8.dp,
+                        refractionAmount = 12.dp,
+                        chromaticAberration = false,
+                    )
+                    .clip(capsuleShape)
+                    .then(titleHighlight.modifier)
+                    .pointerInput(onTitleDoubleTap) {
+                        detectTapGestures(
+                            onTap = {},
+                            onDoubleTap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTitleDoubleTap()
+                            },
+                        )
+                    }
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = APP_NAME,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                val direction = if (searchBackEdge == 0) 1f else -1f
+                val sbp = searchBackProgress.value
+                val searchAlpha = (1f - 0.25f * sbp).fastCoerceIn(0f, 1f)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 380.dp)
+                        .height(44.dp)
+                        .then(searchHighlight.gestureModifier)
+                        .graphicsLayer {
+                            val offset = searchHighlight.offset
+                            val p = searchHighlight.pressProgress
+                            val maxOffset = size.minDimension.coerceAtLeast(1f)
+                            val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                            val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+                            val currentSbp = searchBackProgress.value
+                            val baseScale = 1f - 0.05f * currentSbp
+
+                            translationX = dragX + direction * 14.dp.toPx() * currentSbp
+                            translationY = dragY
+                            scaleX = baseScale * (1f + 0.02f * p + 0.016f * normX - 0.005f * normY)
+                            scaleY = baseScale * (1f + 0.025f * p + 0.016f * normY - 0.005f * normX)
+                        }
+                        .liquidGlassSurface(
+                            backdrop = backdrop,
+                            shape = capsuleShape,
+                            blurRadius = 3.dp,
+                            refractionHeight = 8.dp,
+                            refractionAmount = 12.dp,
+                            chromaticAberration = false,
+                            surfaceAlpha = searchAlpha,
+                        )
+                        .clip(capsuleShape)
+                        .then(searchHighlight.modifier)
+                        .padding(start = 14.dp, end = if (appListViewModel.searchQuery.isNotEmpty()) 4.dp else 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    BasicTextField(
+                        value = appListViewModel.searchQuery,
+                        onValueChange = { appListViewModel.searchQuery = it },
+                        modifier = Modifier
+                            .weight(1f)
+                            .focusRequester(searchFocusRequester)
+                            .onFocusChanged { inlineSearchFocused = it.isFocused },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (appListViewModel.searchQuery.isEmpty()) {
+                                    Text(
+                                        text = stringResource(Res.string.search_apps),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
+                    )
+                    if (appListViewModel.searchQuery.isNotEmpty()) {
+                        IconClickButton(
+                            onClick = { appListViewModel.searchQuery = "" },
+                            icon = Icons.Default.Clear,
+                            contentDescription = stringResource(Res.string.clear_search),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            TopBarDraggableActionsPill(
+                items = landscapeItems,
+                backdrop = backdrop,
+                activeMenuIndex = landscapeActiveIndex,
+                pillHeight = 44.dp,
+                slotWidth = 46.dp,
+                pressedScaleX = 1.48f,
+                pressedScaleY = 52f / 36f,
+                onActionSelected = { index ->
+                    when (index) {
+                        0 -> onFilterClick()
+                        1 -> onMoreClick()
+                    }
+                },
+            )
+        }
+        return
+    }
 
     PlatformPredictiveBackHandler(
         enabled = searchActive,
@@ -232,6 +466,11 @@ fun CantaTopBar(
 
                 // Right draggable 3-icon Liquid Glass capsule (Search / Filter / More).
                 TopBarDraggableActionsPill(
+                    items = listOf(
+                        Icons.Default.Search to searchLabel,
+                        Icons.Default.FilterAlt to filterLabel,
+                        Icons.Default.MoreVert to moreLabel,
+                    ),
                     backdrop = backdrop,
                     activeMenuIndex = activeMenuIndex,
                     surfaceAlpha = topBarAlpha,
@@ -366,16 +605,16 @@ fun CantaTopBar(
 
 @Composable
 private fun TopBarDraggableActionsPill(
+    items: List<Pair<ImageVector, String>>,
     backdrop: Backdrop?,
     activeMenuIndex: Int?,
     surfaceAlpha: Float = 1f,
+    pillHeight: Dp = 48.dp,
+    slotWidth: Dp = 48.dp,
+    pressedScaleX: Float = 1.50f,
+    pressedScaleY: Float = 56f / 40f,
     onActionSelected: (Int) -> Unit,
 ) {
-    val items = listOf(
-        Icons.Default.Search to stringResource(Res.string.search),
-        Icons.Default.FilterAlt to stringResource(Res.string.filter),
-        Icons.Default.MoreVert to stringResource(Res.string.more_options),
-    )
     val count = items.size
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accentColor = MaterialTheme.colorScheme.primary
@@ -385,8 +624,8 @@ private fun TopBarDraggableActionsPill(
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
 
-    val slotWidth = 48.dp
     val pad = 4.dp
+    val innerHeight = pillHeight - 8.dp
     val pillWidth = slotWidth * count + pad * 2
     val slotWidthPx = with(density) { slotWidth.toPx() }
     val padPx = with(density) { pad.toPx() }
@@ -398,14 +637,14 @@ private fun TopBarDraggableActionsPill(
         return mapped.fastCoerceIn(0f, (count - 1).toFloat())
     }
 
-    val drag = remember(animationScope) {
+    val drag = remember(animationScope, count) {
         DampedDragAnimation(
             animationScope = animationScope,
             initialValue = (activeMenuIndex ?: 0).toFloat(),
             valueRange = 0f..(count - 1).toFloat(),
             initialScale = 1f,
-            pressedScaleX = 1.50f,
-            pressedScaleY = 56f / 40f,
+            pressedScaleX = pressedScaleX,
+            pressedScaleY = pressedScaleY,
             onDragStarted = { pos ->
                 val target = fingerToSlot(pos.x)
                 if (activeMenuIndex != null) {
@@ -433,6 +672,8 @@ private fun TopBarDraggableActionsPill(
             },
         )
     }
+    drag.pressedScaleX = pressedScaleX
+    drag.pressedScaleY = pressedScaleY
 
     LaunchedEffect(activeMenuIndex) {
         if (activeMenuIndex != null) {
@@ -454,7 +695,7 @@ private fun TopBarDraggableActionsPill(
     Box(
         modifier = Modifier
             .width(pillWidth)
-            .height(48.dp)
+            .height(pillHeight)
             .then(actionsHighlight.gestureModifier)
             .graphicsLayer {
                 val offset = actionsHighlight.offset
@@ -534,7 +775,7 @@ private fun TopBarDraggableActionsPill(
                     )
                     .then(actionsHighlight.modifier)
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .height(innerHeight)
                     .padding(horizontal = pad),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -569,7 +810,7 @@ private fun TopBarDraggableActionsPill(
                 modifier = Modifier
                     .padding(horizontal = pad)
                     .width(slotWidth)
-                    .height(40.dp)
+                    .height(innerHeight)
                     .graphicsLayer {
                         translationX = if (isLtr) {
                             drag.value * slotWidthPx

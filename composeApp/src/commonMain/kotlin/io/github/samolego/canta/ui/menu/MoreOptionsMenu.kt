@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,14 +107,16 @@ fun MoreOptionsMenu(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .horizontalSafeDrawingPadding()
-            .padding(top = 64.dp, end = 12.dp),
-        contentAlignment = Alignment.TopEnd,
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isLandscape = maxWidth > maxHeight && maxWidth >= 600.dp
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .horizontalSafeDrawingPadding()
+                .padding(top = if (isLandscape) 56.dp else 64.dp, end = 12.dp),
+            contentAlignment = Alignment.TopEnd,
+        ) {
         run {
             val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
             val glassTint = if (isDark) {
@@ -229,6 +232,7 @@ fun MoreOptionsMenu(
                     )
                 }
             }
+        }
         }
     }
 }

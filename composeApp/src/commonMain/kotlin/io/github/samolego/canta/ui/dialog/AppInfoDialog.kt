@@ -1,30 +1,55 @@
 package io.github.samolego.canta.ui.dialog
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import io.github.samolego.canta.CANTA_PACKAGE_NAME
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.app.AppInfo
@@ -34,19 +59,29 @@ import io.github.samolego.canta.generated.resources.app_settings
 import io.github.samolego.canta.generated.resources.app_size
 import io.github.samolego.canta.generated.resources.close
 import io.github.samolego.canta.generated.resources.copy_package_name_to_clipboard
+import io.github.samolego.canta.generated.resources.inspector_select
+import io.github.samolego.canta.generated.resources.inspector_selected
 import io.github.samolego.canta.generated.resources.no_description_available
 import io.github.samolego.canta.generated.resources.package_name_copied
+import io.github.samolego.canta.ui.component.AppBadge
 import io.github.samolego.canta.ui.component.AppIconImage
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
+import io.github.samolego.canta.ui.component.CantaBadge
 import io.github.samolego.canta.ui.component.CantaDialog
+import io.github.samolego.canta.ui.component.DisabledBadge
+import io.github.samolego.canta.ui.component.HiddenBadge
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
+import io.github.samolego.canta.ui.component.SuspendedBadge
+import io.github.samolego.canta.ui.component.SystemBadge
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.text.UrlText
 import io.github.samolego.canta.util.formatFileSize
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppInfoDialog(
     appInfo: AppInfo,
@@ -78,66 +113,337 @@ fun AppInfoDialog(
             }
         },
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row {
-                AppIconImage(
-                    appIconImage = icon,
-                    contentDescription = stringResource(Res.string.app_icon, appInfo.name),
-                )
-                Spacer(modifier = Modifier.size(10.dp))
-                Column(modifier = Modifier.align(Alignment.CenterVertically)) {
-                    Text(
-                        text = appInfo.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = appInfo.versionName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    appInfo.apkSize?.let { size ->
-                        Text(
-                            text = stringResource(Res.string.app_size, formatFileSize(size)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val useTwoColumns = maxWidth >= 460.dp
+            if (useTwoColumns) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(
+                        modifier = Modifier.width(200.dp),
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AppIconImage(
+                                appIconImage = icon,
+                                contentDescription = stringResource(Res.string.app_icon, appInfo.name),
+                            )
+                            Spacer(modifier = Modifier.size(10.dp))
+                            Column {
+                                Text(
+                                    text = appInfo.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = appInfo.versionName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                appInfo.apkSize?.let { size ->
+                                    Text(
+                                        text = stringResource(Res.string.app_size, formatFileSize(size)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        PackageNameChip(
+                            packageName = appInfo.packageName,
+                            onClick = {
+                                platform.copyToClipboard(appInfo.packageName)
+                                platform.showMessage(packageNameCopiedText)
+                            },
+                        )
+                        AppBadgesFlow(appInfo = appInfo)
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        SelectionContainer {
+                            UrlText(
+                                text = appInfo.description ?: stringResource(Res.string.no_description_available),
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row {
+                            AppIconImage(
+                                appIconImage = icon,
+                                contentDescription = stringResource(Res.string.app_icon, appInfo.name),
+                            )
+                            Spacer(modifier = Modifier.size(10.dp))
+                            Column(modifier = Modifier.align(Alignment.CenterVertically)) {
+                                Text(
+                                    text = appInfo.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = appInfo.versionName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                appInfo.apkSize?.let { size ->
+                                    Text(
+                                        text = stringResource(Res.string.app_size, formatFileSize(size)),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.size(10.dp))
+                        PackageNameChip(
+                            packageName = appInfo.packageName,
+                            onClick = {
+                                platform.copyToClipboard(appInfo.packageName)
+                                platform.showMessage(packageNameCopiedText)
+                            },
+                        )
+                    }
+                    Spacer(modifier = Modifier.size(16.dp))
+                    SelectionContainer {
+                        UrlText(
+                            text = appInfo.description ?: stringResource(Res.string.no_description_available),
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.size(10.dp))
-            Row(
+        }
+    }
+}
+
+/**
+ * Floating Liquid Glass side inspector pane used in wide landscape mode (Master-Detail layout).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppInspectorPane(
+    appInfo: AppInfo,
+    icon: ImageBitmap?,
+    isSelected: Boolean,
+    selectionEnabled: Boolean,
+    onToggleSelect: (Boolean) -> Unit,
+    platform: CantaPlatform,
+    handler: CantaHandler,
+    backdrop: Backdrop?,
+    surfaceAlpha: Float,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val packageNameCopiedText = stringResource(Res.string.package_name_copied)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shape = RoundedCornerShape(24.dp)
+    val glassTint = if (isDark) {
+        Color(0xFF181818).copy(alpha = 0.60f)
+    } else {
+        Color(0xFFFCFCFC).copy(alpha = 0.58f)
+    }
+
+    Box(
+        modifier = modifier
+            .liquidGlassSurface(
+                backdrop = backdrop,
+                shape = shape,
+                blurRadius = 5.dp,
+                refractionHeight = 8.dp,
+                refractionAmount = 12.dp,
+                tint = glassTint,
+                chromaticAberration = false,
+                surfaceAlpha = surfaceAlpha,
+            )
+            .clip(shape),
+    ) {
+        AnimatedContent(
+            targetState = appInfo,
+            contentKey = { it.packageName },
+            transitionSpec = {
+                fadeIn(tween(durationMillis = 160)) togetherWith fadeOut(tween(durationMillis = 110))
+            },
+            label = "inspectorContentSwitch",
+            modifier = Modifier.fillMaxSize().alpha(surfaceAlpha),
+        ) { targetApp ->
+            val scrollState = rememberScrollState()
+            Column(
                 modifier = Modifier
-                    .clip(CAPSULE_SHAPE)
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
-                    .clickable {
-                        platform.copyToClipboard(appInfo.packageName)
-                        platform.showMessage(packageNameCopiedText)
-                    }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxSize()
+                    .padding(16.dp),
             ) {
-                Icon(
-                    Icons.Default.ContentCopy,
-                    modifier = Modifier.size(13.dp),
-                    contentDescription = stringResource(Res.string.copy_package_name_to_clipboard),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    AppIconImage(
+                        appIconImage = if (targetApp.packageName == appInfo.packageName) icon else targetApp.icon,
+                        contentDescription = stringResource(Res.string.app_icon, targetApp.name),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = targetApp.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = targetApp.versionName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        targetApp.apkSize?.let { size ->
+                            Text(
+                                text = stringResource(Res.string.app_size, formatFileSize(size)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(Res.string.close),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                PackageNameChip(
+                    packageName = targetApp.packageName,
+                    onClick = {
+                        platform.copyToClipboard(targetApp.packageName)
+                        platform.showMessage(packageNameCopiedText)
+                    },
                 )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(
-                    text = appInfo.packageName,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+
+                val hasBadges = targetApp.badgeInfo != null ||
+                    targetApp.isSystemApp ||
+                    targetApp.isHidden ||
+                    targetApp.isDisabled ||
+                    targetApp.isSuspended ||
+                    targetApp.packageName == CANTA_PACKAGE_NAME
+                if (hasBadges) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    AppBadgesFlow(appInfo = targetApp)
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f),
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState),
+                ) {
+                    SelectionContainer {
+                        UrlText(
+                            text = targetApp.description ?: stringResource(Res.string.no_description_available),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LiquidDialogButton(
+                        text = stringResource(if (isSelected) Res.string.inspector_selected else Res.string.inspector_select),
+                        icon = if (isSelected) Icons.Default.Check else Icons.Default.CheckBoxOutlineBlank,
+                        tone = if (isSelected) LiquidButtonTone.Primary else LiquidButtonTone.Neutral,
+                        enabled = selectionEnabled,
+                        height = 40.dp,
+                        horizontalPadding = 12.dp,
+                        backdrop = null,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onToggleSelect(!isSelected) },
+                    )
+                    if (!targetApp.isUninstalled) {
+                        LiquidDialogButton(
+                            text = stringResource(Res.string.app_settings),
+                            icon = Icons.Default.Settings,
+                            tone = LiquidButtonTone.Neutral,
+                            height = 40.dp,
+                            horizontalPadding = 12.dp,
+                            backdrop = null,
+                            modifier = Modifier.weight(1f),
+                            onClick = { scope.launch { handler.openAppDetails(targetApp.packageName) } },
+                        )
+                    }
+                }
             }
         }
-        Spacer(modifier = Modifier.size(16.dp))
-        SelectionContainer {
-            UrlText(
-                text = appInfo.description ?: stringResource(Res.string.no_description_available),
-            )
-        }
+    }
+}
+
+@Composable
+private fun PackageNameChip(
+    packageName: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(CAPSULE_SHAPE)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Default.ContentCopy,
+            modifier = Modifier.size(13.dp),
+            contentDescription = stringResource(Res.string.copy_package_name_to_clipboard),
+        )
+        Spacer(modifier = Modifier.size(6.dp))
+        Text(
+            text = packageName,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AppBadgesFlow(appInfo: AppInfo) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        appInfo.badgeInfo?.let { AppBadge(type = it) }
+        if (appInfo.isSystemApp) SystemBadge()
+        if (appInfo.isHidden) HiddenBadge()
+        if (appInfo.isDisabled) DisabledBadge()
+        if (appInfo.isSuspended) SuspendedBadge()
+        if (appInfo.packageName == CANTA_PACKAGE_NAME) CantaBadge()
     }
 }

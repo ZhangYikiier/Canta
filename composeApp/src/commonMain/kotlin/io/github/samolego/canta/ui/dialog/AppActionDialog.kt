@@ -10,8 +10,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,31 +100,80 @@ fun AppActionDialog(
             )
         },
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            actions.forEachIndexed { index, action ->
-                if (appsType == AppsType.INSTALLED && action == AppAction.FREEZE) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                }
-                if (appsType == AppsType.RESTRICTED && index == 1) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                }
+        val hintFor: @Composable (AppAction) -> String? = { action ->
+            when (action) {
+                AppAction.HIDE -> if (!dhizukuAuthorized) stringResource(Res.string.action_need_dhizuku) else null
+                AppAction.DISABLE -> if (!shizukuAuthorized) stringResource(Res.string.action_need_shizuku) else null
+                AppAction.UNINSTALL, AppAction.SUSPEND, AppAction.FREEZE, AppAction.UNFREEZE ->
+                    if (!anyAuthorized) stringResource(Res.string.action_need_any) else null
+                AppAction.REINSTALL -> null
+            }
+        }
 
-                val requirementHint: String? = when (action) {
-                    AppAction.HIDE -> if (!dhizukuAuthorized) stringResource(Res.string.action_need_dhizuku) else null
-                    AppAction.DISABLE -> if (!shizukuAuthorized) stringResource(Res.string.action_need_shizuku) else null
-                    AppAction.UNINSTALL, AppAction.SUSPEND, AppAction.FREEZE, AppAction.UNFREEZE ->
-                        if (!anyAuthorized) stringResource(Res.string.action_need_any) else null
-                    AppAction.REINSTALL -> null
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val useTwoColumns = maxWidth >= 480.dp
+            if (useTwoColumns) {
+                val primaryActions = actions.filter { it != AppAction.FREEZE && it != AppAction.UNFREEZE }
+                val specialAction = actions.firstOrNull { it == AppAction.FREEZE || it == AppAction.UNFREEZE }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (appsType == AppsType.RESTRICTED && specialAction != null) {
+                        ActionOptionRow(
+                            action = specialAction,
+                            requirementHint = hintFor(specialAction),
+                            onClick = { onSelect(specialAction) },
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                    }
+                    primaryActions.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            pair.forEach { action ->
+                                Box(modifier = Modifier.weight(1f)) {
+                                    ActionOptionRow(
+                                        action = action,
+                                        requirementHint = hintFor(action),
+                                        onClick = { onSelect(action) },
+                                    )
+                                }
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    if (appsType != AppsType.RESTRICTED && specialAction != null) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 2.dp))
+                        ActionOptionRow(
+                            action = specialAction,
+                            requirementHint = hintFor(specialAction),
+                            onClick = { onSelect(specialAction) },
+                        )
+                    }
                 }
-
-                ActionOptionRow(
-                    action = action,
-                    requirementHint = requirementHint,
-                    onClick = { onSelect(action) },
-                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    actions.forEachIndexed { index, action ->
+                        if (appsType == AppsType.INSTALLED && action == AppAction.FREEZE) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        }
+                        if (appsType == AppsType.RESTRICTED && index == 1) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        }
+                        ActionOptionRow(
+                            action = action,
+                            requirementHint = hintFor(action),
+                            onClick = { onSelect(action) },
+                        )
+                    }
+                }
             }
         }
     }

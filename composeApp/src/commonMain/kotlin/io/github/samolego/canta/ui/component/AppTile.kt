@@ -61,6 +61,7 @@ fun AppTile(
     onCheckChanged: (Boolean) -> Unit,
     onShowDialog: () -> Unit,
     showBorder: Boolean = isSelected,
+    isInspected: Boolean = false,
     checkedColor: Color = MaterialTheme.colorScheme.primary,
     checkedBackgroundColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
@@ -72,15 +73,20 @@ fun AppTile(
         MaterialTheme.colorScheme.surfaceContainerLowest
     }
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) checkedBackgroundColor else baseColor,
+        targetValue = when {
+            isSelected -> checkedBackgroundColor
+            isInspected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.16f else 0.18f)
+            else -> baseColor
+        },
         animationSpec = tween(durationMillis = 180),
         label = "appTileContainerColor",
     )
+    val highlightBorder = showBorder || isInspected
     val borderColor by animateColorAsState(
-        targetValue = if (showBorder) {
-            checkedColor
-        } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.26f else 0.40f)
+        targetValue = when {
+            showBorder -> checkedColor
+            isInspected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.26f else 0.40f)
         },
         animationSpec = tween(durationMillis = 180),
         label = "appTileBorderColor",
@@ -93,8 +99,13 @@ fun AppTile(
         label = "appTilePressScale",
     )
 
-    val borderStroke = remember(showBorder, borderColor) {
-        BorderStroke(if (showBorder) 1.5.dp else 0.75.dp, borderColor)
+    val borderWidth = when {
+        showBorder -> 1.5.dp
+        isInspected -> 1.25.dp
+        else -> 0.75.dp
+    }
+    val borderStroke = remember(highlightBorder, borderWidth, borderColor) {
+        BorderStroke(borderWidth, borderColor)
     }
 
     Surface(

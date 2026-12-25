@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** SaltUI-inspired grouped section heading. */
@@ -24,13 +25,14 @@ import androidx.compose.ui.unit.dp
 fun SaltSectionTitle(
     text: String,
     modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 24.dp,
 ) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = horizontalPadding, end = horizontalPadding, top = 16.dp, bottom = 8.dp),
     )
 }
 
@@ -41,6 +43,7 @@ fun SaltSectionTitle(
 @Composable
 fun SaltRoundedGroup(
     modifier: Modifier = Modifier,
+    horizontalPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -55,7 +58,7 @@ fun SaltRoundedGroup(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = horizontalPadding),
         shape = shape,
         color = containerColor,
         border = BorderStroke(0.75.dp, borderColor),

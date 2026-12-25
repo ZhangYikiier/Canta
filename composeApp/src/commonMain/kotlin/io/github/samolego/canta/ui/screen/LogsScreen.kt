@@ -26,9 +26,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
@@ -72,7 +73,7 @@ fun LogsScreen(
     val logSnapshot by LogUtils.snapshotFlow.collectAsStateWithLifecycle()
     val logs = logSnapshot.entries
     val logsCopiedText = stringResource(Res.string.log_copied)
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
     val layoutDirection = LocalLayoutDirection.current
     val safeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     val safeStart = safeHorizontal.calculateStartPadding(layoutDirection)
@@ -107,8 +108,9 @@ fun LogsScreen(
                     )
                 }
             } else {
-                LazyColumn(
+                LazyVerticalGrid(
                     state = listState,
+                    columns = GridCells.Adaptive(minSize = 340.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 12.dp + safeStart,
@@ -116,6 +118,7 @@ fun LogsScreen(
                         top = statusBarTop + 72.dp,
                         bottom = navBottom + 88.dp,
                     ),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(logs, key = { it.id }) { logEntry -> LogEntryChip(logEntry, platform) }
