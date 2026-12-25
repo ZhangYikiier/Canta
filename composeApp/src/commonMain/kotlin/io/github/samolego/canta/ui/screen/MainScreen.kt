@@ -63,6 +63,7 @@ import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
@@ -165,6 +166,12 @@ fun MainScreen(
             drawRect(pageBg)
             drawContent()
         }
+    }
+    val inspectorBackdrop = if (isExpressive) null else rememberLayerBackdrop()
+    val combinedOverlayBackdrop = if (activeBackdrop != null && inspectorBackdrop != null) {
+        rememberCombinedBackdrop(activeBackdrop, inspectorBackdrop)
+    } else {
+        activeBackdrop
     }
 
     var showFiltersMenu by remember { mutableStateOf(false) }
@@ -792,7 +799,8 @@ fun MainScreen(
                 animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
                 label = "inspectorOpenProgress",
             )
-            if (useSplitInspector && inspectorOpenProgress > 0.005f && lastInspectedApp != null) {
+            val isInspectorVisible = useSplitInspector && inspectorOpenProgress > 0.005f && lastInspectedApp != null
+            if (isInspectorVisible) {
                 val displayApp = inspectedApp ?: lastInspectedApp!!
                 val inspectorBackDir = if (inspectorBackEdge == 0) 1f else -1f
                 val inspectorAlpha = (inspectorOpenProgress * (1f - 0.45f * inspectorBackProgress)).fastCoerceIn(0f, 1f)
@@ -804,41 +812,50 @@ fun MainScreen(
                     scaleX = backScale
                     scaleY = backScale
                 }
-                AppInspectorPane(
-                    appInfo = displayApp,
-                    icon = appListViewModel.iconFor(displayApp),
-                    isSelected = displayApp.packageName in appListViewModel.selectedApps,
-                    selectionEnabled = selectionEnabled,
-                    onToggleSelect = { checked ->
-                        if (checked) {
-                            appListViewModel.selectedApps.add(displayApp.packageName)
-                        } else {
-                            appListViewModel.selectedApps.remove(displayApp.packageName)
-                        }
-                    },
-                    platform = platform,
-                    handler = handler,
-                    backdrop = activeBackdrop,
-                    surfaceAlpha = inspectorAlpha,
-                    layerTransform = inspectorLayerTransform,
-                    onClose = { selectedAppForInfo = null },
+                Box(
                     modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .horizontalSafeDrawingPadding()
-                        .padding(top = 56.dp, bottom = 12.dp, end = 12.dp)
-                        .width(inspectorWidth)
-                        .fillMaxHeight(),
-                )
+                        .fillMaxSize()
+                        .then(if (inspectorBackdrop != null) Modifier.layerBackdrop(inspectorBackdrop) else Modifier),
+                ) {
+                    AppInspectorPane(
+                        appInfo = displayApp,
+                        icon = appListViewModel.iconFor(displayApp),
+                        isSelected = displayApp.packageName in appListViewModel.selectedApps,
+                        selectionEnabled = selectionEnabled,
+                        onToggleSelect = { checked ->
+                            if (checked) {
+                                appListViewModel.selectedApps.add(displayApp.packageName)
+                            } else {
+                                appListViewModel.selectedApps.remove(displayApp.packageName)
+                            }
+                        },
+                        platform = platform,
+                        handler = handler,
+                        backdrop = activeBackdrop,
+                        surfaceAlpha = inspectorAlpha,
+                        layerTransform = inspectorLayerTransform,
+                        onClose = { selectedAppForInfo = null },
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .horizontalSafeDrawingPadding()
+                            .padding(top = 56.dp, bottom = 12.dp, end = 12.dp)
+                            .width(inspectorWidth)
+                            .fillMaxHeight(),
+                    )
+                }
             }
+
+            // Include the split inspector pane in the backdrop sampled by overlays above it.
+            val overlayBackdrop = if (isInspectorVisible) combinedOverlayBackdrop else activeBackdrop
 
             // In-window Liquid Glass popover menus (outside layerBackdrop to prevent recursive capture).
             FiltersMenu(
                 showMenu = showFiltersMenu,
                 onDismiss = { showFiltersMenu = false },
                 appListViewModel = appListViewModel,
-                backdrop = activeBackdrop,
+                backdrop = overlayBackdrop,
             )
 
             MoreOptionsMenu(
@@ -846,7 +863,7 @@ fun MainScreen(
                 showBadgeInfoDialog = mainViewModel::showBadgesExplanation,
                 navigateToPage = navigateToPage,
                 onDismiss = { showMoreOptionsMenu = false },
-                backdrop = activeBackdrop,
+                backdrop = overlayBackdrop,
             )
 
             // On portrait or narrower landscape screens, show AppInfoDialog modally.
@@ -861,15 +878,17 @@ fun MainScreen(
                 )
             }
 
-            MainDialogs(
-                handler = handler,
-                platform = platform,
-                mainViewModel = mainViewModel,
-                settingsViewModel = settingsViewModel,
-                closeApp = closeApp,
-                onNavigateToLogs = { navigateToPage(Screen.Logs.route) },
-                onNavigateToSettings = { navigateToPage(Screen.Settings.route) },
-            )
+            CompositionLocalProvider(LocalLiquidBackdrop provides overlayBackdrop) {
+                MainDialogs(
+                    handler = handler,
+                    platform = platform,
+                    mainViewModel = mainViewModel,
+                    settingsViewModel = settingsViewModel,
+                    closeApp = closeApp,
+                    onNavigateToLogs = { navigateToPage(Screen.Logs.route) },
+                    onNavigateToSettings = { navigateToPage(Screen.Settings.route) },
+                )
+            }
         }
     }
 }
