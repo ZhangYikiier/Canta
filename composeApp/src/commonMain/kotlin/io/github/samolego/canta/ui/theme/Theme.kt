@@ -29,10 +29,16 @@ fun CantaTheme(
     content: @Composable () -> Unit
 ) {
     val isExpressive = uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE
+    val colorScheme = if (isExpressive) {
+        // Material You colors where the platform has them (Android 12+).
+        dynamicColorScheme(darkTheme = darkTheme)
+    } else {
+        // Pure iOS / SaltUI neutral palette for Liquid Glass mode.
+        if (darkTheme) LiquidGlassDarkColorScheme else LiquidGlassLightColorScheme
+    }
     CompositionLocalProvider(LocalAppUiStyle provides uiStyle) {
         MaterialTheme(
-            // Material You colors where the platform has them (Android 12+).
-            colorScheme = dynamicColorScheme(darkTheme = darkTheme),
+            colorScheme = colorScheme,
             typography = if (isExpressive) ExpressiveTypography else Typography,
             shapes = if (isExpressive) ExpressiveShapes else MaterialTheme.shapes,
             content = content,

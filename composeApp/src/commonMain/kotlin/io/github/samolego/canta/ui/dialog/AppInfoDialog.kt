@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -77,6 +78,7 @@ import io.github.samolego.canta.ui.component.DisabledBadge
 import io.github.samolego.canta.ui.component.HiddenBadge
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
+import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.SuspendedBadge
 import io.github.samolego.canta.ui.component.SystemBadge
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
@@ -246,8 +248,7 @@ fun AppInspectorPane(
     handler: CantaHandler,
     backdrop: Backdrop?,
     surfaceAlpha: Float,
-    contentBackProgress: Float = 0f,
-    contentBackEdge: Int = 0,
+    layerTransform: (GraphicsLayerScope.() -> Unit)? = null,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -257,9 +258,9 @@ fun AppInspectorPane(
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val shape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
     val glassTint = if (isDark) {
-        Color(0xFF181818).copy(alpha = 0.60f)
+        SaltGlassDefaults.DialogDarkTint
     } else {
-        Color(0xFFFCFCFC).copy(alpha = 0.58f)
+        SaltGlassDefaults.DialogLightTint
     }
 
     val containerContent: @Composable () -> Unit = {
@@ -270,7 +271,9 @@ fun AppInspectorPane(
                 fadeIn(tween(durationMillis = 160)) togetherWith fadeOut(tween(durationMillis = 110))
             },
             label = "inspectorContentSwitch",
-            modifier = Modifier.fillMaxSize().alpha(surfaceAlpha),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (isExpressive || backdrop == null) Modifier.alpha(surfaceAlpha) else Modifier),
         ) { targetApp ->
             val scrollState = rememberScrollState()
             Column(
@@ -405,7 +408,9 @@ fun AppInspectorPane(
             alpha = surfaceAlpha,
         )
         Surface(
-            modifier = modifier.alpha(surfaceAlpha),
+            modifier = modifier
+                .then(if (layerTransform != null) Modifier.graphicsLayer(layerTransform) else Modifier)
+                .alpha(surfaceAlpha),
             shape = shape,
             color = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
             border = BorderStroke(
@@ -417,34 +422,23 @@ fun AppInspectorPane(
             containerContent()
         }
     } else {
-        val backDir = if (contentBackEdge == 0) 1f else -1f
         Box(
             modifier = modifier
+                .then(if (backdrop == null && layerTransform != null) Modifier.graphicsLayer(layerTransform) else Modifier)
                 .liquidGlassSurface(
                     backdrop = backdrop,
                     shape = shape,
-                    blurRadius = 5.dp,
-                    refractionHeight = 8.dp,
-                    refractionAmount = 12.dp,
+                    blurRadius = SaltGlassDefaults.DialogBlurRadius,
+                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                     tint = glassTint,
                     chromaticAberration = false,
                     surfaceAlpha = surfaceAlpha,
+                    layerTransform = layerTransform,
                 )
                 .clip(shape),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val backScale = 1f - 0.06f * contentBackProgress
-                        scaleX = backScale
-                        scaleY = backScale
-                        translationX = backDir * 20.dp.toPx() * contentBackProgress
-                        alpha = (1f - 0.85f * contentBackProgress).coerceIn(0f, 1f)
-                    },
-            ) {
-                containerContent()
-            }
+            containerContent()
         }
     }
 }

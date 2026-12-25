@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
@@ -153,31 +154,33 @@ fun ScreenTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val pillTransform: GraphicsLayerScope.() -> Unit = {
+            val offset = pillHighlight.offset
+            val p = pillHighlight.pressProgress
+            val maxOffset = 18.dp.toPx().coerceAtLeast(1f)
+            val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
+            val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
+            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+            translationX = dragX
+            translationY = dragY
+            scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
+            scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
+        }
         Row(
             modifier = Modifier
                 .height(48.dp)
                 .then(pillHighlight.gestureModifier)
-                .graphicsLayer {
-                    val offset = pillHighlight.offset
-                    val p = pillHighlight.pressProgress
-                    val maxOffset = 18.dp.toPx().coerceAtLeast(1f)
-                    val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
-                    val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
-                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                    translationX = dragX
-                    translationY = dragY
-                    scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
-                    scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
-                }
+                .then(if (backdrop == null) Modifier.graphicsLayer(pillTransform) else Modifier)
                 .liquidGlassSurface(
                     backdrop = backdrop,
                     shape = capsuleShape,
-                    blurRadius = 3.dp,
-                    refractionHeight = 8.dp,
-                    refractionAmount = 12.dp,
+                    blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                     chromaticAberration = false,
+                    layerTransform = pillTransform,
                 )
                 .clip(capsuleShape)
                 .then(pillHighlight.modifier)

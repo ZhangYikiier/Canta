@@ -57,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +95,7 @@ import io.github.samolego.canta.ui.component.LiquidVerticalNavRail
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
+import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.fab.PresetEditFAB
@@ -478,11 +480,11 @@ fun MainScreen(
                 )
                 if (operatingProgress > 0.005f) {
                     val pillShape = CAPSULE_SHAPE
-                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                    val opTint = if (isDark) {
-                        Color(0xFF1E1E1E).copy(alpha = 0.62f)
-                    } else {
-                        Color(0xFFFCFCFC).copy(alpha = 0.68f)
+                    val opTransform: GraphicsLayerScope.() -> Unit = {
+                        val s = lerp(0.92f, 1f, operatingProgress)
+                        scaleX = s
+                        scaleY = s
+                        translationY = -10.dp.toPx() * (1f - operatingProgress)
                     }
                     Row(
                         modifier = Modifier
@@ -492,12 +494,7 @@ fun MainScreen(
                                 start = railStartClearance,
                                 end = animatedInspectorClearance,
                             )
-                            .graphicsLayer {
-                                val s = lerp(0.92f, 1f, operatingProgress)
-                                scaleX = s
-                                scaleY = s
-                                translationY = -10.dp.toPx() * (1f - operatingProgress)
-                            }
+                            .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(opTransform) else Modifier)
                             .then(
                                 if (isExpressive) {
                                     Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
@@ -505,18 +502,18 @@ fun MainScreen(
                                     Modifier.liquidGlassSurface(
                                         backdrop = activeBackdrop,
                                         shape = pillShape,
-                                        blurRadius = 8.dp,
-                                        refractionHeight = 6.dp,
-                                        refractionAmount = 10.dp,
-                                        tint = opTint,
+                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                                         chromaticAberration = false,
                                         surfaceAlpha = operatingProgress,
+                                        layerTransform = opTransform,
                                     )
                                 },
                             )
                             .clip(pillShape)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
-                            .alpha(operatingProgress),
+                            .then(if (isExpressive || activeBackdrop == null) Modifier.alpha(operatingProgress) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -534,11 +531,11 @@ fun MainScreen(
                 }
                 if (badgeLoadingProgress > 0.005f) {
                     val pillShape = CAPSULE_SHAPE
-                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                    val badgeTint = if (isDark) {
-                        Color(0xFF1E1E1E).copy(alpha = 0.58f)
-                    } else {
-                        Color(0xFFFCFCFC).copy(alpha = 0.62f)
+                    val badgeTransform: GraphicsLayerScope.() -> Unit = {
+                        val s = lerp(0.92f, 1f, badgeLoadingProgress)
+                        scaleX = s
+                        scaleY = s
+                        translationY = -10.dp.toPx() * (1f - badgeLoadingProgress)
                     }
                     Row(
                         modifier = Modifier
@@ -548,12 +545,7 @@ fun MainScreen(
                                 start = railStartClearance,
                                 end = animatedInspectorClearance,
                             )
-                            .graphicsLayer {
-                                val s = lerp(0.92f, 1f, badgeLoadingProgress)
-                                scaleX = s
-                                scaleY = s
-                                translationY = -10.dp.toPx() * (1f - badgeLoadingProgress)
-                            }
+                            .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(badgeTransform) else Modifier)
                             .then(
                                 if (isExpressive) {
                                     Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
@@ -561,18 +553,18 @@ fun MainScreen(
                                     Modifier.liquidGlassSurface(
                                         backdrop = activeBackdrop,
                                         shape = pillShape,
-                                        blurRadius = 8.dp,
-                                        refractionHeight = 6.dp,
-                                        refractionAmount = 10.dp,
-                                        tint = badgeTint,
+                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                                         chromaticAberration = false,
                                         surfaceAlpha = badgeLoadingProgress,
+                                        layerTransform = badgeTransform,
                                     )
                                 },
                             )
                             .clip(pillShape)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
-                            .alpha(badgeLoadingProgress),
+                            .then(if (isExpressive || activeBackdrop == null) Modifier.alpha(badgeLoadingProgress) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -595,18 +587,19 @@ fun MainScreen(
                 )
                 if (editBannerProgress > 0.005f) {
                     val pillShape = CAPSULE_SHAPE
-                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                    val bannerTint = if (isDark) {
-                        Color(0xFF1E1E1E).copy(alpha = 0.58f)
-                    } else {
-                        Color(0xFFFCFCFC).copy(alpha = 0.62f)
-                    }
                     val totalSelected = appListViewModel.selectedApps.size
                     val baseline = presetEditBaseline.orEmpty()
                     val addedCount = appListViewModel.selectedApps.count { it !in baseline }
                     val removedCount = baseline.count { it !in appListViewModel.selectedApps }
                     val editBackDir = if (presetEditBackEdge == 0) 1f else -1f
                     val bannerAlpha = (editBannerProgress * (1f - 0.40f * presetEditBackProgress)).fastCoerceIn(0f, 1f)
+                    val bannerTransform: GraphicsLayerScope.() -> Unit = {
+                        val s = lerp(0.92f, 1f, editBannerProgress) * (1f - 0.06f * presetEditBackProgress)
+                        scaleX = s
+                        scaleY = s
+                        translationX = editBackDir * 18.dp.toPx() * presetEditBackProgress
+                        translationY = -10.dp.toPx() * (1f - editBannerProgress)
+                    }
                     Row(
                         modifier = Modifier
                             .horizontalSafeDrawingPadding()
@@ -615,13 +608,7 @@ fun MainScreen(
                                 start = railStartClearance,
                                 end = animatedInspectorClearance,
                             )
-                            .graphicsLayer {
-                                val s = lerp(0.92f, 1f, editBannerProgress) * (1f - 0.06f * presetEditBackProgress)
-                                scaleX = s
-                                scaleY = s
-                                translationX = editBackDir * 18.dp.toPx() * presetEditBackProgress
-                                translationY = -10.dp.toPx() * (1f - editBannerProgress)
-                            }
+                            .then(if (isExpressive || activeBackdrop == null) Modifier.graphicsLayer(bannerTransform) else Modifier)
                             .then(
                                 if (isExpressive) {
                                     Modifier.background(MaterialTheme.colorScheme.secondaryContainer, pillShape)
@@ -629,18 +616,18 @@ fun MainScreen(
                                     Modifier.liquidGlassSurface(
                                         backdrop = activeBackdrop,
                                         shape = pillShape,
-                                        blurRadius = 8.dp,
-                                        refractionHeight = 6.dp,
-                                        refractionAmount = 10.dp,
-                                        tint = bannerTint,
+                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                                         chromaticAberration = false,
                                         surfaceAlpha = bannerAlpha,
+                                        layerTransform = bannerTransform,
                                     )
                                 },
                             )
                             .clip(pillShape)
                             .padding(horizontal = 14.dp, vertical = 7.dp)
-                            .alpha(bannerAlpha),
+                            .then(if (isExpressive || activeBackdrop == null) Modifier.alpha(bannerAlpha) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -807,12 +794,15 @@ fun MainScreen(
             if (useSplitInspector && inspectorOpenProgress > 0.005f && lastInspectedApp != null) {
                 val displayApp = inspectedApp ?: lastInspectedApp!!
                 val inspectorBackDir = if (inspectorBackEdge == 0) 1f else -1f
-                val inspectorAlpha = if (isExpressive) {
-                    (inspectorOpenProgress * (1f - 0.45f * inspectorBackProgress)).fastCoerceIn(0f, 1f)
-                } else {
-                    inspectorOpenProgress.fastCoerceIn(0f, 1f)
-                }
+                val inspectorAlpha = (inspectorOpenProgress * (1f - 0.45f * inspectorBackProgress)).fastCoerceIn(0f, 1f)
                 val selectionEnabled = displayApp.badgeInfo != AppBadgeInfo.UNSAFE || allowUnsafeUninstalls
+                val inspectorLayerTransform: GraphicsLayerScope.() -> Unit = {
+                    val slidePx = (inspectorWidth.toPx() + 24.dp.toPx()) * (1f - inspectorOpenProgress)
+                    translationX = slidePx + inspectorBackDir * 24.dp.toPx() * inspectorBackProgress
+                    val backScale = 1f - 0.06f * inspectorBackProgress
+                    scaleX = backScale
+                    scaleY = backScale
+                }
                 AppInspectorPane(
                     appInfo = displayApp,
                     icon = appListViewModel.iconFor(displayApp),
@@ -829,8 +819,7 @@ fun MainScreen(
                     handler = handler,
                     backdrop = activeBackdrop,
                     surfaceAlpha = inspectorAlpha,
-                    contentBackProgress = if (isExpressive) 0f else inspectorBackProgress,
-                    contentBackEdge = inspectorBackEdge,
+                    layerTransform = inspectorLayerTransform,
                     onClose = { selectedAppForInfo = null },
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
@@ -839,18 +828,7 @@ fun MainScreen(
                         .horizontalSafeDrawingPadding()
                         .padding(top = 56.dp, bottom = 12.dp, end = 12.dp)
                         .width(inspectorWidth)
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            val slidePx = (inspectorWidth.toPx() + 24.dp.toPx()) * (1f - inspectorOpenProgress)
-                            if (isExpressive) {
-                                translationX = slidePx + inspectorBackDir * 24.dp.toPx() * inspectorBackProgress
-                                val backScale = 1f - 0.06f * inspectorBackProgress
-                                scaleX = backScale
-                                scaleY = backScale
-                            } else {
-                                translationX = slidePx
-                            }
-                        },
+                        .fillMaxHeight(),
                 )
             }
 

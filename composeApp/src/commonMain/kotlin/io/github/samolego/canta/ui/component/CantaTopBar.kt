@@ -55,6 +55,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
@@ -217,31 +218,33 @@ fun CantaTopBar(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val titleTransform: GraphicsLayerScope.() -> Unit = {
+                val offset = titleHighlight.offset
+                val p = titleHighlight.pressProgress
+                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+                translationX = dragX
+                translationY = dragY
+                scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
+                scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
+            }
             Box(
                 modifier = Modifier
                     .height(44.dp)
                     .then(titleHighlight.gestureModifier)
-                    .graphicsLayer {
-                        val offset = titleHighlight.offset
-                        val p = titleHighlight.pressProgress
-                        val maxOffset = size.minDimension.coerceAtLeast(1f)
-                        val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                        val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                        translationX = dragX
-                        translationY = dragY
-                        scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
-                        scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
-                    }
+                    .then(if (backdrop == null) Modifier.graphicsLayer(titleTransform) else Modifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = capsuleShape,
-                        blurRadius = 3.dp,
-                        refractionHeight = 8.dp,
-                        refractionAmount = 12.dp,
+                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                         chromaticAberration = false,
+                        layerTransform = titleTransform,
                     )
                     .clip(capsuleShape)
                     .then(titleHighlight.modifier)
@@ -274,36 +277,38 @@ fun CantaTopBar(
                 val direction = if (searchBackEdge == 0) 1f else -1f
                 val sbp = searchBackProgress.value
                 val searchAlpha = (1f - 0.25f * sbp).fastCoerceIn(0f, 1f)
+                val landscapeSearchTransform: GraphicsLayerScope.() -> Unit = {
+                    val offset = searchHighlight.offset
+                    val p = searchHighlight.pressProgress
+                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                    val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+                    val currentSbp = searchBackProgress.value
+                    val baseScale = 1f - 0.05f * currentSbp
+
+                    translationX = dragX + direction * 14.dp.toPx() * currentSbp
+                    translationY = dragY
+                    scaleX = baseScale * (1f + 0.02f * p + 0.016f * normX - 0.005f * normY)
+                    scaleY = baseScale * (1f + 0.025f * p + 0.016f * normY - 0.005f * normX)
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 380.dp)
                         .height(44.dp)
                         .then(searchHighlight.gestureModifier)
-                        .graphicsLayer {
-                            val offset = searchHighlight.offset
-                            val p = searchHighlight.pressProgress
-                            val maxOffset = size.minDimension.coerceAtLeast(1f)
-                            val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                            val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-                            val currentSbp = searchBackProgress.value
-                            val baseScale = 1f - 0.05f * currentSbp
-
-                            translationX = dragX + direction * 14.dp.toPx() * currentSbp
-                            translationY = dragY
-                            scaleX = baseScale * (1f + 0.02f * p + 0.016f * normX - 0.005f * normY)
-                            scaleY = baseScale * (1f + 0.025f * p + 0.016f * normY - 0.005f * normX)
-                        }
+                        .then(if (backdrop == null) Modifier.graphicsLayer(landscapeSearchTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
                             shape = capsuleShape,
-                            blurRadius = 3.dp,
-                            refractionHeight = 8.dp,
-                            refractionAmount = 12.dp,
+                            blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                             chromaticAberration = false,
                             surfaceAlpha = searchAlpha,
+                            layerTransform = landscapeSearchTransform,
                         )
                         .clip(capsuleShape)
                         .then(searchHighlight.modifier)
@@ -446,32 +451,34 @@ fun CantaTopBar(
                 val titleHighlight = remember(animationScope) {
                     LiquidInteractiveHighlight(animationScope = animationScope)
                 }
+                val portraitTitleTransform: GraphicsLayerScope.() -> Unit = {
+                    val offset = titleHighlight.offset
+                    val p = titleHighlight.pressProgress
+                    val maxOffset = size.minDimension.coerceAtLeast(1f)
+                    val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                    val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+                    translationX = dragX
+                    translationY = dragY
+                    scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
+                    scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
+                }
                 Box(
                     modifier = Modifier
                         .height(48.dp)
                         .then(titleHighlight.gestureModifier)
-                        .graphicsLayer {
-                            val offset = titleHighlight.offset
-                            val p = titleHighlight.pressProgress
-                            val maxOffset = size.minDimension.coerceAtLeast(1f)
-                            val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                            val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                            translationX = dragX
-                            translationY = dragY
-                            scaleX = 1f + 0.03f * p + 0.020f * normX - 0.006f * normY
-                            scaleY = 1f + 0.03f * p + 0.020f * normY - 0.006f * normX
-                        }
+                        .then(if (backdrop == null) Modifier.graphicsLayer(portraitTitleTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
                             shape = capsuleShape,
-                            blurRadius = 3.dp,
-                            refractionHeight = 8.dp,
-                            refractionAmount = 12.dp,
+                            blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                             chromaticAberration = false,
                             surfaceAlpha = topBarAlpha,
+                            layerTransform = portraitTitleTransform,
                         )
                         .clip(capsuleShape)
                         .then(titleHighlight.modifier)
@@ -492,7 +499,7 @@ fun CantaTopBar(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.alpha(topBarAlpha),
+                        modifier = if (backdrop == null) Modifier.alpha(topBarAlpha) else Modifier,
                     )
                 }
 
@@ -536,42 +543,45 @@ fun CantaTopBar(
             val searchHighlight = remember(animationScope) {
                 LiquidInteractiveHighlight(animationScope = animationScope)
             }
+            val portraitSearchTransform: GraphicsLayerScope.() -> Unit = {
+                val offset = searchHighlight.offset
+                val p = searchHighlight.pressProgress
+                val maxOffset = size.minDimension.coerceAtLeast(1f)
+                val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+                val currentSbp = searchBackProgress.value
+
+                val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * currentSbp)
+                translationX = dragX + direction * 18.dp.toPx() * currentSbp
+                translationY = dragY
+                scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
+                scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
+            }
+            val searchChildAlpha = if (backdrop == null) Modifier.alpha(searchAlpha) else Modifier
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .then(searchHighlight.gestureModifier)
-                    .graphicsLayer {
-                        val offset = searchHighlight.offset
-                        val p = searchHighlight.pressProgress
-                        val maxOffset = size.minDimension.coerceAtLeast(1f)
-                        val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                        val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-                        val currentSbp = searchBackProgress.value
-
-                        val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * currentSbp)
-                        translationX = dragX + direction * 18.dp.toPx() * currentSbp
-                        translationY = dragY
-                        scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
-                        scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
-                    }
+                    .then(if (backdrop == null) Modifier.graphicsLayer(portraitSearchTransform) else Modifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = capsuleShape,
-                        blurRadius = 3.dp,
-                        refractionHeight = 8.dp,
-                        refractionAmount = 12.dp,
+                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                         chromaticAberration = false,
                         surfaceAlpha = searchAlpha,
+                        layerTransform = portraitSearchTransform,
                     )
                     .clip(capsuleShape)
                     .then(searchHighlight.modifier)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.alpha(searchAlpha)) {
+                Box(modifier = searchChildAlpha) {
                     IconClickButton(
                         onClick = {
                             keyboardController?.hide()
@@ -588,7 +598,7 @@ fun CantaTopBar(
                     onValueChange = { appListViewModel.searchQuery = it },
                     modifier = Modifier
                         .weight(1f)
-                        .alpha(searchAlpha)
+                        .then(searchChildAlpha)
                         .focusRequester(searchFocusRequester),
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -616,7 +626,7 @@ fun CantaTopBar(
                     },
                 )
 
-                Box(modifier = Modifier.alpha(searchAlpha)) {
+                Box(modifier = searchChildAlpha) {
                     IconClickButton(
                         onClick = {
                             if (appListViewModel.searchQuery.isNotEmpty()) {
@@ -1114,9 +1124,9 @@ private fun TopBarDraggableActionsPill(
     val dropletProgress = drag.pressProgress
     val clampedSurfaceAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val containerColor = (if (isDark) {
-        Color(0xFF181818).copy(alpha = 0.38f)
+        SaltGlassDefaults.RegularDarkTint
     } else {
-        Color(0xFFFCFCFC).copy(alpha = 0.34f)
+        SaltGlassDefaults.RegularLightTint
     }).let { it.copy(alpha = it.alpha * clampedSurfaceAlpha) }
 
     Box(
@@ -1144,9 +1154,9 @@ private fun TopBarDraggableActionsPill(
                 .liquidGlassSurface(
                     backdrop = backdrop,
                     shape = capsuleShape,
-                    blurRadius = 3.dp,
-                    refractionHeight = 8.dp,
-                    refractionAmount = 12.dp,
+                    blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                     chromaticAberration = false,
                     surfaceAlpha = surfaceAlpha,
                 )
@@ -1195,12 +1205,12 @@ private fun TopBarDraggableActionsPill(
                         effects = {
                             if (clampedSurfaceAlpha > 0.01f) {
                                 vibrancy()
-                                blur(3.dp.toPx() * clampedSurfaceAlpha)
+                                blur(SaltGlassDefaults.RegularBlurRadius.toPx() * clampedSurfaceAlpha)
                                 val lensAlpha = drag.pressProgress * clampedSurfaceAlpha
                                 if (lensAlpha > 0.005f) {
                                     lens(
-                                        refractionHeight = 8.dp.toPx() * lensAlpha,
-                                        refractionAmount = 12.dp.toPx() * lensAlpha,
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx() * lensAlpha,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx() * lensAlpha,
                                         depthEffect = true,
                                         chromaticAberration = false,
                                     )

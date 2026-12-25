@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -120,16 +121,42 @@ internal fun Modifier.horizontalSafeDrawingPadding(): Modifier =
 val LocalLiquidBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 /**
- * Applies a crisp, optically refractive Liquid Glass surface via `io.github.kyant0:backdrop`
- * (minimal blur, prominent lens refraction with chromatic aberration, rim highlight, and inner glow).
+ * SaltUI `GlassEffect.Regular` optical parameters shared across Liquid Glass surfaces
+ * so navigation bars, action pills, menus, and dialogs share one crisp standard glass look.
+ */
+internal object SaltGlassDefaults {
+    val RegularBlurRadius: Dp = 2.5.dp
+    val RegularRefractionHeight: Dp = 10.dp
+    val RegularRefractionAmount: Dp = 18.dp
+    val DialogBlurRadius: Dp = 3.5.dp
+
+    // SaltUI RegularLightBackdrop (White@30% over White@20% -> White@44%)
+    val RegularLightTint: Color = Color(0x70FFFFFF)
+    // SaltUI RegularDarkBackdrop (#666666@24% over White@5% -> #6B6B6B@28%)
+    val RegularDarkTint: Color = Color(0x476B6B6B)
+
+    // Readable modal dialog glass matching SaltUI neutral tone
+    val DialogLightTint: Color = Color(0x94FFFFFF)
+    val DialogDarkTint: Color = Color(0x7A3A3A3C)
+
+    // SaltUI regularSurface rimHighlight intensities
+    const val RimHighlightLight: Float = 0.70f
+    const val RimHighlightDark: Float = 0.25f
+}
+
+/**
+ * Applies a crisp, optically refractive Liquid Glass surface matching SaltUI's
+ * standard `GlassEffect.Regular` look via `io.github.kyant0:backdrop`.
+ * Pass motion transforms via [layerTransform] so `drawBackdrop`'s inverse sampling
+ * keeps the refracted background 100% stationary during predictive back or drag.
  */
 @Composable
 fun Modifier.liquidGlassSurface(
     backdrop: Backdrop?,
     shape: CornerBasedShape = RoundedCornerShape(percent = 50),
-    blurRadius: Dp = 3.dp,
-    refractionHeight: Dp = 8.dp,
-    refractionAmount: Dp = 12.dp,
+    blurRadius: Dp = SaltGlassDefaults.RegularBlurRadius,
+    refractionHeight: Dp = SaltGlassDefaults.RegularRefractionHeight,
+    refractionAmount: Dp = SaltGlassDefaults.RegularRefractionAmount,
     tint: Color = Color.Unspecified,
     chromaticAberration: Boolean = false,
     surfaceAlpha: Float = 1f,
@@ -137,14 +164,15 @@ fun Modifier.liquidGlassSurface(
     shadowOffsetY: Dp = 5.dp,
     shadowAlphaScale: Float = 1f,
     layerScale: Float = 1f,
+    layerTransform: (GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier {
     if (backdrop == null) return this
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val defaultGlassTint = if (isDark) {
-        Color(0xFF181818).copy(alpha = 0.38f)
+        SaltGlassDefaults.RegularDarkTint
     } else {
-        Color(0xFFFCFCFC).copy(alpha = 0.34f)
+        SaltGlassDefaults.RegularLightTint
     }
     val resolvedTint = (if (tint.isSpecified) tint else defaultGlassTint).let {
         it.copy(alpha = it.alpha * clampedAlpha)
@@ -175,7 +203,8 @@ fun Modifier.liquidGlassSurface(
             }
         },
         highlight = {
-            Highlight.Default.copy(alpha = (if (isDark) 0.55f else 0.92f) * clampedAlpha)
+            val rimAlpha = if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight
+            Highlight.Default.copy(alpha = rimAlpha * clampedAlpha)
         },
         shadow = {
             if (shadowAllowed && effectiveShadowAlpha > 0.005f) {
@@ -196,11 +225,16 @@ fun Modifier.liquidGlassSurface(
                 alpha = 0.7f * clampedAlpha,
             )
         },
-        layerBlock = if (!shadowAllowed || layerScale != 1f) {
+        layerBlock = if (!shadowAllowed || layerScale != 1f || layerTransform != null) {
             {
-                alpha = if (shadowAllowed) 1f else clampedAlpha
-                scaleX = layerScale
-                scaleY = layerScale
+                layerTransform?.invoke(this)
+                if (layerScale != 1f) {
+                    scaleX *= layerScale
+                    scaleY *= layerScale
+                }
+                if (!shadowAllowed) {
+                    alpha = clampedAlpha
+                }
             }
         } else {
             null
@@ -228,9 +262,9 @@ fun LiquidBottomNavBar(
     val capsuleShape = CAPSULE_SHAPE
     val accentColor = MaterialTheme.colorScheme.primary
     val containerColor = if (isDark) {
-        Color(0xFF161616).copy(alpha = 0.40f)
+        SaltGlassDefaults.RegularDarkTint
     } else {
-        Color(0xFFFAFAFA).copy(alpha = 0.36f)
+        SaltGlassDefaults.RegularLightTint
     }
     val inactiveIndicatorColor = if (isDark) {
         Color.White.copy(alpha = 0.14f)
@@ -370,15 +404,19 @@ fun LiquidBottomNavBar(
                             shape = { capsuleShape },
                             effects = {
                                 vibrancy()
-                                blur(3.5.dp.toPx())
+                                blur(SaltGlassDefaults.RegularBlurRadius.toPx())
                                 lens(
-                                    refractionHeight = 9.dp.toPx(),
-                                    refractionAmount = 13.dp.toPx(),
+                                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx(),
+                                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx(),
                                     depthEffect = true,
                                     chromaticAberration = false,
                                 )
                             },
-                            highlight = { Highlight.Default.copy(alpha = if (isDark) 0.50f else 0.88f) },
+                            highlight = {
+                                Highlight.Default.copy(
+                                    alpha = if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight,
+                                )
+                            },
                             shadow = {
                                 Shadow(
                                     radius = 18.dp,
@@ -453,11 +491,11 @@ fun LiquidBottomNavBar(
                         effects = {
                             val progress = barDrag.pressProgress
                             vibrancy()
-                            blur(3.5.dp.toPx())
+                            blur(SaltGlassDefaults.RegularBlurRadius.toPx())
                             if (progress > 0.005f) {
                                 lens(
-                                    refractionHeight = 9.dp.toPx() * progress,
-                                    refractionAmount = 13.dp.toPx() * progress,
+                                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx() * progress,
+                                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx() * progress,
                                     depthEffect = true,
                                     chromaticAberration = false,
                                 )
@@ -606,9 +644,9 @@ fun LiquidVerticalNavRail(
     val capsuleShape = CAPSULE_SHAPE
     val accentColor = MaterialTheme.colorScheme.primary
     val containerColor = if (isDark) {
-        Color(0xFF161616).copy(alpha = 0.40f)
+        SaltGlassDefaults.RegularDarkTint
     } else {
-        Color(0xFFFAFAFA).copy(alpha = 0.36f)
+        SaltGlassDefaults.RegularLightTint
     }
     val inactiveIndicatorColor = if (isDark) {
         Color.White.copy(alpha = 0.14f)
@@ -738,15 +776,19 @@ fun LiquidVerticalNavRail(
                             shape = { capsuleShape },
                             effects = {
                                 vibrancy()
-                                blur(3.5.dp.toPx())
+                                blur(SaltGlassDefaults.RegularBlurRadius.toPx())
                                 lens(
-                                    refractionHeight = 9.dp.toPx(),
-                                    refractionAmount = 13.dp.toPx(),
+                                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx(),
+                                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx(),
                                     depthEffect = true,
                                     chromaticAberration = false,
                                 )
                             },
-                            highlight = { Highlight.Default.copy(alpha = if (isDark) 0.50f else 0.88f) },
+                            highlight = {
+                                Highlight.Default.copy(
+                                    alpha = if (isDark) SaltGlassDefaults.RimHighlightDark else SaltGlassDefaults.RimHighlightLight,
+                                )
+                            },
                             shadow = {
                                 Shadow(
                                     radius = 18.dp,
@@ -819,11 +861,11 @@ fun LiquidVerticalNavRail(
                         effects = {
                             val progress = railDrag.pressProgress
                             vibrancy()
-                            blur(3.5.dp.toPx())
+                            blur(SaltGlassDefaults.RegularBlurRadius.toPx())
                             if (progress > 0.005f) {
                                 lens(
-                                    refractionHeight = 9.dp.toPx() * progress,
-                                    refractionAmount = 13.dp.toPx() * progress,
+                                    refractionHeight = SaltGlassDefaults.RegularRefractionHeight.toPx() * progress,
+                                    refractionAmount = SaltGlassDefaults.RegularRefractionAmount.toPx() * progress,
                                     depthEffect = true,
                                     chromaticAberration = false,
                                 )
@@ -1055,35 +1097,38 @@ fun LiquidActionPill(
         label = "actionPillPressScale",
     )
     val shape = CAPSULE_SHAPE
+    val actionTransform: GraphicsLayerScope.() -> Unit = {
+        val backScale = 1f - 0.14f * predictiveBackProgress
+        val p = interactiveHighlight.pressProgress
+        val offset = interactiveHighlight.offset
+        val maxOffset = maxDragOffset.toPx().coerceAtLeast(1f)
+        val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
+        val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
+        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+        scaleX = (pressScale + 0.025f * p + 0.018f * normX - 0.006f * normY) * backScale
+        scaleY = (pressScale + 0.025f * p + 0.018f * normY - 0.006f * normX) * backScale
+        translationX = dragX + direction * 20.dp.toPx() * predictiveBackProgress
+        translationY = dragY + 12.dp.toPx() * predictiveBackProgress
+    }
+    val childAlphaModifier = if (backdrop == null) Modifier.alpha(effectiveAlpha) else Modifier
 
     Row(
         modifier = modifier
             .then(if (!isOperating) interactiveHighlight.gestureModifier else Modifier)
-            .graphicsLayer {
-                val backScale = 1f - 0.14f * predictiveBackProgress
-                val p = interactiveHighlight.pressProgress
-                val offset = interactiveHighlight.offset
-                val maxOffset = maxDragOffset.toPx().coerceAtLeast(1f)
-                val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
-                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                scaleX = (pressScale + 0.025f * p + 0.018f * normX - 0.006f * normY) * backScale
-                scaleY = (pressScale + 0.025f * p + 0.018f * normY - 0.006f * normX) * backScale
-                translationX = dragX + direction * 20.dp.toPx() * predictiveBackProgress
-                translationY = dragY + 12.dp.toPx() * predictiveBackProgress
-            }
+            .then(if (backdrop == null) Modifier.graphicsLayer(actionTransform) else Modifier)
             .height(height)
             .liquidGlassSurface(
                 backdrop = backdrop,
                 shape = shape,
-                blurRadius = 3.dp,
-                refractionHeight = 8.dp,
-                refractionAmount = 12.dp,
+                blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                 tint = tint.copy(alpha = 0.48f),
                 chromaticAberration = false,
                 surfaceAlpha = effectiveAlpha,
+                layerTransform = actionTransform,
             )
             .clip(shape)
             .then(interactiveHighlight.modifier)
@@ -1100,7 +1145,7 @@ fun LiquidActionPill(
     ) {
         if (isOperating) {
             CircularProgressIndicator(
-                modifier = Modifier.size(18.dp).alpha(effectiveAlpha),
+                modifier = Modifier.size(18.dp).then(childAlphaModifier),
                 strokeWidth = 2.2.dp,
                 color = contentColor,
             )
@@ -1109,7 +1154,7 @@ fun LiquidActionPill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(19.dp).alpha(effectiveAlpha),
+                modifier = Modifier.size(19.dp).then(childAlphaModifier),
             )
         }
         Text(
@@ -1118,7 +1163,7 @@ fun LiquidActionPill(
             fontWeight = FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
-            modifier = Modifier.alpha(effectiveAlpha),
+            modifier = childAlphaModifier,
         )
     }
 }
@@ -1254,38 +1299,42 @@ fun LiquidDialogButton(
         label = "dialogButtonPressScale",
     )
 
+    val buttonTransform: GraphicsLayerScope.() -> Unit = {
+        val p = interactiveHighlight.pressProgress
+        val offset = interactiveHighlight.offset
+        val maxOffset = 10.dp.toPx().coerceAtLeast(1f)
+        val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
+        val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
+        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+        scaleX = pressScale + 0.025f * p + 0.018f * normX - 0.006f * normY
+        scaleY = pressScale + 0.025f * p + 0.018f * normY - 0.006f * normX
+        translationX = dragX
+        translationY = dragY
+    }
+    val childAlphaModifier = if (backdrop == null) Modifier.alpha(effectiveAlpha) else Modifier
+
     Row(
         modifier = modifier
             .then(if (enabled) interactiveHighlight.gestureModifier else Modifier)
-            .graphicsLayer {
-                val p = interactiveHighlight.pressProgress
-                val offset = interactiveHighlight.offset
-                val maxOffset = 10.dp.toPx().coerceAtLeast(1f)
-                val dragX = maxOffset * tanh(0.10f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.10f * offset.y / maxOffset)
-                val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                scaleX = pressScale + 0.025f * p + 0.018f * normX - 0.006f * normY
-                scaleY = pressScale + 0.025f * p + 0.018f * normY - 0.006f * normX
-                translationX = dragX
-                translationY = dragY
-            }
+            .then(if (backdrop == null) Modifier.graphicsLayer(buttonTransform) else Modifier)
             .height(height)
             .then(
                 if (backdrop != null) {
                     Modifier.liquidGlassSurface(
                         backdrop = backdrop,
                         shape = pillShape,
-                        blurRadius = 3.dp,
-                        refractionHeight = 6.dp,
-                        refractionAmount = 10.dp,
+                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                        refractionHeight = 7.dp,
+                        refractionAmount = 12.dp,
                         tint = tint,
                         chromaticAberration = false,
                         surfaceAlpha = effectiveAlpha,
                         shadowRadius = 10.dp,
                         shadowOffsetY = 3.dp,
                         shadowAlphaScale = 0.55f,
+                        layerTransform = buttonTransform,
                     )
                 } else {
                     Modifier
@@ -1311,7 +1360,7 @@ fun LiquidDialogButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = contentColor,
-                modifier = Modifier.size(18.dp).alpha(effectiveAlpha),
+                modifier = Modifier.size(18.dp).then(childAlphaModifier),
             )
         }
         Text(
@@ -1321,7 +1370,7 @@ fun LiquidDialogButton(
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.alpha(effectiveAlpha),
+            modifier = childAlphaModifier,
         )
     }
 }
@@ -1447,34 +1496,37 @@ fun LiquidGlassFab(
         }
     }
 
+    val fabTransform: GraphicsLayerScope.() -> Unit = {
+        val p = interactiveHighlight.pressProgress
+        val offset = interactiveHighlight.offset
+        val maxOffset = maxDragOffset.toPx().coerceAtLeast(1f)
+        val dragX = maxOffset * tanh(0.12f * offset.x / maxOffset)
+        val dragY = maxOffset * tanh(0.12f * offset.y / maxOffset)
+        val normX = tanh(abs(offset.x) / (this.size.width.coerceAtLeast(1f) * 1.4f))
+        val normY = tanh(abs(offset.y) / (this.size.height.coerceAtLeast(1f) * 1.4f))
+
+        translationX = dragX
+        translationY = dragY
+        scaleX = pressScale + 0.03f * p + 0.020f * normX - 0.006f * normY
+        scaleY = pressScale + 0.03f * p + 0.020f * normY - 0.006f * normX
+    }
+
     Box(
         modifier = modifier
             .then(interactiveHighlight.gestureModifier)
-            .graphicsLayer {
-                val p = interactiveHighlight.pressProgress
-                val offset = interactiveHighlight.offset
-                val maxOffset = maxDragOffset.toPx().coerceAtLeast(1f)
-                val dragX = maxOffset * tanh(0.12f * offset.x / maxOffset)
-                val dragY = maxOffset * tanh(0.12f * offset.y / maxOffset)
-                val normX = tanh(abs(offset.x) / (this.size.width.coerceAtLeast(1f) * 1.4f))
-                val normY = tanh(abs(offset.y) / (this.size.height.coerceAtLeast(1f) * 1.4f))
-
-                translationX = dragX
-                translationY = dragY
-                scaleX = pressScale + 0.03f * p + 0.020f * normX - 0.006f * normY
-                scaleY = pressScale + 0.03f * p + 0.020f * normY - 0.006f * normX
-            }
+            .then(if (backdrop == null) Modifier.graphicsLayer(fabTransform) else Modifier)
             .size(size)
             .then(
                 if (backdrop != null) {
                     Modifier.liquidGlassSurface(
                         backdrop = backdrop,
                         shape = shape,
-                        blurRadius = 3.dp,
-                        refractionHeight = 9.dp,
-                        refractionAmount = 14.dp,
+                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                         chromaticAberration = false,
                         surfaceAlpha = clampedAlpha,
+                        layerTransform = fabTransform,
                     )
                 } else {
                     Modifier
@@ -1504,7 +1556,7 @@ fun LiquidGlassFab(
             tint = contentColor,
             modifier = Modifier
                 .size(iconSize)
-                .alpha(clampedAlpha)
+                .then(if (backdrop == null) Modifier.alpha(clampedAlpha) else Modifier)
                 .graphicsLayer { rotationZ = iconRotation },
         )
     }

@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
@@ -186,15 +187,11 @@ fun CantaDialog(
 
     if (backdrop != null || isExpressive) {
         val glassTint = if (isDark) {
-            Color(0xFF181818).copy(alpha = 0.64f)
+            SaltGlassDefaults.DialogDarkTint
         } else {
-            Color(0xFFFCFCFC).copy(alpha = 0.62f)
+            SaltGlassDefaults.DialogLightTint
         }
-        val scrimAlpha = if (isExpressive) {
-            alpha.value * (1f - 0.55f * bp) * if (isDark) 0.44f else 0.24f
-        } else {
-            alpha.value * if (isDark) 0.44f else 0.24f
-        }
+        val scrimAlpha = alpha.value * (1f - 0.55f * bp) * if (isDark) 0.44f else 0.24f
 
         BoxWithConstraints(
             modifier = Modifier
@@ -267,31 +264,26 @@ fun CantaDialog(
                     cardInner(Modifier)
                 }
             } else {
-                val glassContainerMotion = Modifier.graphicsLayer {
-                    scaleX = scale.value
-                    scaleY = scale.value
-                    translationY = offsetY.value.dp.toPx()
-                }
-                val glassContentMotion = Modifier.graphicsLayer {
+                val glassLayerTransform: GraphicsLayerScope.() -> Unit = {
                     val currentBp = backProgress.value
-                    val backScale = 1f - 0.08f * currentBp
-                    scaleX = backScale
-                    scaleY = backScale
-                    translationX = direction * 20.dp.toPx() * currentBp
-                    this.alpha = (alpha.value * (1f - 0.85f * currentBp)).coerceIn(0f, 1f)
+                    val backScale = 1f - 0.12f * currentBp
+                    scaleX = scale.value * backScale
+                    scaleY = scale.value * backScale
+                    translationX = direction * 24.dp.toPx() * currentBp
+                    translationY = offsetY.value.dp.toPx()
                 }
                 Box(
                     modifier = cardSizeModifier
-                        .then(glassContainerMotion)
                         .liquidGlassSurface(
                             backdrop = backdrop,
                             shape = shape,
-                            blurRadius = 5.dp,
-                            refractionHeight = 8.dp,
-                            refractionAmount = 12.dp,
+                            blurRadius = SaltGlassDefaults.DialogBlurRadius,
+                            refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                            refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                             tint = glassTint,
                             chromaticAberration = false,
-                            surfaceAlpha = alpha.value,
+                            surfaceAlpha = cardAlpha,
+                            layerTransform = glassLayerTransform,
                         )
                         .clip(shape)
                         .clickable(
@@ -300,7 +292,7 @@ fun CantaDialog(
                             onClick = {},
                         ),
                 ) {
-                    cardInner(glassContentMotion)
+                    cardInner(Modifier)
                 }
             }
         }

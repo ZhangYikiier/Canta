@@ -84,6 +84,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -174,6 +175,7 @@ import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
+import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.ScreenTopBar
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.component.fab.ExpandableFAB
@@ -1285,45 +1287,46 @@ private fun PresetOverviewDialog(
                         }
                     }
                     val pillShape = CAPSULE_SHAPE
-                    val searchTint = if (isDark) {
-                        Color(0xFF1E1E1E).copy(alpha = 0.62f)
-                    } else {
-                        Color(0xFFFFFFFF).copy(alpha = 0.66f)
-                    }
                     val direction = if (searchBackEdge == 0) 1f else -1f
                     val sbp = searchBackProgress.value
                     val searchAlpha = (searchProgress * (1f - 0.35f * sbp)).fastCoerceIn(0f, 1f)
                     val searchHighlight = remember(animationScope) {
                         LiquidInteractiveHighlight(animationScope = animationScope)
                     }
+                    val overviewSearchTransform: GraphicsLayerScope.() -> Unit = {
+                        val currentSbp = searchBackProgress.value
+                        val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * currentSbp)
+                        if (isExpressive) {
+                            translationX = direction * 18.dp.toPx() * currentSbp
+                            translationY = 0f
+                            scaleX = baseScale
+                            scaleY = baseScale
+                        } else {
+                            val offset = searchHighlight.offset
+                            val p = searchHighlight.pressProgress
+                            val maxOffset = size.minDimension.coerceAtLeast(1f)
+                            val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
+                            val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
+                            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+                            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+
+                            translationX = dragX + direction * 18.dp.toPx() * currentSbp
+                            translationY = dragY
+                            scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
+                            scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
+                        }
+                    }
+                    val searchChildAlpha = if (isExpressive || activeOverviewBackdrop == null) {
+                        Modifier.alpha(searchAlpha)
+                    } else {
+                        Modifier
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
                             .then(if (isExpressive) Modifier else searchHighlight.gestureModifier)
-                            .graphicsLayer {
-                                val currentSbp = searchBackProgress.value
-                                val baseScale = lerp(0.95f, 1f, searchProgress) * (1f - 0.06f * currentSbp)
-                                if (isExpressive) {
-                                    translationX = direction * 18.dp.toPx() * currentSbp
-                                    translationY = 0f
-                                    scaleX = baseScale
-                                    scaleY = baseScale
-                                } else {
-                                    val offset = searchHighlight.offset
-                                    val p = searchHighlight.pressProgress
-                                    val maxOffset = size.minDimension.coerceAtLeast(1f)
-                                    val dragX = maxOffset * tanh(0.06f * offset.x / maxOffset)
-                                    val dragY = maxOffset * tanh(0.06f * offset.y / maxOffset)
-                                    val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-                                    val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-
-                                    translationX = dragX + direction * 18.dp.toPx() * currentSbp
-                                    translationY = dragY
-                                    scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
-                                    scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
-                                }
-                            }
+                            .then(if (isExpressive || activeOverviewBackdrop == null) Modifier.graphicsLayer(overviewSearchTransform) else Modifier)
                             .then(
                                 if (isExpressive) {
                                     Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest, pillShape)
@@ -1331,12 +1334,12 @@ private fun PresetOverviewDialog(
                                     Modifier.liquidGlassSurface(
                                         backdrop = activeOverviewBackdrop,
                                         shape = pillShape,
-                                        blurRadius = 6.dp,
-                                        refractionHeight = 8.dp,
-                                        refractionAmount = 12.dp,
-                                        tint = searchTint,
+                                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                                         chromaticAberration = false,
                                         surfaceAlpha = searchAlpha,
+                                        layerTransform = overviewSearchTransform,
                                     )
                                 },
                             )
@@ -1356,7 +1359,7 @@ private fun PresetOverviewDialog(
                             },
                             modifier = Modifier
                                 .size(36.dp)
-                                .alpha(searchAlpha),
+                                .then(searchChildAlpha),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -1368,7 +1371,7 @@ private fun PresetOverviewDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .alpha(searchAlpha),
+                                .then(searchChildAlpha),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             if (searchQuery.isEmpty()) {
@@ -1399,7 +1402,7 @@ private fun PresetOverviewDialog(
                                 onClick = { searchQuery = "" },
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .alpha(searchAlpha),
+                                    .then(searchChildAlpha),
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Clear,

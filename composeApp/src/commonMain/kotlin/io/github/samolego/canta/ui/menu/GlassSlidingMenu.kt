@@ -55,6 +55,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -87,6 +88,7 @@ import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
+import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import kotlinx.coroutines.CancellationException
@@ -104,6 +106,74 @@ import kotlin.math.tanh
 private class HighlightThresholdReached : CancellationException("Highlight min visible progress reached")
 
 /**
+ * Builds the combined ColorOS 17 three-wave Bezier gravity + elastic 2D drag +
+ * predictive-back layer transform. Can be passed either to `Modifier.graphicsLayer`
+ * (for solid M3E surfaces) or to `liquidGlassSurface(layerTransform = ...)` (so
+ * `drawBackdrop`'s inverse sampling keeps the refracted background stationary).
+ */
+internal fun buildLiquidMenuLayerTransform(
+    highlight: LiquidInteractiveHighlight,
+    transition: CouiPopupTransitionState,
+    gravityPath: CouiBezierGravityPath,
+    restTransformOrigin: TransformOrigin,
+    dragEnabled: Boolean = true,
+    animateContainerOnBack: Boolean = true,
+): GraphicsLayerScope.() -> Unit = {
+    val dragX: Float
+    val dragY: Float
+    val stretchX: Float
+    val stretchY: Float
+    val p: Float
+    if (dragEnabled) {
+        val offset = highlight.offset
+        p = highlight.pressProgress
+        val maxOffset = 34.dp.toPx().coerceAtLeast(1f)
+        dragX = maxOffset * tanh(0.22f * offset.x / maxOffset)
+        dragY = maxOffset * tanh(0.22f * offset.y / maxOffset)
+        val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
+        val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
+        stretchX = 0.022f * normX - 0.008f * normY
+        stretchY = 0.022f * normY - 0.008f * normX
+    } else {
+        dragX = 0f
+        dragY = 0f
+        stretchX = 0f
+        stretchY = 0f
+        p = 0f
+    }
+
+    // Clamp lower bound slightly above 0 to keep backdrop shader matrices invertible.
+    val rawScale = if (animateContainerOnBack) {
+        transition.effectiveScale
+    } else {
+        transition.scaleProgress.value.coerceAtLeast(0f)
+    }
+    val safeScale = rawScale.coerceAtLeast(0.001f)
+    val rawPath = if (animateContainerOnBack) {
+        transition.effectivePath
+    } else {
+        transition.pathProgress.value
+    }
+    val pathPoint = gravityPath.pointAt(rawPath)
+    val pivotCompX = size.width * (0.5f - restTransformOrigin.pivotFractionX) * (1f - safeScale)
+    val pivotCompY = size.height * (0.5f - restTransformOrigin.pivotFractionY) * (1f - safeScale)
+
+    scaleX = safeScale * (1f + 0.018f * p + stretchX)
+    scaleY = safeScale * (1f + 0.018f * p + stretchY)
+    translationX = dragX + pathPoint.x + pivotCompX
+    translationY = dragY + pathPoint.y + pivotCompY
+    transformOrigin = if (
+        rawScale < 0.999f ||
+        rawPath < 0.999f ||
+        (animateContainerOnBack && transition.backProgress.value > 0.001f)
+    ) {
+        restTransformOrigin
+    } else {
+        TransformOrigin.Center
+    }
+}
+
+/**
  * Combines ColorOS 17's three-wave Bezier gravity open/close motion with our responsive
  * 2D elastic press-and-drag transform. Keeps [LiquidInteractiveHighlight.gestureModifier]
  * outside [graphicsLayer] so card displacement never feeds back into pointer coordinates.
@@ -118,60 +188,16 @@ internal fun Modifier.liquidMenuDragTransform(
     animateContainerOnBack: Boolean = true,
 ): Modifier = this
     .then(if (interactionEnabled && dragEnabled) highlight.gestureModifier else Modifier)
-    .graphicsLayer {
-        val dragX: Float
-        val dragY: Float
-        val stretchX: Float
-        val stretchY: Float
-        val p: Float
-        if (dragEnabled) {
-            val offset = highlight.offset
-            p = highlight.pressProgress
-            val maxOffset = 34.dp.toPx().coerceAtLeast(1f)
-            dragX = maxOffset * tanh(0.22f * offset.x / maxOffset)
-            dragY = maxOffset * tanh(0.22f * offset.y / maxOffset)
-            val normX = tanh(abs(offset.x) / (size.width.coerceAtLeast(1f) * 1.4f))
-            val normY = tanh(abs(offset.y) / (size.height.coerceAtLeast(1f) * 1.4f))
-            stretchX = 0.022f * normX - 0.008f * normY
-            stretchY = 0.022f * normY - 0.008f * normX
-        } else {
-            dragX = 0f
-            dragY = 0f
-            stretchX = 0f
-            stretchY = 0f
-            p = 0f
-        }
-
-        // Clamp lower bound slightly above 0 to keep backdrop shader matrices invertible.
-        val rawScale = if (animateContainerOnBack) {
-            transition.effectiveScale
-        } else {
-            transition.scaleProgress.value.coerceAtLeast(0f)
-        }
-        val safeScale = rawScale.coerceAtLeast(0.001f)
-        val rawPath = if (animateContainerOnBack) {
-            transition.effectivePath
-        } else {
-            transition.pathProgress.value
-        }
-        val pathPoint = gravityPath.pointAt(rawPath)
-        val pivotCompX = size.width * (0.5f - restTransformOrigin.pivotFractionX) * (1f - safeScale)
-        val pivotCompY = size.height * (0.5f - restTransformOrigin.pivotFractionY) * (1f - safeScale)
-
-        scaleX = safeScale * (1f + 0.018f * p + stretchX)
-        scaleY = safeScale * (1f + 0.018f * p + stretchY)
-        translationX = dragX + pathPoint.x + pivotCompX
-        translationY = dragY + pathPoint.y + pivotCompY
-        transformOrigin = if (
-            rawScale < 0.999f ||
-            rawPath < 0.999f ||
-            (animateContainerOnBack && transition.backProgress.value > 0.001f)
-        ) {
-            restTransformOrigin
-        } else {
-            TransformOrigin.Center
-        }
-    }
+    .graphicsLayer(
+        buildLiquidMenuLayerTransform(
+            highlight = highlight,
+            transition = transition,
+            gravityPath = gravityPath,
+            restTransformOrigin = restTransformOrigin,
+            dragEnabled = dragEnabled,
+            animateContainerOnBack = animateContainerOnBack,
+        ),
+    )
 
 /**
  * Entry rendered inside [GlassSlidingMenuList], supporting both instant taps and
@@ -717,11 +743,6 @@ fun LiquidGlassAnchoredMenu(
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
-    val glassTint = if (isDark) {
-        Color(0xFF181818).copy(alpha = 0.48f)
-    } else {
-        Color(0xFFFCFCFC).copy(alpha = 0.42f)
-    }
     val shape = RoundedCornerShape(if (isExpressive) 24.dp else 22.dp)
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.25f else 0.35f)
     val effectiveAlpha = transition.effectiveAlpha
@@ -752,22 +773,22 @@ fun LiquidGlassAnchoredMenu(
             )
         }
 
-        val menuModifier = Modifier
-            .offset { IntOffset(placedX, placedY) }
-            .width(width)
-            .onSizeChanged { menuSize = it }
-            .liquidMenuDragTransform(
-                highlight = menuHighlight,
-                transition = transition,
-                gravityPath = gravityPath,
-                restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
-                dragEnabled = !isExpressive,
-                animateContainerOnBack = isExpressive,
-            )
         if (isExpressive) {
             val shadowElev = rememberUnclippedShadowElevation(8.dp, effectiveAlpha)
             Surface(
-                modifier = menuModifier.alpha(effectiveAlpha),
+                modifier = Modifier
+                    .offset { IntOffset(placedX, placedY) }
+                    .width(width)
+                    .onSizeChanged { menuSize = it }
+                    .liquidMenuDragTransform(
+                        highlight = menuHighlight,
+                        transition = transition,
+                        gravityPath = gravityPath,
+                        restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
+                        dragEnabled = false,
+                        animateContainerOnBack = true,
+                    )
+                    .alpha(effectiveAlpha),
                 shape = shape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(
@@ -785,31 +806,36 @@ fun LiquidGlassAnchoredMenu(
                 }
             }
         } else {
-            val bp = transition.backProgress.value
+            val menuLayerTransform = buildLiquidMenuLayerTransform(
+                highlight = menuHighlight,
+                transition = transition,
+                gravityPath = gravityPath,
+                restTransformOrigin = TransformOrigin(pivotFractionX, 0f),
+                dragEnabled = true,
+                animateContainerOnBack = true,
+            )
             Box(
-                modifier = menuModifier
+                modifier = Modifier
+                    .offset { IntOffset(placedX, placedY) }
+                    .width(width)
+                    .onSizeChanged { menuSize = it }
+                    .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
+                    .then(if (backdrop == null) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = shape,
-                        blurRadius = 4.dp,
-                        refractionHeight = 8.dp,
-                        refractionAmount = 12.dp,
-                        tint = glassTint,
+                        blurRadius = SaltGlassDefaults.RegularBlurRadius,
+                        refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
+                        refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
                         chromaticAberration = false,
-                        surfaceAlpha = transition.alphaProgress.value,
+                        surfaceAlpha = effectiveAlpha,
+                        layerTransform = menuLayerTransform,
                     )
                     .clip(shape)
                     .then(menuHighlight.modifier)
                     .padding(horizontal = 6.dp, vertical = 6.dp),
             ) {
-                Box(
-                    modifier = Modifier.graphicsLayer {
-                        val backScale = 1f - 0.08f * bp
-                        scaleX = backScale
-                        scaleY = backScale
-                        alpha = effectiveAlpha
-                    },
-                ) {
+                Box(modifier = if (backdrop == null) Modifier.alpha(effectiveAlpha) else Modifier) {
                     GlassSlidingMenuList(
                         entries = entries,
                         dividerColor = dividerColor,
