@@ -509,7 +509,6 @@ fun SettingsScreen(
                                 if (hasPrivilegeGroup) {
                                     privilegeSection()
                                     advancedSection()
-                                    footerSection()
                                 } else {
                                     appearanceSection()
                                 }
@@ -517,6 +516,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 if (hasPrivilegeGroup) {
                                     appearanceSection()
+                                    footerSection()
                                 } else {
                                     advancedSection()
                                     footerSection()

@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -117,8 +119,9 @@ fun AboutScreen(
             ) {
                 val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
                 val groupHPad = if (isTwoColumn) 0.dp else 16.dp
+                val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
 
-                val heroCard: @Composable () -> Unit = {
+                val heroCard: @Composable (Modifier) -> Unit = { cardMod ->
                     val cardShape = RoundedCornerShape(if (isExpressive) 32.dp else 26.dp)
                     val cardColor = if (isExpressive) {
                         if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
@@ -137,7 +140,7 @@ fun AboutScreen(
                         ),
                     )
                     Surface(
-                        modifier = Modifier
+                        modifier = cardMod
                             .fillMaxWidth()
                             .padding(horizontal = groupHPad),
                         shape = cardShape,
@@ -149,8 +152,13 @@ fun AboutScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 28.dp),
+                                .then(if (isTwoColumn) Modifier.fillMaxHeight() else Modifier)
+                                .padding(
+                                    horizontal = 24.dp,
+                                    vertical = if (isTwoColumn) 18.dp else 28.dp,
+                                ),
                             horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
                         ) {
                             val iconShape = RoundedCornerShape(if (isExpressive) 26.dp else 22.dp)
                             Image(
@@ -158,7 +166,7 @@ fun AboutScreen(
                                 contentDescription = APP_NAME,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(84.dp)
+                                    .size(if (isTwoColumn) 72.dp else 84.dp)
                                     .clip(iconShape)
                                     .border(
                                         width = 0.75.dp,
@@ -166,14 +174,14 @@ fun AboutScreen(
                                         shape = iconShape,
                                     ),
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(if (isTwoColumn) 12.dp else 16.dp))
                             Text(
                                 text = APP_NAME,
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(if (isTwoColumn) 8.dp else 10.dp))
                             Surface(
                                 shape = CAPSULE_SHAPE,
                                 color = if (isExpressive) {
@@ -249,41 +257,57 @@ fun AboutScreen(
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .horizontalSafeDrawingPadding()
-                        .padding(
-                            top = statusBarTop + if (isTwoColumn) 64.dp else 72.dp,
-                            bottom = navBottom + 32.dp,
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (isTwoColumn) {
+                if (isTwoColumn) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState, enabled = canScroll)
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = statusBarTop + 56.dp,
+                                bottom = navBottom + 16.dp,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .widthIn(max = 920.dp)
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 16.dp)
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.Top,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(modifier = Modifier.weight(0.9f)) {
-                                heroCard()
+                            Box(modifier = Modifier.weight(0.9f).fillMaxHeight()) {
+                                heroCard(Modifier.fillMaxHeight())
                             }
-                            Box(modifier = Modifier.weight(1.1f)) {
+                            Box(
+                                modifier = Modifier.weight(1.1f).fillMaxHeight(),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 menuGroup()
                             }
                         }
-                    } else {
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = statusBarTop + 72.dp,
+                                bottom = navBottom + 32.dp,
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .widthIn(max = 560.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            heroCard()
+                            heroCard(Modifier)
                             menuGroup()
                         }
                     }

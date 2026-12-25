@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -187,234 +188,178 @@ fun SponsorScreen(
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
                 val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+                val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
+                val cardShape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
+                val cardColor = if (isExpressive) {
+                    if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+                } else {
+                    liquidGlassCardContainerColor()
+                }
+                val cardBorder = BorderStroke(
+                    width = if (isExpressive) 0.5.dp else 0.75.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(
+                        alpha = when {
+                            isExpressive && isDark -> 0.16f
+                            isExpressive -> 0.20f
+                            isDark -> 0.30f
+                            else -> 0.45f
+                        },
+                    ),
+                )
 
-                val statementBlock: @Composable () -> Unit = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = if (isTwoColumn) 4.dp else 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.sponsor_headline),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(Res.string.sponsor_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                val onSaveQrLongClick: () -> Unit = {
+                    if (!isSaving) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        val channel = selectedChannel
+                        isSaving = true
+                        scope.launch {
+                            try {
+                                val bytes = Res.readBytes(channel.resourcePath)
+                                val saved = platform.saveImageToGallery(
+                                    fileName = channel.fileName,
+                                    mimeType = "image/jpeg",
+                                    bytes = bytes,
+                                )
+                                platform.showMessage(if (saved) savedMessage else saveFailedMessage)
+                            } catch (_: Exception) {
+                                platform.showMessage(saveFailedMessage)
+                            } finally {
+                                isSaving = false
+                            }
+                        }
                     }
                 }
 
-                val sponsorCard: @Composable () -> Unit = {
-                    val cardShape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
-                    val cardColor = if (isExpressive) {
-                        if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
-                    } else {
-                        liquidGlassCardContainerColor()
-                    }
-                    val cardBorder = BorderStroke(
-                        width = if (isExpressive) 0.5.dp else 0.75.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(
-                            alpha = when {
-                                isExpressive && isDark -> 0.16f
-                                isExpressive -> 0.20f
-                                isDark -> 0.30f
-                                else -> 0.45f
-                            },
-                        ),
-                    )
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 440.dp)
-                            .padding(horizontal = if (isTwoColumn) 0.dp else 16.dp),
-                        shape = cardShape,
-                        color = cardColor,
-                        border = cardBorder,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp,
-                    ) {
+                val captionContent: @Composable (Alignment.Horizontal, TextAlign) -> Unit = { align, textAlign ->
+                    AnimatedContent(
+                        targetState = selectedChannel,
+                        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                        label = "sponsorCaptionSwitch",
+                    ) { channel ->
                         Column(
+                            horizontalAlignment = align,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (channel == SponsorChannel.WECHAT) {
+                                        Res.string.sponsor_wechat_caption
+                                    } else {
+                                        Res.string.sponsor_alipay_caption
+                                    },
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = textAlign,
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (channel == SponsorChannel.WECHAT) {
+                                        Res.string.sponsor_wechat_hint
+                                    } else {
+                                        Res.string.sponsor_alipay_hint
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = textAlign,
+                            )
+                        }
+                    }
+                }
+
+                if (isTwoColumn) {
+                    val availableHeight = (maxHeight - statusBarTop - navBottom - 72.dp).coerceAtLeast(180.dp)
+                    val landscapeQrSize = (availableHeight - 36.dp).coerceIn(160.dp, 250.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState, enabled = canScroll)
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = statusBarTop + 56.dp,
+                                bottom = navBottom + 16.dp,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .widthIn(max = 880.dp)
+                                .padding(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(28.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SponsorSegmentedSwitcher(
-                                selectedChannel = selectedChannel,
-                                wechatLabel = wechatLabel,
-                                alipayLabel = alipayLabel,
-                                isExpressive = isExpressive,
-                                isDark = isDark,
-                                cardBackgroundColor = cardColor,
-                                onSelect = { selectedChannel = it },
-                            )
-
-                            Spacer(modifier = Modifier.height(22.dp))
-
-                            val qrInteraction = remember { MutableInteractionSource() }
-                            val qrPressed by qrInteraction.collectIsPressedAsState()
-                            val qrScale by animateFloatAsState(
-                                targetValue = if (qrPressed) 0.965f else 1f,
-                                animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(
-                                    dampingRatio = 0.76f,
-                                    stiffness = Spring.StiffnessMedium,
-                                ),
-                                label = "sponsorQrScale",
-                            )
-                            val qrFrameShape = RoundedCornerShape(22.dp)
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .widthIn(max = 260.dp)
-                                    .aspectRatio(1f)
-                                    .graphicsLayer {
-                                        scaleX = qrScale
-                                        scaleY = qrScale
-                                    },
-                                shape = qrFrameShape,
-                                // Always keep pure white behind QR codes so scanners work reliably in dark mode.
-                                color = Color.White,
-                                border = BorderStroke(
-                                    width = 0.75.dp,
-                                    color = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFE5E5EA),
-                                ),
-                                tonalElevation = 0.dp,
-                                shadowElevation = 0.dp,
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = Alignment.Start,
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(qrFrameShape)
-                                        .combinedClickable(
-                                            interactionSource = qrInteraction,
-                                            indication = null,
-                                            onClick = {},
-                                            onLongClick = {
-                                                if (isSaving) return@combinedClickable
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                val channel = selectedChannel
-                                                isSaving = true
-                                                scope.launch {
-                                                    try {
-                                                        val bytes = Res.readBytes(channel.resourcePath)
-                                                        val saved = platform.saveImageToGallery(
-                                                            fileName = channel.fileName,
-                                                            mimeType = "image/jpeg",
-                                                            bytes = bytes,
-                                                        )
-                                                        platform.showMessage(if (saved) savedMessage else saveFailedMessage)
-                                                    } catch (_: Exception) {
-                                                        platform.showMessage(saveFailedMessage)
-                                                    } finally {
-                                                        isSaving = false
-                                                    }
-                                                }
-                                            },
-                                        )
-                                        .padding(14.dp),
-                                    contentAlignment = Alignment.Center,
+                                Text(
+                                    text = stringResource(Res.string.sponsor_headline),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(Res.string.sponsor_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Box(modifier = Modifier.fillMaxWidth().widthIn(max = 320.dp)) {
+                                    SponsorSegmentedSwitcher(
+                                        selectedChannel = selectedChannel,
+                                        wechatLabel = wechatLabel,
+                                        alipayLabel = alipayLabel,
+                                        isExpressive = isExpressive,
+                                        isDark = isDark,
+                                        surfaceBackgroundColor = pageBg,
+                                        onSelect = { selectedChannel = it },
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(14.dp))
+                                captionContent(Alignment.Start, TextAlign.Start)
+                            }
+                            Box(
+                                modifier = Modifier.weight(0.9f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Surface(
+                                    shape = cardShape,
+                                    color = cardColor,
+                                    border = cardBorder,
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = 0.dp,
                                 ) {
-                                    AnimatedContent(
-                                        targetState = selectedChannel,
-                                        transitionSpec = {
-                                            (fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.96f)) togetherWith
-                                                (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.96f))
-                                        },
-                                        label = "sponsorQrSwitch",
-                                    ) { channel ->
-                                        val channelName = if (channel == SponsorChannel.WECHAT) wechatLabel else alipayLabel
-                                        Image(
-                                            painter = painterResource(channel.drawable),
-                                            contentDescription = stringResource(
-                                                Res.string.sponsor_qr_content_desc,
-                                                channelName,
-                                            ),
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize(),
+                                    Box(modifier = Modifier.padding(14.dp)) {
+                                        SponsorQrFrame(
+                                            selectedChannel = selectedChannel,
+                                            wechatLabel = wechatLabel,
+                                            alipayLabel = alipayLabel,
+                                            isExpressive = isExpressive,
+                                            isDark = isDark,
+                                            onLongClick = onSaveQrLongClick,
+                                            modifier = Modifier.size(landscapeQrSize),
                                         )
                                     }
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(18.dp))
-
-                            AnimatedContent(
-                                targetState = selectedChannel,
-                                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
-                                label = "sponsorCaptionSwitch",
-                            ) { channel ->
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            if (channel == SponsorChannel.WECHAT) {
-                                                Res.string.sponsor_wechat_caption
-                                            } else {
-                                                Res.string.sponsor_alipay_caption
-                                            },
-                                        ),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            if (channel == SponsorChannel.WECHAT) {
-                                                Res.string.sponsor_wechat_hint
-                                            } else {
-                                                Res.string.sponsor_alipay_hint
-                                            },
-                                        ),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
                         }
                     }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .horizontalSafeDrawingPadding()
-                        .padding(
-                            top = statusBarTop + if (isTwoColumn) 64.dp else 72.dp,
-                            bottom = navBottom + 36.dp,
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (isTwoColumn) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 900.dp)
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(24.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(modifier = Modifier.weight(0.85f)) {
-                                statementBlock()
-                            }
-                            Box(
-                                modifier = Modifier.weight(1.15f),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                sponsorCard()
-                            }
-                        }
-                    } else {
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .horizontalSafeDrawingPadding()
+                            .padding(
+                                top = statusBarTop + 72.dp,
+                                bottom = navBottom + 36.dp,
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -422,8 +367,67 @@ fun SponsorScreen(
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            statementBlock()
-                            sponsorCard()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.sponsor_headline),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = if (isExpressive) FontWeight.ExtraBold else FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.sponsor_subtitle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = 440.dp)
+                                    .padding(horizontal = 16.dp),
+                                shape = cardShape,
+                                color = cardColor,
+                                border = cardBorder,
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    SponsorSegmentedSwitcher(
+                                        selectedChannel = selectedChannel,
+                                        wechatLabel = wechatLabel,
+                                        alipayLabel = alipayLabel,
+                                        isExpressive = isExpressive,
+                                        isDark = isDark,
+                                        surfaceBackgroundColor = cardColor,
+                                        onSelect = { selectedChannel = it },
+                                    )
+                                    Spacer(modifier = Modifier.height(22.dp))
+                                    SponsorQrFrame(
+                                        selectedChannel = selectedChannel,
+                                        wechatLabel = wechatLabel,
+                                        alipayLabel = alipayLabel,
+                                        isExpressive = isExpressive,
+                                        isDark = isDark,
+                                        onLongClick = onSaveQrLongClick,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .widthIn(max = 260.dp)
+                                            .aspectRatio(1f),
+                                    )
+                                    Spacer(modifier = Modifier.height(18.dp))
+                                    captionContent(Alignment.CenterHorizontally, TextAlign.Center)
+                                }
+                            }
                         }
                     }
                 }
@@ -456,13 +460,85 @@ fun SponsorScreen(
 }
 
 @Composable
+private fun SponsorQrFrame(
+    selectedChannel: SponsorChannel,
+    wechatLabel: String,
+    alipayLabel: String,
+    isExpressive: Boolean,
+    isDark: Boolean,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val qrInteraction = remember { MutableInteractionSource() }
+    val qrPressed by qrInteraction.collectIsPressedAsState()
+    val qrScale by animateFloatAsState(
+        targetValue = if (qrPressed) 0.965f else 1f,
+        animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(
+            dampingRatio = 0.76f,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "sponsorQrScale",
+    )
+    val qrFrameShape = RoundedCornerShape(22.dp)
+    Surface(
+        modifier = modifier.graphicsLayer {
+            scaleX = qrScale
+            scaleY = qrScale
+        },
+        shape = qrFrameShape,
+        // Always keep pure white behind QR codes so scanners work reliably in dark mode.
+        color = Color.White,
+        border = BorderStroke(
+            width = 0.75.dp,
+            color = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFE5E5EA),
+        ),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(qrFrameShape)
+                .combinedClickable(
+                    interactionSource = qrInteraction,
+                    indication = null,
+                    onClick = {},
+                    onLongClick = onLongClick,
+                )
+                .padding(14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = selectedChannel,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.96f)) togetherWith
+                        (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.96f))
+                },
+                label = "sponsorQrSwitch",
+            ) { channel ->
+                val channelName = if (channel == SponsorChannel.WECHAT) wechatLabel else alipayLabel
+                Image(
+                    painter = painterResource(channel.drawable),
+                    contentDescription = stringResource(
+                        Res.string.sponsor_qr_content_desc,
+                        channelName,
+                    ),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SponsorSegmentedSwitcher(
     selectedChannel: SponsorChannel,
     wechatLabel: String,
     alipayLabel: String,
     isExpressive: Boolean,
     isDark: Boolean,
-    cardBackgroundColor: Color,
+    surfaceBackgroundColor: Color,
     onSelect: (SponsorChannel) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -589,7 +665,7 @@ private fun SponsorSegmentedSwitcher(
         }
 
         val surfaceBackdrop = rememberCanvasBackdrop {
-            drawRect(cardBackgroundColor)
+            drawRect(surfaceBackgroundColor)
         }
         val trackBackdrop = rememberLayerBackdrop()
         val combinedBackdrop = rememberCombinedBackdrop(surfaceBackdrop, trackBackdrop)
@@ -623,14 +699,10 @@ private fun SponsorSegmentedSwitcher(
             } else {
                 (tabsCount - 1 - drag.value) * computedTabWidthPx
             }
-            val restAlpha = (1f - dropletProgress).fastCoerceIn(0f, 1f)
-            val restShadow = rememberUnclippedShadowElevation(
-                targetElevation = if (isDark) 2.dp else 3.dp,
-                alpha = restAlpha,
-            )
+            val restPillAlpha = (1f - dropletProgress).fastCoerceIn(0f, 1f)
 
-            // Layer 1: Pure neutral recessed track with elevated white resting pill beneath the labels.
-            Box(
+            // Layer 1: Pure neutral recessed track with base labels whose colors track the droplet position.
+            Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(CAPSULE_SHAPE)
@@ -638,69 +710,64 @@ private fun SponsorSegmentedSwitcher(
                     .border(0.75.dp, trackBorderColor, CAPSULE_SHAPE)
                     .then(interactiveHighlight.modifier)
                     .then(drag.modifier)
-                    .padding(4.dp),
-                contentAlignment = Alignment.CenterStart,
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (restAlpha > 0.005f) {
-                    Surface(
+                channels.forEachIndexed { index, (_, label) ->
+                    val activeWeight = (1f - abs(drag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
+                    val itemColor = lerpColor(inactiveTextColor, activeTextColor, activeWeight)
+                    val isVisuallySelected = drag.value.fastRoundToInt() == index
+                    Box(
                         modifier = Modifier
-                            .width(halfWidthDp)
-                            .height(38.dp)
-                            .graphicsLayer {
-                                translationX = indicatorTranslationX
-                                scaleX = drag.scaleX
-                                scaleY = drag.scaleY
-                                alpha = restAlpha
-                            },
-                        shape = CAPSULE_SHAPE,
-                        color = restPillBg,
-                        border = BorderStroke(0.5.dp, restPillBorderColor),
-                        tonalElevation = 0.dp,
-                        shadowElevation = restShadow,
-                    ) {}
-                }
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    channels.forEachIndexed { index, (_, label) ->
-                        val activeWeight = (1f - abs(drag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
-                        val itemColor = lerpColor(inactiveTextColor, activeTextColor, activeWeight)
-                        val isVisuallySelected = drag.value.fastRoundToInt() == index
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (isVisuallySelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = itemColor,
-                                maxLines = 1,
-                            )
-                        }
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isVisuallySelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = itemColor,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
 
-            // Layer 2: Hidden concentric inner capsule backdrop sampled by the refractive glass droplet.
-            if (dropletProgress > 0.005f) {
-                Row(
+            // Layer 2: Permanently mounted hidden concentric inner capsule backdrop sampled by Layer 3.
+            Box(
+                modifier = Modifier
+                    .clearAndSetSemantics { }
+                    .alpha(0f)
+                    .layerBackdrop(trackBackdrop)
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .background(trackColor, CAPSULE_SHAPE)
+                    .then(
+                        if (dropletProgress > 0.005f) {
+                            Modifier.border(
+                                width = 0.75.dp,
+                                color = Color.White.copy(alpha = (if (isDark) 0.25f else 0.75f) * dropletProgress),
+                                shape = CAPSULE_SHAPE,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Box(
                     modifier = Modifier
-                        .clearAndSetSemantics { }
-                        .alpha(0f)
-                        .layerBackdrop(trackBackdrop)
-                        .fillMaxWidth()
-                        .height(38.dp)
-                        .background(trackColor, CAPSULE_SHAPE)
-                        .border(
-                            width = 0.75.dp,
-                            color = Color.White.copy(alpha = (if (isDark) 0.25f else 0.75f) * dropletProgress),
-                            shape = CAPSULE_SHAPE,
-                        )
-                        .padding(horizontal = 4.dp),
+                        .width(halfWidthDp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            translationX = indicatorTranslationX
+                        }
+                        .background(restPillBg.copy(alpha = restPillBg.alpha * restPillAlpha), CAPSULE_SHAPE),
+                )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     channels.forEach { (_, label) ->
@@ -725,59 +792,67 @@ private fun SponsorSegmentedSwitcher(
                         }
                     }
                 }
+            }
 
-                // Layer 3: Optical Liquid Glass droplet lens (only active during press/drag; zero cost at rest).
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .width(halfWidthDp)
-                        .height(38.dp)
-                        .graphicsLayer {
-                            translationX = indicatorTranslationX
-                        }
-                        .drawBackdrop(
-                            backdrop = combinedBackdrop,
-                            shape = { CAPSULE_SHAPE },
-                            effects = {
+            // Layer 3: Permanently mounted optical Liquid Glass droplet lens (alpha stays 1f -> zero shadow clipping).
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .width(halfWidthDp)
+                    .height(38.dp)
+                    .graphicsLayer {
+                        translationX = indicatorTranslationX
+                    }
+                    .drawBackdrop(
+                        backdrop = combinedBackdrop,
+                        shape = { CAPSULE_SHAPE },
+                        effects = {
+                            if (dropletProgress > 0.005f) {
                                 lens(
-                                    refractionHeight = 10f.dp.toPx() * dropletProgress,
-                                    refractionAmount = 14f.dp.toPx() * dropletProgress,
+                                    refractionHeight = 12f.dp.toPx() * dropletProgress,
+                                    refractionAmount = 16f.dp.toPx() * dropletProgress,
+                                    depthEffect = true,
                                     chromaticAberration = true,
                                 )
-                            },
-                            highlight = { Highlight.Default.copy(alpha = dropletProgress) },
-                            shadow = {
-                                Shadow(
-                                    radius = 20.dp,
-                                    offset = DpOffset(0.dp, 4.dp),
-                                    color = Color.Black.copy(alpha = (if (isDark) 0.26f else 0.12f) * dropletProgress),
-                                )
-                            },
-                            innerShadow = {
-                                InnerShadow(
-                                    radius = 7.dp * dropletProgress,
-                                    offset = DpOffset(0.dp, 1.dp),
-                                    color = Color.Black.copy(alpha = if (isDark) 0.20f else 0.10f),
-                                    alpha = dropletProgress,
-                                )
-                            },
-                            layerBlock = {
-                                scaleX = drag.scaleX
-                                scaleY = drag.scaleY
-                                val velocity = drag.velocity / 10f
-                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                            },
-                            onDrawSurface = {
-                                val progress = drag.pressProgress
-                                drawRect(
-                                    if (isDark) Color.White.copy(alpha = 0.04f * progress)
-                                    else Color.White.copy(alpha = 0.06f * progress),
-                                )
-                            },
-                        ),
-                )
-            }
+                            }
+                        },
+                        highlight = {
+                            Highlight.Default.copy(
+                                alpha = lerp(if (isDark) 0.20f else 0.40f, 1f, dropletProgress),
+                            )
+                        },
+                        shadow = {
+                            val restAlpha = if (isDark) 0.20f else 0.08f
+                            val dragAlpha = if (isDark) 0.28f else 0.14f
+                            Shadow(
+                                radius = lerp(6f, 18f, dropletProgress).dp,
+                                offset = DpOffset(0.dp, lerp(2f, 4f, dropletProgress).dp),
+                                color = Color.Black.copy(alpha = lerp(restAlpha, dragAlpha, dropletProgress)),
+                            )
+                        },
+                        innerShadow = {
+                            InnerShadow(
+                                radius = 7.dp * dropletProgress,
+                                offset = DpOffset(0.dp, 1.dp),
+                                color = Color.Black.copy(alpha = if (isDark) 0.22f else 0.12f),
+                                alpha = dropletProgress,
+                            )
+                        },
+                        layerBlock = {
+                            scaleX = drag.scaleX
+                            scaleY = drag.scaleY
+                            val velocity = drag.velocity / 10f
+                            scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                            scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                        },
+                        onDrawSurface = {
+                            val progress = drag.pressProgress
+                            drawRect(
+                                Color.White.copy(alpha = (if (isDark) 0.10f else 0.24f) * progress),
+                            )
+                        },
+                    ),
+            )
         }
         return
     }
