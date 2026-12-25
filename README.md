@@ -156,11 +156,16 @@ Get-FileHash .\cantaneo-v10.6-release.apk -Algorithm SHA256
 
 ## 致谢与参考
 
-- [samolego/Canta](https://github.com/samolego/Canta) — 上游原版项目（CantaNeo 独立演化自该项目，遵循 LGPL-3.0 协议）
-- [iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku) & Dhizuku-API — Device Owner 权限共享框架
-- [Eynnzerr/TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner) — 遥测组件清理清单、Dhizuku 权限与 `dumpsys` 隐藏包探测参考（MIT）
-- [Universal-Debloater-Alliance/universal-android-debloater-next-generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) — 应用精简与风险说明列表
-- [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) — 免 Root 系统 API 调用框架
-- [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) — 实时液态玻璃折射与物理动效参考
-- [Moriafly/SaltUI](https://github.com/Moriafly/SaltUI) — 圆角分组卡片与极简视觉美学参考
-- [Costben/coui17](https://github.com/Costben/coui17) — 弹出菜单三波弹簧开合与拖动高亮动效参考
+- [Canta (Upstream)](https://github.com/samolego/Canta) (`samolego`, `LGPL-3.0`) — 上游原版项目（CantaNeo 独立演化自该项目）
+- [Universal Android Debloater NG](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) (`Universal-Debloater-Alliance`, `GPL-3.0`) — 应用精简与风险说明列表
+- [Shizuku & Shizuku API](https://github.com/RikkaApps/Shizuku) (`RikkaApps`, `Apache-2.0`) — 免 Root 系统 API 调用框架
+- [Dhizuku & Dhizuku API](https://github.com/iamr0s/Dhizuku) (`iamr0s`, `Apache-2.0`) — Device Owner 权限共享框架
+- [TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner) (`Eynnzerr`, `MIT`) — 遥测组件清理清单、Dhizuku 权限与 `dumpsys` 隐藏包探测参考
+- [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (`Kyant0`, `Apache-2.0`) — 实时液态玻璃折射与物理动效参考
+- [SaltUI](https://github.com/Moriafly/SaltUI) (`Moriafly`, `Apache-2.0`) — 圆角分组卡片与极简视觉美学参考
+- [coui17](https://github.com/Costben/coui17) (`Costben`, `Apache-2.0`) — 弹出菜单三波弹簧开合与拖动高亮动效参考
+- [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass) (`LSPosed`, `Apache-2.0`) — Android 隐藏 API 访问支持
+- [Compose Multiplatform & Jetpack Compose](https://github.com/JetBrains/compose-multiplatform) (`JetBrains / Google`, `Apache-2.0`) — 跨平台声明式 UI 框架
+- [Kotlinx Libraries](https://github.com/Kotlin/kotlinx.coroutines) (`JetBrains`, `Apache-2.0`) — 协程、序列化与日期时间库
+- [Ktor Client](https://github.com/ktorio/ktor) (`JetBrains`, `Apache-2.0`) — Web 端网络请求客户端
+- [dadb](https://github.com/mobile-dev-inc/dadb) (`mobile-dev-inc`, `Apache-2.0`) — 桌面端直连 ADB 协议库

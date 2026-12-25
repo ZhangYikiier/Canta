@@ -1,6 +1,7 @@
 package io.github.samolego.canta.ui.dialog
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,12 +42,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,6 +65,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
@@ -78,6 +90,7 @@ import io.github.samolego.canta.ui.component.DisabledBadge
 import io.github.samolego.canta.ui.component.HiddenBadge
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
+import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.SuspendedBadge
 import io.github.samolego.canta.ui.component.SystemBadge
@@ -276,102 +289,216 @@ fun AppInspectorPane(
                 .then(if (isExpressive || backdrop == null) Modifier.alpha(surfaceAlpha) else Modifier),
         ) { targetApp ->
             val scrollState = rememberScrollState()
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    AppIconImage(
-                        appIconImage = if (targetApp.packageName == appInfo.packageName) icon else targetApp.icon,
-                        contentDescription = stringResource(Res.string.app_icon, targetApp.name),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = targetApp.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = targetApp.versionName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        targetApp.apkSize?.let { size ->
-                            Text(
-                                text = stringResource(Res.string.app_size, formatFileSize(size)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
+            val showTopBlur by remember { derivedStateOf { scrollState.canScrollBackward } }
+            val showBottomBlur by remember { derivedStateOf { scrollState.canScrollForward } }
+            val topEdgeAlpha by animateFloatAsState(
+                targetValue = if (showTopBlur) 1f else 0f,
+                animationSpec = tween(durationMillis = 180),
+                label = "inspectorTopEdgeAlpha",
+            )
+            val bottomEdgeAlpha by animateFloatAsState(
+                targetValue = if (showBottomBlur) 1f else 0f,
+                animationSpec = tween(durationMillis = 180),
+                label = "inspectorBottomEdgeAlpha",
+            )
+            val edgeTint = if (isExpressive) {
+                if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+            } else if (isDark) {
+                Color(0xFF262628)
+            } else {
+                Color(0xFFFFFFFF)
+            }
+            val innerInspectorBackdrop = if (isExpressive) {
+                rememberLayerBackdrop {
+                    drawRect(edgeTint)
+                    drawContent()
+                }
+            } else {
+                rememberLayerBackdrop {
+                    drawContent()
+                }
+            }
+            val scrollFadeModifier = if (!isExpressive && (topEdgeAlpha > 0.005f || bottomEdgeAlpha > 0.005f)) {
+                Modifier
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        if (topEdgeAlpha > 0.005f) {
+                            val topFadeH = minOf(42.dp.toPx(), size.height * 0.45f)
+                            val topBrush = Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 1f - topEdgeAlpha),
+                                0.72f to Color.Black.copy(alpha = 1f - 0.55f * topEdgeAlpha),
+                                1.0f to Color.Black,
+                                startY = 0f,
+                                endY = topFadeH,
+                            )
+                            drawRect(
+                                brush = topBrush,
+                                size = Size(size.width, topFadeH),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        }
+                        if (bottomEdgeAlpha > 0.005f) {
+                            val bottomFadeH = minOf(68.dp.toPx(), size.height * 0.45f)
+                            val startY = size.height - bottomFadeH
+                            val bottomBrush = Brush.verticalGradient(
+                                0.0f to Color.Black,
+                                0.28f to Color.Black.copy(alpha = 1f - 0.55f * bottomEdgeAlpha),
+                                1.0f to Color.Black.copy(alpha = 1f - bottomEdgeAlpha),
+                                startY = startY,
+                                endY = size.height,
+                            )
+                            drawRect(
+                                brush = bottomBrush,
+                                topLeft = Offset(0f, startY),
+                                size = Size(size.width, bottomFadeH),
+                                blendMode = BlendMode.DstIn,
                             )
                         }
                     }
-                    IconButton(
-                        onClick = onClose,
-                        modifier = Modifier.size(32.dp),
+            } else {
+                Modifier
+            }
+            val metaText = targetApp.apkSize?.let { size ->
+                "${targetApp.versionName} · ${stringResource(Res.string.app_size, formatFileSize(size))}"
+            } ?: targetApp.versionName
+            val hasBadges = targetApp.badgeInfo != null ||
+                targetApp.isSystemApp ||
+                targetApp.isHidden ||
+                targetApp.isDisabled ||
+                targetApp.isSuspended ||
+                targetApp.packageName == CANTA_PACKAGE_NAME
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxSize().then(scrollFadeModifier)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(innerInspectorBackdrop),
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(Res.string.close),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scrollState, enabled = canScroll)
+                                .padding(
+                                    start = 14.dp,
+                                    end = 14.dp,
+                                    top = 14.dp,
+                                    bottom = 64.dp,
+                                ),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 36.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                AppIconImage(
+                                    appIconImage = if (targetApp.packageName == appInfo.packageName) icon else targetApp.icon,
+                                    contentDescription = stringResource(Res.string.app_icon, targetApp.name),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = targetApp.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = metaText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            PackageNameChip(
+                                packageName = targetApp.packageName,
+                                onClick = {
+                                    platform.copyToClipboard(targetApp.packageName)
+                                    platform.showMessage(packageNameCopiedText)
+                                },
+                            )
+
+                            if (hasBadges) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                AppBadgesFlow(appInfo = targetApp)
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f),
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            SelectionContainer {
+                                UrlText(
+                                    text = targetApp.description ?: stringResource(Res.string.no_description_available),
+                                )
+                            }
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                PackageNameChip(
-                    packageName = targetApp.packageName,
-                    onClick = {
-                        platform.copyToClipboard(targetApp.packageName)
-                        platform.showMessage(packageNameCopiedText)
-                    },
-                )
-
-                val hasBadges = targetApp.badgeInfo != null ||
-                    targetApp.isSystemApp ||
-                    targetApp.isHidden ||
-                    targetApp.isDisabled ||
-                    targetApp.isSuspended ||
-                    targetApp.packageName == CANTA_PACKAGE_NAME
-                if (hasBadges) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    AppBadgesFlow(appInfo = targetApp)
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f),
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Box(
+                ProgressiveEdgeBlur(
+                    backdrop = innerInspectorBackdrop,
+                    isTop = true,
+                    tintColor = edgeTint,
+                    visible = showTopBlur,
                     modifier = Modifier
-                        .weight(1f)
+                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .verticalScroll(scrollState),
-                ) {
-                    SelectionContainer {
-                        UrlText(
-                            text = targetApp.description ?: stringResource(Res.string.no_description_available),
-                        )
-                    }
-                }
+                        .height(46.dp),
+                )
+                ProgressiveEdgeBlur(
+                    backdrop = innerInspectorBackdrop,
+                    isTop = false,
+                    tintColor = edgeTint,
+                    visible = showBottomBlur,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(74.dp),
+                )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                val closeBgColor = if (isExpressive) {
+                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
+                } else if (isDark) {
+                    Color(0xFF3A3A3C).copy(alpha = 0.65f)
+                } else {
+                    Color.White.copy(alpha = 0.78f)
+                }
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 10.dp, end = 10.dp)
+                        .size(32.dp)
+                        .clip(CAPSULE_SHAPE)
+                        .background(closeBgColor),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(Res.string.close),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     LiquidDialogButton(
@@ -381,7 +508,7 @@ fun AppInspectorPane(
                         enabled = selectionEnabled,
                         height = 40.dp,
                         horizontalPadding = 12.dp,
-                        backdrop = null,
+                        backdrop = if (isExpressive) null else innerInspectorBackdrop,
                         modifier = Modifier.weight(1f),
                         onClick = { onToggleSelect(!isSelected) },
                     )
@@ -392,7 +519,7 @@ fun AppInspectorPane(
                             tone = LiquidButtonTone.Neutral,
                             height = 40.dp,
                             horizontalPadding = 12.dp,
-                            backdrop = null,
+                            backdrop = if (isExpressive) null else innerInspectorBackdrop,
                             modifier = Modifier.weight(1f),
                             onClick = { scope.launch { handler.openAppDetails(targetApp.packageName) } },
                         )

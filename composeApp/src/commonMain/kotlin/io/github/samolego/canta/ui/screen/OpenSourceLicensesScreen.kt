@@ -83,6 +83,24 @@ private val OPEN_SOURCE_LIBRARIES = listOf(
         url = "https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation",
     ),
     OpenSourceLibrary(
+        name = "Shizuku & Shizuku API",
+        author = "RikkaApps",
+        license = "Apache-2.0",
+        url = "https://github.com/RikkaApps/Shizuku",
+    ),
+    OpenSourceLibrary(
+        name = "Dhizuku & Dhizuku API",
+        author = "iamr0s",
+        license = "Apache-2.0",
+        url = "https://github.com/iamr0s/Dhizuku",
+    ),
+    OpenSourceLibrary(
+        name = "TelemetryCleaner",
+        author = "Eynnzerr",
+        license = "MIT",
+        url = "https://github.com/Eynnzerr/TelemetryCleaner",
+    ),
+    OpenSourceLibrary(
         name = "AndroidLiquidGlass",
         author = "Kyant0",
         license = "Apache-2.0",
@@ -95,16 +113,10 @@ private val OPEN_SOURCE_LIBRARIES = listOf(
         url = "https://github.com/Moriafly/SaltUI",
     ),
     OpenSourceLibrary(
-        name = "Shizuku API",
-        author = "RikkaApps",
+        name = "coui17",
+        author = "Costben",
         license = "Apache-2.0",
-        url = "https://github.com/RikkaApps/Shizuku-API",
-    ),
-    OpenSourceLibrary(
-        name = "Dhizuku API",
-        author = "iamr0s",
-        license = "Apache-2.0",
-        url = "https://github.com/iamr0s/Dhizuku-API",
+        url = "https://github.com/Costben/coui17",
     ),
     OpenSourceLibrary(
         name = "AndroidHiddenApiBypass",
@@ -135,12 +147,6 @@ private val OPEN_SOURCE_LIBRARIES = listOf(
         author = "mobile-dev-inc",
         license = "Apache-2.0",
         url = "https://github.com/mobile-dev-inc/dadb",
-    ),
-    OpenSourceLibrary(
-        name = "TelemetryCleaner",
-        author = "Eynnzerr",
-        license = "MIT",
-        url = "https://github.com/Eynnzerr/TelemetryCleaner",
     ),
 )
 
