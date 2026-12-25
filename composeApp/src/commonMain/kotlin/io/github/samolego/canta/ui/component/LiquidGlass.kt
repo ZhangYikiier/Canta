@@ -130,14 +130,13 @@ internal object SaltGlassDefaults {
     val RegularRefractionAmount: Dp = 18.dp
     val DialogBlurRadius: Dp = 3.5.dp
 
-    // SaltUI RegularLightBackdrop (White@30% over White@20% -> White@44%)
-    val RegularLightTint: Color = Color(0x70FFFFFF)
-    // SaltUI RegularDarkBackdrop (#666666@24% over White@5% -> #6B6B6B@28%)
-    val RegularDarkTint: Color = Color(0x476B6B6B)
+    // Refined cool-porcelain & obsidian SaltUI Regular glass tints
+    val RegularLightTint: Color = Color(0x78FFFFFF)
+    val RegularDarkTint: Color = Color(0x475A6478)
 
-    // Readable modal dialog glass matching SaltUI neutral tone
-    val DialogLightTint: Color = Color(0x94FFFFFF)
-    val DialogDarkTint: Color = Color(0x7A3A3A3C)
+    // Readable modal dialog glass matching the cool-porcelain / obsidian palette
+    val DialogLightTint: Color = Color(0xB8FFFFFF)
+    val DialogDarkTint: Color = Color(0x961D222D)
 
     // SaltUI regularSurface rimHighlight intensities
     const val RimHighlightLight: Float = 0.70f
@@ -1096,6 +1095,7 @@ fun LiquidActionPill(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "actionPillPressScale",
     )
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shape = CAPSULE_SHAPE
     val actionTransform: GraphicsLayerScope.() -> Unit = {
         val backScale = 1f - 0.14f * predictiveBackProgress
@@ -1125,7 +1125,7 @@ fun LiquidActionPill(
                 blurRadius = SaltGlassDefaults.RegularBlurRadius,
                 refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
                 refractionAmount = SaltGlassDefaults.RegularRefractionAmount,
-                tint = tint.copy(alpha = 0.48f),
+                tint = tint.copy(alpha = if (isDark) 0.56f else 0.72f),
                 chromaticAberration = false,
                 surfaceAlpha = effectiveAlpha,
                 layerTransform = actionTransform,
@@ -1273,7 +1273,7 @@ fun LiquidDialogButton(
     val fallbackBorder: Color
     when (tone) {
         LiquidButtonTone.Neutral -> {
-            tint = if (isDark) Color(0xFF2C2C2E).copy(alpha = 0.56f) else Color(0xFFFFFFFF).copy(alpha = 0.68f)
+            tint = if (isDark) Color(0xFF2A3140).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.76f)
             contentColor = MaterialTheme.colorScheme.onSurface
             fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.45f)
         }

@@ -74,10 +74,13 @@ import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.dialog.DHIZUKU_GITHUB_URL
 import io.github.samolego.canta.ui.navigation.Screen
+import io.github.samolego.canta.ui.screen.AboutScreen
 import io.github.samolego.canta.ui.screen.LogsScreen
 import io.github.samolego.canta.ui.screen.MainScreen
+import io.github.samolego.canta.ui.screen.OpenSourceLicensesScreen
 import io.github.samolego.canta.ui.screen.PresetsScreen
 import io.github.samolego.canta.ui.screen.SettingsScreen
+import io.github.samolego.canta.ui.screen.SponsorScreen
 import io.github.samolego.canta.ui.theme.CantaTheme
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
@@ -260,6 +263,9 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                     SettingsScreen(
                         platform = platform,
                         onNavigateBack = { navController.navigateUp() },
+                        onNavigateToAbout = {
+                            navController.navigate(Screen.About.route) { launchSingleTop = true }
+                        },
                         settingsViewModel = settingsViewModel,
                         deviceUsers = deviceUsers,
                         selectedUserId = selectedUserId,
@@ -405,6 +411,47 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                                 }
                             }
                         },
+                    )
+                }
+            }
+            composable(route = Screen.About.route) {
+                PredictiveBackRoundedPage {
+                    AboutScreen(
+                        platform = platform,
+                        onNavigateBack = { navController.navigateUp() },
+                        onNavigateToLicenses = {
+                            navController.navigate(Screen.OpenSourceLicenses.route) { launchSingleTop = true }
+                        },
+                        onNavigateToSponsor = {
+                            navController.navigate(Screen.Sponsor.route) { launchSingleTop = true }
+                        },
+                        onVersionTap = {
+                            versionTapCounter += 1
+                            coroutineScope.launch {
+                                when {
+                                    versionTapCounter == SECRET_TAPS ->
+                                        platform.showMessage(getString(Res.string.select_all_enabled))
+                                    versionTapCounter in (SECRET_TAPS_HINT_AFTER + 1)..<SECRET_TAPS ->
+                                        platform.showMessage(getString(Res.string.select_all_tip, SECRET_TAPS - versionTapCounter))
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            composable(route = Screen.OpenSourceLicenses.route) {
+                PredictiveBackRoundedPage {
+                    OpenSourceLicensesScreen(
+                        platform = platform,
+                        onNavigateBack = { navController.navigateUp() },
+                    )
+                }
+            }
+            composable(route = Screen.Sponsor.route) {
+                PredictiveBackRoundedPage {
+                    SponsorScreen(
+                        platform = platform,
+                        onNavigateBack = { navController.navigateUp() },
                     )
                 }
             }

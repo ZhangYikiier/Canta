@@ -27,19 +27,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.samolego.canta.APP_NAME
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.badge_disabled
 import io.github.samolego.canta.generated.resources.badge_hidden
 import io.github.samolego.canta.generated.resources.badge_suspended
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun AppBadge(type: AppBadgeInfo) {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val color = if (isExpressive) {
+        type.badgeColor
+    } else {
+        when (type) {
+            AppBadgeInfo.RECOMMENDED -> Color(0xFF1FA855)
+            AppBadgeInfo.ADVANCED -> Color(0xFFE08600)
+            AppBadgeInfo.EXPERT -> Color(0xFFE53935)
+            AppBadgeInfo.UNSAFE -> Color(0xFFC2185B)
+            AppBadgeInfo.SYSTEM -> Color(0xFF64748B)
+        }
+    }
     AppBadgeContent(
         label = type.displayLabel,
         icon = type.icon,
-        color = type.badgeColor
+        color = color,
     )
 }
 
@@ -50,37 +64,41 @@ fun SystemBadge() {
 
 @Composable
 fun HiddenBadge() {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     AppBadgeContent(
         label = stringResource(Res.string.badge_hidden),
         icon = Icons.Default.VisibilityOff,
-        color = MaterialTheme.colorScheme.error,
+        color = if (isExpressive) MaterialTheme.colorScheme.error else Color(0xFF8B5CF6),
     )
 }
 
 @Composable
 fun DisabledBadge() {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     AppBadgeContent(
         label = stringResource(Res.string.badge_disabled),
         icon = Icons.Default.DisabledByDefault,
-        color = MaterialTheme.colorScheme.tertiary,
+        color = if (isExpressive) MaterialTheme.colorScheme.tertiary else Color(0xFFD97706),
     )
 }
 
 @Composable
 fun SuspendedBadge() {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     AppBadgeContent(
         label = stringResource(Res.string.badge_suspended),
         icon = Icons.Default.PauseCircle,
-        color = MaterialTheme.colorScheme.secondary,
+        color = if (isExpressive) MaterialTheme.colorScheme.secondary else Color(0xFF0284C7),
     )
 }
 
 @Composable
 fun CantaBadge() {
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     AppBadgeContent(
         label = APP_NAME.uppercase(),
         icon = Icons.Default.RestoreFromTrash,
-        color = Color(0xFFD32F2F),
+        color = if (isExpressive) Color(0xFFD32F2F) else Color(0xFFE53935),
     )
 }
 

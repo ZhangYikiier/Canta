@@ -136,7 +136,6 @@ Get-FileHash .\cantaneo-v10.5-release.apk -Algorithm SHA256
 - [samolego/Canta](https://github.com/samolego/Canta) — 上游原版项目（CantaNeo 独立演化自该项目，遵循 LGPL-3.0 协议）
 - [iamr0s/Dhizuku](https://github.com/iamr0s/Dhizuku) & Dhizuku-API — Device Owner 权限共享框架
 - [Eynnzerr/TelemetryCleaner](https://github.com/Eynnzerr/TelemetryCleaner) — Dhizuku 权限调用参考
-- [303562915/unicanta](https://github.com/303562915/unicanta) — Canta 结合 Dhizuku 增强思路参考
 - [Universal-Debloater-Alliance/universal-android-debloater-next-generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation) — 应用精简与风险说明列表
 - [RikkaApps/Shizuku](https://github.com/RikkaApps/Shizuku) — 免 Root 系统 API 调用框架
 - [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) — 实时液态玻璃折射与物理动效参考

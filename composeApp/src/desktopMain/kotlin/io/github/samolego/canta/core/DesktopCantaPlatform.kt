@@ -1,10 +1,13 @@
 package io.github.samolego.canta.core
 
 import io.github.samolego.canta.util.LogUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
+import java.io.File
 
 /** Desktop [CantaPlatform], using AWT for the browser and clipboard. */
 class DesktopCantaPlatform : AdbCantaPlatform(TAG) {
@@ -40,6 +43,21 @@ class DesktopCantaPlatform : AdbCantaPlatform(TAG) {
                 .getData(DataFlavor.stringFlavor) as? String
         } catch (e: Exception) {
             null
+        }
+    }
+
+    override suspend fun saveImageToGallery(
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val targetDir = File(System.getProperty("user.home"), "Pictures/CantaNeo").apply { mkdirs() }
+            File(targetDir, fileName).writeBytes(bytes)
+            true
+        } catch (e: Exception) {
+            LogUtils.e(TAG, "Failed to save image '$fileName'", e)
+            false
         }
     }
 }

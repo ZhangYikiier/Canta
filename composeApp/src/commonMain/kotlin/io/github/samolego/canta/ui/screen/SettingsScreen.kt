@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
@@ -79,6 +80,8 @@ import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.data.AppThemeMode
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.about_subtitle
+import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.advanced_settings
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
 import io.github.samolego.canta.generated.resources.allow_unsafe_uninstalls_description
@@ -107,6 +110,7 @@ import io.github.samolego.canta.generated.resources.root_status_active
 import io.github.samolego.canta.generated.resources.root_status_available
 import io.github.samolego.canta.generated.resources.root_status_not_available
 import io.github.samolego.canta.generated.resources.settings
+import io.github.samolego.canta.generated.resources.settings_group_about
 import io.github.samolego.canta.generated.resources.settings_group_advanced
 import io.github.samolego.canta.generated.resources.settings_group_appearance
 import io.github.samolego.canta.generated.resources.settings_group_privilege
@@ -150,8 +154,9 @@ private const val CANTA_WEBSITE = "https://github.com/ZhangYikiier/CantaNeo"
 fun SettingsScreen(
     platform: CantaPlatform,
     onNavigateBack: () -> Unit,
+    onNavigateToAbout: () -> Unit = {},
     settingsViewModel: SettingsViewModel,
-    onVersionTap: () -> Unit,
+    onVersionTap: () -> Unit = {},
     deviceUsers: List<DeviceUser> = emptyList(),
     selectedUserId: Int? = null,
     onUserSelected: (Int) -> Unit = {},
@@ -459,62 +464,24 @@ fun SettingsScreen(
                 }
 
                 val footerSection: @Composable () -> Unit = {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    if (isExpressive) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = groupHPad),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(24.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(Res.string.app_version, BuildInfo.VERSION_NAME),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.clickable(onClick = onVersionTap),
-                                    )
-                                    Text(
-                                        text = CANTA_WEBSITE,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.clickable { platform.openUrl(CANTA_WEBSITE) },
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.app_version, BuildInfo.VERSION_NAME),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.clickable(onClick = onVersionTap),
-                            )
-                            Text(
-                                text = CANTA_WEBSITE,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.clickable { platform.openUrl(CANTA_WEBSITE) },
-                            )
-                        }
+                    SaltSectionTitle(stringResource(Res.string.settings_group_about), horizontalPadding = titleHPad)
+                    SaltRoundedGroup(horizontalPadding = groupHPad) {
+                        SettingsItem(
+                            title = stringResource(Res.string.about_title),
+                            description = stringResource(Res.string.about_subtitle, BuildInfo.VERSION_NAME),
+                            icon = Icons.Default.Info,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            position = SettingRowPosition.SINGLE,
+                            onClick = onNavigateToAbout,
+                            trailing = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                        )
                     }
                 }
 

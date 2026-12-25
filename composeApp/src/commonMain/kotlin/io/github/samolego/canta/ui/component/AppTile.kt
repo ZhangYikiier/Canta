@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -67,11 +68,18 @@ fun AppTile(
     showBorder: Boolean = isSelected,
     isInspected: Boolean = false,
     checkedColor: Color = MaterialTheme.colorScheme.primary,
-    checkedBackgroundColor: Color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
+    checkedBackgroundColor: Color = Color.Unspecified,
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
     iconProvider: () -> ImageBitmap? = { appInfo.icon },
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val resolvedCheckedBg = if (checkedBackgroundColor.isSpecified) {
+        checkedBackgroundColor
+    } else if (isExpressive) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.08f)
+    }
     val baseColor = when {
         isExpressive && isDark -> MaterialTheme.colorScheme.surfaceContainerHigh
         isDark -> MaterialTheme.colorScheme.surfaceContainer
@@ -81,7 +89,7 @@ fun AppTile(
     val containerColor by animateColorAsState(
         targetValue = when {
             isSelected && isExpressive -> expressiveSelectedColor
-            isSelected -> checkedBackgroundColor
+            isSelected -> resolvedCheckedBg
             isInspected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.24f else 0.28f)
             else -> baseColor
         },
@@ -94,7 +102,7 @@ fun AppTile(
             showBorder -> checkedColor
             isInspected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.60f)
             isExpressive -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.14f else 0.20f)
-            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.26f else 0.40f)
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.34f else 0.52f)
         },
         animationSpec = tween(durationMillis = 180),
         label = "appTileBorderColor",
@@ -122,7 +130,7 @@ fun AppTile(
     }
 
     val borderWidth = when {
-        showBorder -> if (isExpressive) 1.75.dp else 1.5.dp
+        showBorder -> if (isExpressive) 1.75.dp else 1.25.dp
         isInspected -> 1.25.dp
         isExpressive -> 0.5.dp
         else -> 0.75.dp

@@ -36,4 +36,11 @@ interface CantaPlatform {
 
     fun copyToClipboard(text: String)
     fun readClipboard(): String?
+
+    /** Saves an image (JPEG/PNG bytes) to the device gallery / pictures folder. */
+    suspend fun saveImageToGallery(
+        fileName: String,
+        mimeType: String = "image/jpeg",
+        bytes: ByteArray,
+    ): Boolean = false
 }

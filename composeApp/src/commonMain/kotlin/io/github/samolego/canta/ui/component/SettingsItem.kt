@@ -216,9 +216,9 @@ fun LiquidGlassSwitch(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accentColor = if (isDark) Color(0xFF30D158) else Color(0xFF34C759)
     val trackColor = if (isDark) {
-        Color(0xFF787880).copy(alpha = 0.36f)
+        Color(0xFF788296).copy(alpha = 0.32f)
     } else {
-        Color(0xFF787878).copy(alpha = 0.20f)
+        Color(0xFF788296).copy(alpha = 0.20f)
     }
     val surfaceColor = liquidGlassCardContainerColor()
 
