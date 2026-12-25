@@ -21,16 +21,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.core.PrivilegeStatus
@@ -63,9 +61,7 @@ import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.Orange
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -107,32 +103,15 @@ internal fun ShizukuRequirementDialogContent(
     usbRequirementRow: @Composable () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
-    // Re-read on resume: the user fixes these steps in Shizuku / Dhizuku and comes back.
-    var status by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
-    var dhizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
-    var rootStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
-    var shizukuActive by remember { mutableStateOf(false) }
-    var dhizukuActive by remember { mutableStateOf(false) }
-    var isAuthorized by remember { mutableStateOf(false) }
+    val snapshot by handler.privilegeSnapshot.collectAsStateWithLifecycle()
+    val status = snapshot.shizukuStatus
+    val dhizukuStatus = snapshot.dhizukuStatus
+    val rootStatus = snapshot.rootStatus
+    val shizukuActive = snapshot.isShizukuActive
+    val dhizukuActive = snapshot.isDhizukuActive
+    val isAuthorized = snapshot.isRootActive || snapshot.isShizukuActive || snapshot.isDhizukuActive
     LifecycleResumeEffect(handler) {
-        coroutineScope.launch {
-            val snapshot = withContext(Dispatchers.IO) {
-                listOf(
-                    handler.privilegeStatus,
-                    handler.dhizukuStatus,
-                    handler.rootStatus,
-                    handler.isShizukuActive,
-                    handler.isDhizukuActive,
-                    handler.isAuthorized,
-                )
-            }
-            status = snapshot[0] as PrivilegeStatus
-            dhizukuStatus = snapshot[1] as PrivilegeStatus
-            rootStatus = snapshot[2] as PrivilegeStatus
-            shizukuActive = snapshot[3] as Boolean
-            dhizukuActive = snapshot[4] as Boolean
-            isAuthorized = snapshot[5] as Boolean
-        }
+        handler.refreshPrivilegeSnapshot()
         onPauseOrDispose {}
     }
 
@@ -212,8 +191,7 @@ internal fun ShizukuRequirementDialogContent(
                             onActionClick = {
                                 if (status == PrivilegeStatus.ACTIVE) {
                                     onEnableShizukuMode()
-                                    shizukuActive = true
-                                    isAuthorized = true
+                                    handler.refreshPrivilegeSnapshot()
                                     onClose(true)
                                 } else {
                                     onOpenSettings()
@@ -263,16 +241,12 @@ internal fun ShizukuRequirementDialogContent(
                         onActionClick = {
                             coroutineScope.launch {
                                 val granted = handler.requestDhizukuAuthorization()
-                                val (refreshedDhizuku, refreshedActive, refreshedAuth) = withContext(Dispatchers.IO) {
-                                    Triple(handler.dhizukuStatus, handler.isDhizukuActive, handler.isAuthorized)
-                                }
-                                dhizukuStatus = refreshedDhizuku
-                                dhizukuActive = refreshedActive
-                                isAuthorized = refreshedAuth
                                 if (granted) {
                                     onEnableDhizukuMode()
+                                    handler.refreshPrivilegeSnapshot()
                                     onClose(true)
                                 } else {
+                                    handler.refreshPrivilegeSnapshot()
                                     platform.showMessage(getString(Res.string.dhizuku_permission_denied))
                                 }
                             }
@@ -284,8 +258,7 @@ internal fun ShizukuRequirementDialogContent(
                         onActionClick = {
                             if (dhizukuStatus == PrivilegeStatus.ACTIVE) {
                                 onEnableDhizukuMode()
-                                dhizukuActive = true
-                                isAuthorized = true
+                                handler.refreshPrivilegeSnapshot()
                                 onClose(true)
                             } else {
                                 onOpenSettings()
@@ -316,8 +289,7 @@ internal fun ShizukuRequirementDialogContent(
                     onActionClick = {
                         coroutineScope.launch {
                             val granted = handler.requestRootAuthorization()
-                            rootStatus = handler.rootStatus
-                            isAuthorized = handler.isAuthorized
+                            handler.refreshPrivilegeSnapshot()
                             if (granted) {
                                 onRootModeGranted()
                                 platform.showMessage(getString(Res.string.root_permission_granted))

@@ -54,6 +54,13 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            app.dependencies.handler.refreshPrivilegeSnapshot()
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         app.platform.detachActivity(this)

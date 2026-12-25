@@ -4,6 +4,10 @@ import android.content.pm.PackageManager
 import io.github.samolego.canta.CANTA_PACKAGE_NAME
 import io.github.samolego.canta.core.PrivilegeStatus
 import io.github.samolego.canta.util.LogUtils
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import rikka.shizuku.Shizuku
 import rikka.sui.Sui
 
@@ -13,14 +17,25 @@ object ShizukuPermission {
 
     private val isSui: Boolean = Sui.init(CANTA_PACKAGE_NAME)
     private val TAG: String = ShizukuPermission::class.java.simpleName
-    // Written from Shizuku's binder threads.
-    @Volatile
-    private var binderStatus = Shizuku.pingBinder()
+
+    private val _stateEvents = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 4,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val stateEvents: SharedFlow<Unit> = _stateEvents.asSharedFlow()
 
     init {
-        Shizuku.addBinderDeadListener { binderStatus = false }
-        Shizuku.addBinderReceivedListener { binderStatus = true }
+        Shizuku.addBinderDeadListener { notifyStateChanged() }
+        Shizuku.addBinderReceivedListener { notifyStateChanged() }
     }
+
+    private fun notifyStateChanged() {
+        _stateEvents.tryEmit(Unit)
+    }
+
+    fun isBinderReady(): Boolean = runCatching {
+        Shizuku.pingBinder() && !Shizuku.isPreV11()
+    }.getOrDefault(false)
 
     /**
      * Requests the Shizuku permission, reporting the result to
@@ -28,17 +43,19 @@ object ShizukuPermission {
      * main thread only!
      */
     fun requestShizukuPermission(onPermissionResult: (Int) -> Unit) {
-        if (!checkRequirements()) {
+        if (!isSui && !isBinderReady()) {
             LogUtils.i(
                 TAG,
-                "Shizuku 权限检查：连接=${Shizuku.pingBinder()}，低于V11=${Shizuku.isPreV11()}"
+                "Shizuku 权限检查：连接=${runCatching { Shizuku.pingBinder() }.getOrDefault(false)}，低于V11=${runCatching { Shizuku.isPreV11() }.getOrDefault(true)}"
             )
+            notifyStateChanged()
             onPermissionResult(PackageManager.PERMISSION_DENIED)
-        } else if (isPermissionGranted()) {
+        } else if (isCantaAuthorized()) {
             LogUtils.i(
                 TAG,
-                "Shizuku 权限状态：${Shizuku.checkSelfPermission()}，Sui 状态=$isSui"
+                "Shizuku 权限状态：${runCatching { Shizuku.checkSelfPermission() }.getOrDefault(PackageManager.PERMISSION_DENIED)}，Sui 状态=$isSui"
             )
+            notifyStateChanged()
             onPermissionResult(PackageManager.PERMISSION_GRANTED)
         } else {
             LogUtils.i(TAG, "正在请求 Shizuku 权限")
@@ -47,39 +64,41 @@ object ShizukuPermission {
                     if (requestCode != SHIZUKU_CODE) return
                     // One-shot: otherwise listeners pile up and old callbacks re-fire.
                     Shizuku.removeRequestPermissionResultListener(this)
+                    notifyStateChanged()
                     onPermissionResult(grantResult)
                 }
             }
             Shizuku.addRequestPermissionResultListener(listener)
-            Shizuku.requestPermission(SHIZUKU_CODE)
+            runCatching {
+                Shizuku.requestPermission(SHIZUKU_CODE)
+            }.onFailure {
+                Shizuku.removeRequestPermissionResultListener(listener)
+                LogUtils.w(TAG, "请求 Shizuku 权限失败：${it.message}")
+                notifyStateChanged()
+                onPermissionResult(PackageManager.PERMISSION_DENIED)
+            }
         }
-    }
-
-    private fun checkRequirements(): Boolean {
-        return binderStatus && !Shizuku.isPreV11() && !Shizuku.shouldShowRequestPermissionRationale()
-    }
-
-    private fun isPermissionGranted(): Boolean {
-        return isSui || Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
     }
 
     fun isCantaAuthorized(): Boolean {
-        return checkRequirements() && isPermissionGranted()
+        if (isSui) return true
+        if (!isBinderReady()) return false
+        return runCatching {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        }.getOrDefault(false)
     }
 
     fun privilegeStatus(packageManager: PackageManager): PrivilegeStatus {
-        if (isSui || isCantaAuthorized()) {
+        if (isCantaAuthorized()) {
             return PrivilegeStatus.ACTIVE
+        }
+        if (isBinderReady()) {
+            return PrivilegeStatus.NOT_AUTHORIZED
         }
         return try {
             packageManager.getPackageInfo(SHIZUKU_PACKAGE_NAME, 0)
-            if (Shizuku.pingBinder() && !Shizuku.isPreV11()) {
-                PrivilegeStatus.NOT_AUTHORIZED
-            } else {
-                // Installed (the lookup above succeeded) but the service isn't up.
-                PrivilegeStatus.NOT_RUNNING
-            }
-        } catch (e: PackageManager.NameNotFoundException) {
+            PrivilegeStatus.NOT_RUNNING
+        } catch (_: PackageManager.NameNotFoundException) {
             PrivilegeStatus.NOT_AVAILABLE
         }
     }

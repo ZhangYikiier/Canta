@@ -139,6 +139,11 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
     val settingsViewModel: SettingsViewModel = viewModel { SettingsViewModel(deps.settings) }
     val presetViewModel: PresetsViewModel = viewModel { PresetsViewModel(deps.presetStore, handler, platform) }
     val mainViewModel: MainViewModel = viewModel { MainViewModel(handler, platform, deps.settings, appListViewModel) }
+    val privilegeSnapshot by handler.privilegeSnapshot.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(handler) {
+        handler.refreshPrivilegeSnapshot()
+        onPauseOrDispose {}
+    }
 
     // Hoisted so preset-applying reads the current tab on demand without recomposing NavHost on swipe,
     // and each tab preserves its scroll position across tab switches and secondary page navigation.
@@ -245,20 +250,6 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
             composable(route = Screen.Settings.route) {
                 var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
                 var selectedUserId by remember { mutableStateOf(handler.selectedUserId) }
-                var dhizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
-                var rootStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
-                var shizukuStatus by remember { mutableStateOf(PrivilegeStatus.NOT_AVAILABLE) }
-                LifecycleResumeEffect(handler) {
-                    coroutineScope.launch {
-                        val (dh, rt, sz) = withContext(Dispatchers.IO) {
-                            Triple(handler.dhizukuStatus, handler.rootStatus, handler.privilegeStatus)
-                        }
-                        dhizukuStatus = dh
-                        rootStatus = rt
-                        shizukuStatus = sz
-                    }
-                    onPauseOrDispose {}
-                }
                 LaunchedEffect(Unit) {
                     if (handler.isAuthorized) {
                         deviceUsers = handler.availableUsers()
@@ -273,14 +264,14 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                         deviceUsers = deviceUsers,
                         selectedUserId = selectedUserId,
                         supportsRoot = handler.supportsRoot,
-                        rootStatus = rootStatus,
+                        rootStatus = privilegeSnapshot.rootStatus,
                         onRootModeToggle = { enabled ->
                             coroutineScope.launch {
                                 if (enabled) {
                                     val granted = handler.requestRootAuthorization()
                                     settingsViewModel.saveRootModeEnabled(granted)
                                     handler.setRootModeEnabled(granted)
-                                    rootStatus = withContext(Dispatchers.IO) { handler.rootStatus }
+                                    handler.refreshPrivilegeSnapshot()
                                     if (granted) {
                                         appListViewModel.loadApps()
                                     }
@@ -293,18 +284,18 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                                 } else {
                                     settingsViewModel.saveRootModeEnabled(false)
                                     handler.setRootModeEnabled(false)
-                                    rootStatus = withContext(Dispatchers.IO) { handler.rootStatus }
+                                    handler.refreshPrivilegeSnapshot()
                                     appListViewModel.loadApps()
                                 }
                             }
                         },
                         supportsShizuku = handler.supportsShizuku,
-                        shizukuStatus = shizukuStatus,
+                        shizukuStatus = privilegeSnapshot.shizukuStatus,
                         onShizukuModeToggle = { enabled ->
                             coroutineScope.launch {
                                 if (enabled) {
                                     val current = withContext(Dispatchers.IO) { handler.privilegeStatus }
-                                    shizukuStatus = current
+                                    handler.refreshPrivilegeSnapshot()
                                     when (current) {
                                         PrivilegeStatus.ACTIVE -> {
                                             settingsViewModel.saveShizukuModeEnabled(true)
@@ -314,12 +305,12 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                                         }
                                         PrivilegeStatus.NOT_AUTHORIZED -> {
                                             val granted = handler.requestShizukuAuthorization()
-                                            settingsViewModel.saveShizukuModeEnabled(granted)
-                                            handler.setShizukuModeEnabled(granted)
-                                            shizukuStatus = withContext(Dispatchers.IO) { handler.privilegeStatus }
                                             if (granted) {
+                                                settingsViewModel.saveShizukuModeEnabled(true)
+                                                handler.setShizukuModeEnabled(true)
                                                 appListViewModel.loadApps()
                                             }
+                                            handler.refreshPrivilegeSnapshot()
                                             platform.showMessage(
                                                 getString(
                                                     if (granted) Res.string.shizuku_permission_granted
@@ -340,18 +331,18 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                                 } else {
                                     settingsViewModel.saveShizukuModeEnabled(false)
                                     handler.setShizukuModeEnabled(false)
-                                    shizukuStatus = withContext(Dispatchers.IO) { handler.privilegeStatus }
+                                    handler.refreshPrivilegeSnapshot()
                                     appListViewModel.loadApps()
                                 }
                             }
                         },
                         supportsDhizuku = handler.supportsDhizuku,
-                        dhizukuStatus = dhizukuStatus,
+                        dhizukuStatus = privilegeSnapshot.dhizukuStatus,
                         onDhizukuModeToggle = { enabled ->
                             coroutineScope.launch {
                                 if (enabled) {
                                     val current = withContext(Dispatchers.IO) { handler.dhizukuStatus }
-                                    dhizukuStatus = current
+                                    handler.refreshPrivilegeSnapshot()
                                     when (current) {
                                         PrivilegeStatus.ACTIVE -> {
                                             settingsViewModel.saveDhizukuModeEnabled(true)
@@ -361,12 +352,12 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                                         }
                                         PrivilegeStatus.NOT_AUTHORIZED -> {
                                             val granted = handler.requestDhizukuAuthorization()
-                                            settingsViewModel.saveDhizukuModeEnabled(granted)
-                                            handler.setDhizukuModeEnabled(granted)
-                                            dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
                                             if (granted) {
+                                                settingsViewModel.saveDhizukuModeEnabled(true)
+                                                handler.setDhizukuModeEnabled(true)
                                                 appListViewModel.loadApps()
                                             }
+                                            handler.refreshPrivilegeSnapshot()
                                             platform.showMessage(
                                                 getString(
                                                     if (granted) Res.string.dhizuku_permission_granted
@@ -390,7 +381,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                                 } else {
                                     settingsViewModel.saveDhizukuModeEnabled(false)
                                     handler.setDhizukuModeEnabled(false)
-                                    dhizukuStatus = withContext(Dispatchers.IO) { handler.dhizukuStatus }
+                                    handler.refreshPrivilegeSnapshot()
                                     appListViewModel.loadApps()
                                 }
                             }
@@ -418,31 +409,13 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
                 }
             }
             composable(route = Screen.Presets.route) {
-                var shizukuAuthorized by remember { mutableStateOf(false) }
-                var dhizukuAuthorized by remember { mutableStateOf(false) }
-                var rootAuthorized by remember { mutableStateOf(false) }
-                LifecycleResumeEffect(handler) {
-                    coroutineScope.launch {
-                        val statuses = withContext(Dispatchers.IO) {
-                            Triple(
-                                handler.isShizukuActive,
-                                handler.isDhizukuActive,
-                                handler.isRootActive,
-                            )
-                        }
-                        shizukuAuthorized = statuses.first
-                        dhizukuAuthorized = statuses.second
-                        rootAuthorized = statuses.third
-                    }
-                    onPauseOrDispose {}
-                }
                 PredictiveBackRoundedPage {
                     PresetsScreen(
                         platform = platform,
                         presetViewModel = presetViewModel,
-                        shizukuAuthorized = shizukuAuthorized,
-                        dhizukuAuthorized = dhizukuAuthorized,
-                        rootAuthorized = rootAuthorized,
+                        shizukuAuthorized = privilegeSnapshot.isShizukuActive,
+                        dhizukuAuthorized = privilegeSnapshot.isDhizukuActive,
+                        rootAuthorized = privilegeSnapshot.isRootActive,
                         onApplyPresetDiffs = { diffs ->
                             navController.navigateUp()
                             mainViewModel.applyPresetDiffs(diffs)

@@ -5,7 +5,22 @@ import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.packages.OperationResult
 import io.github.samolego.canta.packages.PackageDetails
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
+
+/** Immutable cached snapshot of Android privilege channels for flicker-free reactive UI. */
+data class PrivilegeSnapshot(
+    val shizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
+    val dhizukuStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
+    val rootStatus: PrivilegeStatus = PrivilegeStatus.NOT_AVAILABLE,
+    val isShizukuActive: Boolean = false,
+    val isDhizukuActive: Boolean = false,
+    val isRootActive: Boolean = false,
+)
+
+private val DEFAULT_PRIVILEGE_SNAPSHOT: StateFlow<PrivilegeSnapshot> =
+    MutableStateFlow(PrivilegeSnapshot())
 
 /**
  * Status of the privileged runtime (Shizuku / Sui on Android).
@@ -117,6 +132,13 @@ interface CantaHandler {
     /** State of the privileged runtime; only meaningful on Android (Shizuku). */
     val privilegeStatus: PrivilegeStatus
         get() = if (isAuthorized) PrivilegeStatus.ACTIVE else PrivilegeStatus.NOT_AVAILABLE
+
+    /** Reactive cached status of Root / Shizuku / Dhizuku so Settings & dialogs render without flicker. */
+    val privilegeSnapshot: StateFlow<PrivilegeSnapshot>
+        get() = DEFAULT_PRIVILEGE_SNAPSHOT
+
+    /** Re-probes live privilege statuses off the main thread and updates [privilegeSnapshot]. */
+    fun refreshPrivilegeSnapshot() {}
 
     /** Whether this platform supports the Shizuku privilege mode toggle. */
     val supportsShizuku: Boolean

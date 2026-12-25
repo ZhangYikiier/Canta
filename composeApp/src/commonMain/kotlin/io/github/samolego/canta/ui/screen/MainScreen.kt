@@ -904,21 +904,16 @@ private fun MainDialogs(
     when (val dialog = mainViewModel.dialog) {
         null -> {}
         is MainDialog.ChooseAction -> {
-            val channelStatus by produceState(initialValue = Triple(false, false, false), key1 = dialog) {
-                value = withContext(Dispatchers.IO) {
-                    Triple(
-                        handler.isShizukuActive,
-                        handler.isDhizukuActive,
-                        handler.isRootActive,
-                    )
-                }
+            val privilegeSnapshot by handler.privilegeSnapshot.collectAsStateWithLifecycle()
+            LaunchedEffect(dialog) {
+                handler.refreshPrivilegeSnapshot()
             }
             AppActionDialog(
                 appsType = dialog.appsType,
                 appCount = dialog.appCount,
-                shizukuAuthorized = channelStatus.first,
-                dhizukuAuthorized = channelStatus.second,
-                rootAuthorized = channelStatus.third,
+                shizukuAuthorized = privilegeSnapshot.isShizukuActive,
+                dhizukuAuthorized = privilegeSnapshot.isDhizukuActive,
+                rootAuthorized = privilegeSnapshot.isRootActive,
                 onSelect = mainViewModel::onActionSelected,
                 onDismiss = mainViewModel::dismissDialog,
             )

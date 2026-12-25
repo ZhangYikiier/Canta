@@ -32,8 +32,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
@@ -64,7 +69,26 @@ class AndroidCantaHandler(
     @Volatile
     private var dhizukuModeEnabled: Boolean = true
 
+    private val _privilegeSnapshot = MutableStateFlow(PrivilegeSnapshot())
+    override val privilegeSnapshot: StateFlow<PrivilegeSnapshot> = _privilegeSnapshot.asStateFlow()
+
+    private val refreshSignals = MutableSharedFlow<Unit>(
+        replay = 1,
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
     init {
+        handlerScope.launch {
+            refreshSignals.collect {
+                _privilegeSnapshot.value = computePrivilegeSnapshot()
+            }
+        }
+        handlerScope.launch {
+            ShizukuPermission.stateEvents.collect {
+                refreshPrivilegeSnapshot()
+            }
+        }
         if (settings != null) {
             handlerScope.launch {
                 settings.rootModeEnabledFlow.collect { enabled ->
@@ -72,19 +96,41 @@ class AndroidCantaHandler(
                     if (enabled) {
                         RootShell.probeIfEnabled(true)
                     }
+                    refreshPrivilegeSnapshot()
                 }
             }
             handlerScope.launch {
                 settings.shizukuModeEnabledFlow.collect { enabled ->
                     shizukuModeEnabled = enabled
+                    refreshPrivilegeSnapshot()
                 }
             }
             handlerScope.launch {
                 settings.dhizukuModeEnabledFlow.collect { enabled ->
                     dhizukuModeEnabled = enabled
+                    refreshPrivilegeSnapshot()
                 }
             }
         }
+        refreshPrivilegeSnapshot()
+    }
+
+    private fun computePrivilegeSnapshot(): PrivilegeSnapshot {
+        val shizuku = ShizukuPermission.privilegeStatus(packageManager)
+        val dhizuku = DhizukuPermission.privilegeStatus(packageManager)
+        val root = RootShell.status(rootModeEnabled)
+        return PrivilegeSnapshot(
+            shizukuStatus = shizuku,
+            dhizukuStatus = dhizuku,
+            rootStatus = root,
+            isShizukuActive = shizukuModeEnabled && shizuku == PrivilegeStatus.ACTIVE,
+            isDhizukuActive = dhizukuModeEnabled && dhizuku == PrivilegeStatus.ACTIVE,
+            isRootActive = rootModeEnabled && root == PrivilegeStatus.ACTIVE,
+        )
+    }
+
+    override fun refreshPrivilegeSnapshot() {
+        refreshSignals.tryEmit(Unit)
     }
 
     private fun isShizukuUsable(): Boolean = shizukuModeEnabled && ShizukuPermission.isCantaAuthorized()
@@ -136,6 +182,7 @@ class AndroidCantaHandler(
 
     override fun setShizukuModeEnabled(enabled: Boolean) {
         shizukuModeEnabled = enabled
+        refreshPrivilegeSnapshot()
     }
 
     override val supportsDhizuku: Boolean
@@ -155,11 +202,13 @@ class AndroidCantaHandler(
         if (granted) {
             rootModeEnabled = true
         }
+        _privilegeSnapshot.value = computePrivilegeSnapshot()
         granted
     }
 
     override fun setRootModeEnabled(enabled: Boolean) {
         rootModeEnabled = enabled
+        refreshPrivilegeSnapshot()
     }
 
     override val supportsAppControlModes: Boolean
@@ -173,12 +222,16 @@ class AndroidCantaHandler(
 
     override fun setDhizukuModeEnabled(enabled: Boolean) {
         dhizukuModeEnabled = enabled
+        refreshPrivilegeSnapshot()
     }
 
     override suspend fun requestDhizukuAuthorization(): Boolean {
         val granted = DhizukuPermission.requestPermission()
         if (granted) {
             dhizukuModeEnabled = true
+        }
+        withContext(Dispatchers.IO) {
+            _privilegeSnapshot.value = computePrivilegeSnapshot()
         }
         return granted
     }
@@ -540,6 +593,9 @@ class AndroidCantaHandler(
         val granted = deferred.await()
         if (granted) {
             shizukuModeEnabled = true
+        }
+        withContext(Dispatchers.IO) {
+            _privilegeSnapshot.value = computePrivilegeSnapshot()
         }
         return granted
     }
