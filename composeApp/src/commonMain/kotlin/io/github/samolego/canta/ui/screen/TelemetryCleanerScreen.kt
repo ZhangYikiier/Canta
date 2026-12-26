@@ -810,130 +810,130 @@ fun TelemetryCleanerScreen(
                     }
                 },
             )
-        }
-    }
 
-    inspectedApp?.let { info ->
-        AppInfoDialog(
-            appInfo = info,
-            platform = platform,
-            handler = handler,
-            onDismiss = { inspectedApp = null },
-            icon = appListViewModel.iconFor(info),
-        )
-    }
+            inspectedApp?.let { info ->
+                AppInfoDialog(
+                    appInfo = info,
+                    platform = platform,
+                    handler = handler,
+                    onDismiss = { inspectedApp = null },
+                    icon = appListViewModel.iconFor(info),
+                )
+            }
 
-    when (val dialog = activeDialog) {
-        is TelemetryDialog.ChooseAction -> {
-            AppActionDialog(
-                appsType = dialog.appsType,
-                appCount = dialog.appCount,
-                shizukuAuthorized = shizukuAuthorized,
-                dhizukuAuthorized = dhizukuAuthorized,
-                rootAuthorized = rootAuthorized,
-                onSelect = { action ->
-                    activeDialog = null
-                    scope.launch {
-                        if (action == AppAction.DISABLE && !handler.isShizukuActive && !handler.isRootActive) {
-                            platform.showMessage(getString(Res.string.action_disable_requires_shizuku))
-                            return@launch
-                        }
-                        if (action == AppAction.HIDE && !handler.isDhizukuActive && !handler.isRootActive) {
-                            platform.showMessage(getString(Res.string.action_hide_requires_dhizuku))
-                            return@launch
-                        }
-                        confirmAndRun(action)
-                    }
-                },
-                onDismiss = { activeDialog = null },
-            )
-        }
-        is TelemetryDialog.ConfirmUninstall -> {
-            UninstallAppsDialog(
-                appCount = dialog.appCount,
-                canResetToFactory = dialog.canResetToFactory,
-                onDismiss = { activeDialog = null },
-                onAgree = { resetToFactory ->
-                    val targets = selectedPackages.toList()
-                    activeDialog = null
-                    scope.launch { authenticateAndRun(targets, AppAction.UNINSTALL, resetToFactory) }
-                },
-            )
-        }
-        is TelemetryDialog.ConfirmReinstall -> {
-            ReinstallAppsDialog(
-                appCount = dialog.appCount,
-                onDismiss = { activeDialog = null },
-                onAgree = {
-                    val targets = selectedPackages.toList()
-                    activeDialog = null
-                    scope.launch { authenticateAndRun(targets, AppAction.REINSTALL, false) }
-                },
-            )
-        }
-        TelemetryDialog.ShizukuSetup -> {
-            ShizukuRequirementDialog(
-                onClose = { shouldProceed ->
-                    val pending = afterConnect
-                    activeDialog = null
-                    afterConnect = null
-                    if (shouldProceed && pending != null) {
-                        scope.launch {
-                            if (!handler.isAuthorized) {
-                                handler.requestAuthorization()
+            when (val dialog = activeDialog) {
+                is TelemetryDialog.ChooseAction -> {
+                    AppActionDialog(
+                        appsType = dialog.appsType,
+                        appCount = dialog.appCount,
+                        shizukuAuthorized = shizukuAuthorized,
+                        dhizukuAuthorized = dhizukuAuthorized,
+                        rootAuthorized = rootAuthorized,
+                        onSelect = { action ->
+                            activeDialog = null
+                            scope.launch {
+                                if (action == AppAction.DISABLE && !handler.isShizukuActive && !handler.isRootActive) {
+                                    platform.showMessage(getString(Res.string.action_disable_requires_shizuku))
+                                    return@launch
+                                }
+                                if (action == AppAction.HIDE && !handler.isDhizukuActive && !handler.isRootActive) {
+                                    platform.showMessage(getString(Res.string.action_hide_requires_dhizuku))
+                                    return@launch
+                                }
+                                confirmAndRun(action)
                             }
-                            if (handler.isAuthorized) pending()
-                            else platform.showMessage(getString(Res.string.device_unreachable))
-                        }
-                    }
-                },
-                handler = handler,
-                platform = platform,
-                onOpenSettings = {
-                    activeDialog = null
-                    afterConnect = null
-                    onOpenSettings()
-                },
-                onEnableShizukuMode = {
-                    scope.launch {
-                        settingsViewModel.saveShizukuModeEnabled(true)
-                        handler.setShizukuModeEnabled(true)
-                        handler.refreshPrivilegeSnapshot()
-                    }
-                },
-                onEnableDhizukuMode = {
-                    scope.launch {
-                        settingsViewModel.saveDhizukuModeEnabled(true)
-                        handler.setDhizukuModeEnabled(true)
-                        handler.refreshPrivilegeSnapshot()
-                    }
-                },
-                onRootModeGranted = {
-                    scope.launch {
-                        settingsViewModel.saveRootModeEnabled(true)
-                        handler.setRootModeEnabled(true)
-                        handler.refreshPrivilegeSnapshot()
-                    }
-                },
-            )
+                        },
+                        onDismiss = { activeDialog = null },
+                    )
+                }
+                is TelemetryDialog.ConfirmUninstall -> {
+                    UninstallAppsDialog(
+                        appCount = dialog.appCount,
+                        canResetToFactory = dialog.canResetToFactory,
+                        onDismiss = { activeDialog = null },
+                        onAgree = { resetToFactory ->
+                            val targets = selectedPackages.toList()
+                            activeDialog = null
+                            scope.launch { authenticateAndRun(targets, AppAction.UNINSTALL, resetToFactory) }
+                        },
+                    )
+                }
+                is TelemetryDialog.ConfirmReinstall -> {
+                    ReinstallAppsDialog(
+                        appCount = dialog.appCount,
+                        onDismiss = { activeDialog = null },
+                        onAgree = {
+                            val targets = selectedPackages.toList()
+                            activeDialog = null
+                            scope.launch { authenticateAndRun(targets, AppAction.REINSTALL, false) }
+                        },
+                    )
+                }
+                TelemetryDialog.ShizukuSetup -> {
+                    ShizukuRequirementDialog(
+                        onClose = { shouldProceed ->
+                            val pending = afterConnect
+                            activeDialog = null
+                            afterConnect = null
+                            if (shouldProceed && pending != null) {
+                                scope.launch {
+                                    if (!handler.isAuthorized) {
+                                        handler.requestAuthorization()
+                                    }
+                                    if (handler.isAuthorized) pending()
+                                    else platform.showMessage(getString(Res.string.device_unreachable))
+                                }
+                            }
+                        },
+                        handler = handler,
+                        platform = platform,
+                        onOpenSettings = {
+                            activeDialog = null
+                            afterConnect = null
+                            onOpenSettings()
+                        },
+                        onEnableShizukuMode = {
+                            scope.launch {
+                                settingsViewModel.saveShizukuModeEnabled(true)
+                                handler.setShizukuModeEnabled(true)
+                                handler.refreshPrivilegeSnapshot()
+                            }
+                        },
+                        onEnableDhizukuMode = {
+                            scope.launch {
+                                settingsViewModel.saveDhizukuModeEnabled(true)
+                                handler.setDhizukuModeEnabled(true)
+                                handler.refreshPrivilegeSnapshot()
+                            }
+                        },
+                        onRootModeGranted = {
+                            scope.launch {
+                                settingsViewModel.saveRootModeEnabled(true)
+                                handler.setRootModeEnabled(true)
+                                handler.refreshPrivilegeSnapshot()
+                            }
+                        },
+                    )
+                }
+                is TelemetryDialog.Success -> {
+                    SuccessDialog(
+                        count = dialog.count,
+                        action = dialog.action,
+                        onDismissRequest = { activeDialog = null },
+                    )
+                }
+                is TelemetryDialog.Incomplete -> {
+                    OperationIncompleteDialog(
+                        succeeded = dialog.succeeded,
+                        unconfirmedPackages = dialog.unconfirmedPackages,
+                        action = dialog.action,
+                        failureReasons = dialog.failureReasons,
+                        onDismissRequest = { activeDialog = null },
+                    )
+                }
+                null -> Unit
+            }
         }
-        is TelemetryDialog.Success -> {
-            SuccessDialog(
-                count = dialog.count,
-                action = dialog.action,
-                onDismissRequest = { activeDialog = null },
-            )
-        }
-        is TelemetryDialog.Incomplete -> {
-            OperationIncompleteDialog(
-                succeeded = dialog.succeeded,
-                unconfirmedPackages = dialog.unconfirmedPackages,
-                action = dialog.action,
-                failureReasons = dialog.failureReasons,
-                onDismissRequest = { activeDialog = null },
-            )
-        }
-        null -> Unit
     }
 }
 

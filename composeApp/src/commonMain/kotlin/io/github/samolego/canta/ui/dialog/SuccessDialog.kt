@@ -40,7 +40,6 @@ fun SuccessDialog(
     CantaDialog(
         onDismissRequest = onDismissRequest,
         title = stringResource(Res.string.success, "🎉"),
-        dismissible = false,
         scrollable = true,
         buttons = {
             LiquidDialogButton(
