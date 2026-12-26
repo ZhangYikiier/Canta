@@ -1154,6 +1154,8 @@ private fun TopBarDraggableActionsPill(
     val actionsHighlight = remember(animationScope) {
         LiquidInteractiveHighlight(animationScope = animationScope)
     }
+    val isReducedBlur = LocalReducedBlur.current
+    val isGlassMode = backdrop != null && !isReducedBlur
     val dropletProgress = drag.pressProgress
     val clampedSurfaceAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val containerColor = (if (isDark) {
@@ -1200,11 +1202,14 @@ private fun TopBarDraggableActionsPill(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { index, (icon, desc) ->
-                val highlightedWeight = if (activeMenuIndex != null) {
-                    (1f - abs(drag.value - index) / 0.65f).fastCoerceIn(0f, 1f)
+                val activeIntensity = if (activeMenuIndex != null) {
+                    1f
+                } else if (!isGlassMode) {
+                    dropletProgress
                 } else {
                     0f
                 }
+                val highlightedWeight = (1f - abs(drag.value - index) / 0.65f).fastCoerceIn(0f, 1f) * activeIntensity
                 val iconTint = lerpColor(MaterialTheme.colorScheme.onSurface, accentColor, highlightedWeight)
                 Box(
                     modifier = Modifier
@@ -1224,12 +1229,11 @@ private fun TopBarDraggableActionsPill(
             }
         }
 
-        val dropletProgress = drag.pressProgress
-        val isDropletActive = backdrop != null && !LocalReducedBlur.current && dropletProgress > 0.005f
+        val isDropletActive = isGlassMode && dropletProgress > 0.005f
 
         // Layer 2: zhihu-plus-plus concentric 40dp inner capsule backdrop (4dp top/bottom step-in
         // with crisp Highlight.Default rim) for balanced 8dp crystal margins on all 4 sides.
-        if (isDropletActive) {
+        if (isDropletActive && backdrop != null) {
             Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -1286,7 +1290,7 @@ private fun TopBarDraggableActionsPill(
         }
 
         // Layer 3: Unified zhihu-plus-plus liquid glass droplet lens.
-        if (isDropletActive) {
+        if (isDropletActive && backdrop != null) {
             val combinedBackdrop = rememberCombinedBackdrop(backdrop, actionsBackdrop)
             val lensAlpha = (dropletProgress * surfaceAlpha).fastCoerceIn(0f, 1f)
             Box(
@@ -1352,6 +1356,7 @@ private fun TopBarDraggableActionsPill(
             )
         } else if (activeMenuIndex != null) {
             val restColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+            val restAlpha = (1f - dropletProgress).fastCoerceIn(0f, 1f)
             Box(
                 modifier = Modifier
                     .padding(horizontal = pad)
@@ -1363,7 +1368,7 @@ private fun TopBarDraggableActionsPill(
                         } else {
                             (count - 1 - drag.value) * slotWidthPx
                         }
-                        alpha = clampedSurfaceAlpha
+                        alpha = clampedSurfaceAlpha * restAlpha
                     }
                     .clip(capsuleShape)
                     .background(restColor),
