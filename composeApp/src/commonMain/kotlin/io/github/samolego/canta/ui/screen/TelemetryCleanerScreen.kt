@@ -555,7 +555,7 @@ fun TelemetryCleanerScreen(
                                     if (activePackages.isNotEmpty()) {
                                         LiquidDialogButton(
                                             text = stringResource(Res.string.telemetry_select_active),
-                                            icon = CantaIcons.CheckCircle,
+                                            icon = CantaIcons.DoneAll,
                                             tone = LiquidButtonTone.Primary,
                                             height = 38.dp,
                                             horizontalPadding = 12.dp,
@@ -570,7 +570,7 @@ fun TelemetryCleanerScreen(
                                     if (selectedPackages.isNotEmpty()) {
                                         LiquidDialogButton(
                                             text = stringResource(Res.string.telemetry_clear_selection),
-                                            icon = CantaIcons.Clear,
+                                            icon = CantaIcons.PlaylistRemove,
                                             tone = LiquidButtonTone.Neutral,
                                             height = 38.dp,
                                             horizontalPadding = 12.dp,
@@ -1146,7 +1146,7 @@ private fun TelemetryComponentRow(
                             modifier = Modifier.align(Alignment.End),
                         ) {
                             Icon(
-                                imageVector = CantaIcons.Info,
+                                imageVector = CantaIcons.Visibility,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
                             )

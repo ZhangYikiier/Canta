@@ -162,7 +162,7 @@ internal fun ShizukuRequirementDialogContent(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = CantaIcons.Info,
+                    imageVector = CantaIcons.Lightbulb,
                     contentDescription = null,
                     tint = if (isExpressive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),

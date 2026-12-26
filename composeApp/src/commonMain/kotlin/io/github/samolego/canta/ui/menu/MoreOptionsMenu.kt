@@ -143,7 +143,7 @@ fun MoreOptionsMenu(
                     },
                 ) { isHovered ->
                     GlassMenuItemContent(
-                        icon = CantaIcons.Info,
+                        icon = CantaIcons.Label,
                         label = badgeInfoLabel,
                         isHovered = isHovered,
                     )
@@ -185,7 +185,7 @@ fun MoreOptionsMenu(
                     },
                 ) { isHovered ->
                     GlassMenuItemContent(
-                        icon = CantaIcons.Tune,
+                        icon = CantaIcons.FactCheck,
                         label = presetsLabel,
                         isHovered = isHovered,
                     )

@@ -243,7 +243,7 @@ fun AboutScreen(
                         SettingsItem(
                             title = stringResource(Res.string.about_disclaimer),
                             description = stringResource(Res.string.about_disclaimer_desc),
-                            icon = CantaIcons.Warning,
+                            icon = CantaIcons.PrivacyTip,
                             iconTint = Color(0xFFF59E0B),
                             position = SettingRowPosition.MIDDLE,
                             onClick = { showDisclaimerDialog = true },
@@ -253,7 +253,7 @@ fun AboutScreen(
                         SettingsItem(
                             title = stringResource(Res.string.about_open_source),
                             description = stringResource(Res.string.about_open_source_desc),
-                            icon = CantaIcons.Description,
+                            icon = CantaIcons.Gavel,
                             iconTint = Color(0xFF0284C7),
                             position = SettingRowPosition.MIDDLE,
                             onClick = onNavigateToLicenses,

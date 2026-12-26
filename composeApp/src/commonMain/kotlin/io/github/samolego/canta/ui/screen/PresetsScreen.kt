@@ -407,7 +407,7 @@ fun PresetsScreen(
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
-                                icon = CantaIcons.Add,
+                                icon = CantaIcons.PlaylistAdd,
                                 label = addAppsLabel,
                                 isHovered = isHovered,
                             )
@@ -1550,7 +1550,7 @@ private fun PresetOverviewDialog(
                     val displayCount = if (selectedForRemoval.isNotEmpty()) selectedForRemoval.size else lastRemoveCount
                     LiquidActionPill(
                         label = stringResource(Res.string.preset_remove_count, displayCount),
-                        icon = CantaIcons.Delete,
+                        icon = CantaIcons.RemoveCircle,
                         isOperating = false,
                         tint = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -1662,7 +1662,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = CantaIcons.Settings,
+                                imageVector = CantaIcons.FactCheck,
                                 contentDescription = stringResource(Res.string.presets),
                                 modifier = Modifier.size(36.dp),
                                 tint = MaterialTheme.colorScheme.primary
@@ -1722,7 +1722,7 @@ private fun EmptyPresetsState(onCreateClick: () -> Unit, onImportClick: () -> Un
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = CantaIcons.Settings,
+                            imageVector = CantaIcons.FactCheck,
                             contentDescription = stringResource(Res.string.presets),
                             modifier = Modifier.size(40.dp),
                             tint = MaterialTheme.colorScheme.primary

@@ -119,7 +119,7 @@ fun AppInfoDialog(
             } else {
                 LiquidDialogButton(
                     text = stringResource(Res.string.app_settings),
-                    icon = CantaIcons.Settings,
+                    icon = CantaIcons.OpenInNew,
                     tone = LiquidButtonTone.Primary,
                     onClick = { scope.launch { handler.openAppDetails(appInfo.packageName) } },
                 )
@@ -484,7 +484,7 @@ fun AppInspectorPane(
                         if (!targetApp.isUninstalled) {
                             LiquidDialogButton(
                                 text = stringResource(Res.string.app_settings),
-                                icon = CantaIcons.Settings,
+                                icon = CantaIcons.OpenInNew,
                                 tone = LiquidButtonTone.Neutral,
                                 height = 40.dp,
                                 horizontalPadding = 12.dp,

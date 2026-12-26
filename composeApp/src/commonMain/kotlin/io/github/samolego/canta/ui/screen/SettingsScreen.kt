@@ -361,7 +361,7 @@ fun SettingsScreen(
                         SwitchSettingsItem(
                             title = stringResource(Res.string.predictive_back_title),
                             description = stringResource(Res.string.predictive_back_description),
-                            icon = CantaIcons.ArrowBack,
+                            icon = CantaIcons.Undo,
                             iconTint = Color(0xFF14B8A6),
                             position = SettingRowPosition.MIDDLE,
                             checked = predictiveBackEnabled,
@@ -430,7 +430,7 @@ fun SettingsScreen(
                         SettingsItem(
                             title = stringResource(Res.string.advanced_settings),
                             description = stringResource(Res.string.click_to_expand),
-                            icon = CantaIcons.Settings,
+                            icon = CantaIcons.Build,
                             iconTint = Color(0xFF64748B),
                             position = if (advancedSettingsExpanded) SettingRowPosition.TOP else SettingRowPosition.SINGLE,
                             onClick = { advancedSettingsExpanded = !advancedSettingsExpanded },
@@ -453,7 +453,7 @@ fun SettingsScreen(
                                 SwitchSettingsItem(
                                     title = stringResource(Res.string.allow_unsafe_selections),
                                     description = stringResource(Res.string.allow_unsafe_uninstalls_description),
-                                    icon = CantaIcons.Close,
+                                    icon = CantaIcons.Dangerous,
                                     iconTint = Color(0xFFEF4444),
                                     position = SettingRowPosition.MIDDLE,
                                     checked = allowUnsafe,
@@ -474,7 +474,7 @@ fun SettingsScreen(
                                 SettingsTextItem(
                                     title = stringResource(Res.string.commits_url),
                                     description = stringResource(Res.string.commits_url_description),
-                                    icon = CantaIcons.Link,
+                                    icon = CantaIcons.Commit,
                                     iconTint = MaterialTheme.colorScheme.primary,
                                     position = SettingRowPosition.BOTTOM,
                                     keyboardType = KeyboardType.Uri,

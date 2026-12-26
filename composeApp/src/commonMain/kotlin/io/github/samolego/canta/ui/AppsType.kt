@@ -13,7 +13,7 @@ import org.jetbrains.compose.resources.StringResource
 /** The three app tabs: installed apps, restricted (hidden/disabled/suspended) apps, and uninstalled apps. */
 enum class AppsType(val icon: ImageVector, val label: StringResource) {
     INSTALLED(CantaIcons.AutoDelete, Res.string.tab_installed),
-    RESTRICTED(CantaIcons.AcUnit, Res.string.tab_restricted),
+    RESTRICTED(CantaIcons.Block, Res.string.tab_restricted),
     UNINSTALLED(CantaIcons.DeleteForever, Res.string.tab_uninstalled);
 
     fun matches(app: AppInfo): Boolean = when (this) {

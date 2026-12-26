@@ -363,7 +363,7 @@ fun AppList(
                             Spacer(modifier = Modifier.height(14.dp))
                             LiquidDialogButton(
                                 text = stringResource(Res.string.open_app_permission_settings),
-                                icon = CantaIcons.Settings,
+                                icon = CantaIcons.Key,
                                 tone = LiquidButtonTone.Primary,
                                 backdrop = null,
                                 onClick = { scope.launch { handler.openAppDetails(CANTA_PACKAGE_NAME) } },

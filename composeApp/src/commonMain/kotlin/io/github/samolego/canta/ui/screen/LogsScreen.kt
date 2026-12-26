@@ -280,9 +280,9 @@ private fun LogEntryChip(
             LogUtils.LogLevel.ERROR -> MaterialTheme.colorScheme.error
         }
         val levelIcon = when (logEntry.level) {
-            LogUtils.LogLevel.INFO -> CantaIcons.Info
-            LogUtils.LogLevel.WARNING -> CantaIcons.Warning
-            LogUtils.LogLevel.ERROR -> CantaIcons.Close
+            LogUtils.LogLevel.INFO -> CantaIcons.Notes
+            LogUtils.LogLevel.WARNING -> CantaIcons.PriorityHigh
+            LogUtils.LogLevel.ERROR -> CantaIcons.Error
         }
         val cardShape = RoundedCornerShape(corner)
         Surface(
