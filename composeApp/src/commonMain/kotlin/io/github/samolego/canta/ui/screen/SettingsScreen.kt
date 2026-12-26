@@ -69,7 +69,6 @@ import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.advanced_settings
 import io.github.samolego.canta.generated.resources.allow_unsafe_selections
 import io.github.samolego.canta.generated.resources.allow_unsafe_uninstalls_description
-import io.github.samolego.canta.generated.resources.app_version
 import io.github.samolego.canta.generated.resources.auth_required
 import io.github.samolego.canta.generated.resources.auth_required_description
 import io.github.samolego.canta.generated.resources.auto_update_bloat_list
