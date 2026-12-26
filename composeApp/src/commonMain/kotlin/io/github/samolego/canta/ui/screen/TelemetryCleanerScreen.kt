@@ -4,6 +4,13 @@ import io.github.samolego.canta.ui.icon.CantaIcons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -12,6 +19,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,11 +48,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -61,15 +74,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
@@ -109,8 +125,11 @@ import io.github.samolego.canta.generated.resources.telemetry_summary_counts
 import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
+import io.github.samolego.canta.ui.component.ExpressiveMotion
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
+import io.github.samolego.canta.ui.component.LiquidGlassFab
+import io.github.samolego.canta.ui.component.LiquidPullToRefreshIndicator
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
@@ -166,6 +185,7 @@ private val TelemetryInstallStatus.isRestricted: Boolean
         this == TelemetryInstallStatus.DISABLED ||
         this == TelemetryInstallStatus.SUSPENDED
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelemetryCleanerScreen(
     platform: CantaPlatform,
@@ -380,6 +400,14 @@ fun TelemetryCleanerScreen(
     val filteredAllLabel = stringResource(Res.string.telemetry_filter_all)
 
     var isTwoColumnLayout by remember { mutableStateOf(false) }
+    val pullRefreshState = rememberPullToRefreshState()
+    var isPullRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(appListViewModel.isLoading) {
+        if (!appListViewModel.isLoading) {
+            isPullRefreshing = false
+        }
+    }
+    val showPortraitPullRefreshSpinner = !isTwoColumnLayout && appListViewModel.isLoading && isPullRefreshing
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
@@ -477,45 +505,35 @@ fun TelemetryCleanerScreen(
                                 isDark = isDark,
                             )
 
-                            @OptIn(ExperimentalLayoutApi::class)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                if (activePackages.isNotEmpty()) {
-                                    CompactPillButton(
-                                        text = stringResource(Res.string.telemetry_select_active),
-                                        isExpressive = isExpressive,
-                                        isDark = isDark,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            selectedPackages.addAll(activePackages)
-                                        },
-                                    )
+                            if (activePackages.isNotEmpty() || selectedPackages.isNotEmpty()) {
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (activePackages.isNotEmpty()) {
+                                        CompactPillButton(
+                                            text = stringResource(Res.string.telemetry_select_active),
+                                            isExpressive = isExpressive,
+                                            isDark = isDark,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                selectedPackages.addAll(activePackages)
+                                            },
+                                        )
+                                    }
+                                    if (selectedPackages.isNotEmpty()) {
+                                        CompactPillButton(
+                                            text = stringResource(Res.string.telemetry_clear_selection),
+                                            isExpressive = isExpressive,
+                                            isDark = isDark,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                selectedPackages.clear()
+                                            },
+                                        )
+                                    }
                                 }
-                                if (selectedPackages.isNotEmpty()) {
-                                    CompactPillButton(
-                                        text = stringResource(Res.string.telemetry_clear_selection),
-                                        isExpressive = isExpressive,
-                                        isDark = isDark,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            selectedPackages.clear()
-                                        },
-                                    )
-                                }
-                                CompactPillButton(
-                                    text = stringResource(Res.string.telemetry_rescan),
-                                    icon = CantaIcons.Update,
-                                    isExpressive = isExpressive,
-                                    isDark = isDark,
-                                    onClick = {
-                                        if (!appListViewModel.isLoading) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            appListViewModel.loadApps()
-                                        }
-                                    },
-                                )
                             }
 
                             Text(
@@ -549,7 +567,7 @@ fun TelemetryCleanerScreen(
                 }
 
                 val checklistContent: @Composable (Dp, Dp) -> Unit = { groupHPad, titleHPad ->
-                    if (appListViewModel.isLoading && appListViewModel.apps.isEmpty()) {
+                    if (appListViewModel.isLoading && appListViewModel.apps.isEmpty() && !isPullRefreshing) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -652,25 +670,48 @@ fun TelemetryCleanerScreen(
                         }
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .horizontalSafeDrawingPadding()
-                            .padding(
-                                top = statusBarTop + 76.dp,
-                                bottom = navBottom + if (selectedPackages.isNotEmpty()) 96.dp else 36.dp,
-                            ),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    PullToRefreshBox(
+                        isRefreshing = showPortraitPullRefreshSpinner,
+                        onRefresh = {
+                            if (!appListViewModel.isLoading) {
+                                isPullRefreshing = true
+                                appListViewModel.loadApps()
+                            }
+                        },
+                        state = pullRefreshState,
+                        modifier = Modifier.fillMaxSize(),
+                        indicator = {
+                            if (isExpressive) {
+                                PullToRefreshDefaults.Indicator(
+                                    state = pullRefreshState,
+                                    isRefreshing = showPortraitPullRefreshSpinner,
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = statusBarTop + 72.dp),
+                                )
+                            }
+                        },
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 720.dp),
+                                .fillMaxSize()
+                                .verticalScroll(scrollState)
+                                .horizontalSafeDrawingPadding()
+                                .padding(
+                                    top = statusBarTop + 76.dp,
+                                    bottom = navBottom + if (selectedPackages.isNotEmpty()) 96.dp else 36.dp,
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            overviewCard(16.dp)
-                            checklistContent(16.dp, 24.dp)
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = 720.dp),
+                            ) {
+                                overviewCard(16.dp)
+                                checklistContent(16.dp, 24.dp)
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
                         }
                     }
                 }
@@ -722,6 +763,16 @@ fun TelemetryCleanerScreen(
                     .fillMaxWidth()
                     .height(statusBarTop + 76.dp),
             )
+            if (!isTwoColumnLayout && !isExpressive) {
+                LiquidPullToRefreshIndicator(
+                    state = pullRefreshState,
+                    isRefreshing = showPortraitPullRefreshSpinner,
+                    backdrop = activeBackdrop,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = statusBarTop + 74.dp),
+                )
+            }
             ScreenTopBar(
                 onNavigateBack = onNavigateBack,
                 title = {
@@ -733,6 +784,22 @@ fun TelemetryCleanerScreen(
                 },
                 backdrop = activeBackdrop,
                 modifier = Modifier.align(Alignment.TopCenter),
+                actions = {
+                    if (isTwoColumnLayout) {
+                        TelemetryLandscapeRefreshButton(
+                            isRefreshing = appListViewModel.isLoading,
+                            isExpressive = isExpressive,
+                            isDark = isDark,
+                            backdrop = activeBackdrop,
+                            onClick = {
+                                if (!appListViewModel.isLoading) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    appListViewModel.loadApps()
+                                }
+                            },
+                        )
+                    }
+                },
             )
         }
     }
@@ -1090,11 +1157,96 @@ private fun TelemetryStatusBadge(
 }
 
 @Composable
+private fun TelemetryLandscapeRefreshButton(
+    isRefreshing: Boolean,
+    isExpressive: Boolean,
+    isDark: Boolean,
+    backdrop: Backdrop?,
+    onClick: () -> Unit,
+) {
+    val spinAngle = if (isRefreshing) {
+        val infiniteTransition = rememberInfiniteTransition(label = "telemetryRefreshSpin")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "telemetryRefreshAngle",
+        ).value
+    } else {
+        0f
+    }
+    val contentDesc = stringResource(Res.string.telemetry_rescan)
+    if (isExpressive) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val corner by animateDpAsState(
+            targetValue = if (pressed) 14.dp else 22.dp,
+            animationSpec = ExpressiveMotion.SpatialDpSpring,
+            label = "telemetryRefreshCorner",
+        )
+        val scale by animateFloatAsState(
+            targetValue = if (pressed) 0.92f else 1f,
+            animationSpec = ExpressiveMotion.SpatialSpring,
+            label = "telemetryRefreshScale",
+        )
+        Surface(
+            modifier = Modifier
+                .size(44.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
+            shape = RoundedCornerShape(corner),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            border = BorderStroke(
+                0.5.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.2f else 0.25f),
+            ),
+            shadowElevation = if (isDark) 2.dp else 3.dp,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = CantaIcons.Refresh,
+                    contentDescription = contentDesc,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .graphicsLayer { rotationZ = spinAngle },
+                )
+            }
+        }
+    } else {
+        LiquidGlassFab(
+            icon = CantaIcons.Refresh,
+            contentDescription = contentDesc,
+            backdrop = backdrop,
+            size = 48.dp,
+            iconSize = 22.dp,
+            maxDragOffset = 10.dp,
+            iconRotation = spinAngle,
+            onClick = onClick,
+        )
+    }
+}
+
+@Composable
 private fun CompactPillButton(
     text: String,
     isExpressive: Boolean,
     isDark: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -1113,14 +1265,6 @@ private fun CompactPillButton(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (isExpressive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,

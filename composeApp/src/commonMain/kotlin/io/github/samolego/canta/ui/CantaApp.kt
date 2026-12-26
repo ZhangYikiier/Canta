@@ -153,6 +153,11 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
             appListViewModel.trimIconCache(keepMax = 24)
         }
     }
+    LaunchedEffect(platform, appListViewModel) {
+        platform.appListRefreshEvents.collect {
+            appListViewModel.loadApps()
+        }
+    }
 
     // Hoisted so preset-applying reads the current tab on demand without recomposing NavHost on swipe,
     // and each tab preserves its scroll position across tab switches and secondary page navigation.

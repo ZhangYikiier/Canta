@@ -20,8 +20,10 @@ import io.github.samolego.canta.core.shizuku.ShizukuPermission
 import io.github.samolego.canta.util.LogUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -43,6 +45,10 @@ class AndroidCantaPlatform(
 
     override val memoryTrimEvents: Flow<Unit> = _memoryTrimEvents
 
+    private val _appListRefreshEvents = Channel<Unit>(Channel.CONFLATED)
+
+    override val appListRefreshEvents: Flow<Unit> = _appListRefreshEvents.receiveAsFlow()
+
     override val deviceBrand: String = Build.BRAND.orEmpty()
 
     override val deviceManufacturer: String = Build.MANUFACTURER.orEmpty()
@@ -50,6 +56,11 @@ class AndroidCantaPlatform(
     /** Signals the UI layer to trim cached bitmaps under memory pressure or backgrounding. */
     fun notifyMemoryTrim() {
         _memoryTrimEvents.tryEmit(Unit)
+    }
+
+    /** Signals the UI layer to reload apps after app-list permission is granted. */
+    fun notifyAppListRefresh() {
+        _appListRefreshEvents.trySend(Unit)
     }
 
     /** Attach the activity (from `onCreate`); used for biometric prompts. */

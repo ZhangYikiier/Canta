@@ -339,7 +339,13 @@ fun MainScreen(
                 listOf(installedRefreshState, restrictedRefreshState, uninstalledRefreshState)
             }
 
-            val showPullRefreshSpinner = appListViewModel.isLoading && appListViewModel.apps.isNotEmpty()
+            var isPullRefreshing by remember { mutableStateOf(false) }
+            LaunchedEffect(appListViewModel.isLoading) {
+                if (!appListViewModel.isLoading) {
+                    isPullRefreshing = false
+                }
+            }
+            val showPullRefreshSpinner = appListViewModel.isLoading && (appListViewModel.apps.isNotEmpty() || isPullRefreshing)
 
             // Underlying scrollable content recorded into the Liquid Glass backdrop layer.
             val pageBackProgress = maxOf(tabBackProgress, presetEditBackProgress)
@@ -361,7 +367,10 @@ fun MainScreen(
                 val refreshState = refreshStates[page]
                 PullToRefreshBox(
                     isRefreshing = showPullRefreshSpinner,
-                    onRefresh = appListViewModel::loadApps,
+                    onRefresh = {
+                        isPullRefreshing = true
+                        appListViewModel.loadApps()
+                    },
                     state = refreshState,
                     indicator = {
                         if (isExpressive) {
@@ -392,6 +401,7 @@ fun MainScreen(
                         extraEndPadding = inspectorClearance,
                         inspectedPackageName = if (useSplitInspector) inspectedApp?.packageName else null,
                         gridState = gridStates[page],
+                        isPullRefreshing = isPullRefreshing,
                         onAppClick = { selectedAppForInfo = it },
                     )
                 }

@@ -33,7 +33,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -92,6 +94,7 @@ fun AppList(
     extraEndPadding: Dp = 0.dp,
     inspectedPackageName: String? = null,
     gridState: LazyGridState = rememberLazyGridState(),
+    isPullRefreshing: Boolean = false,
     onAppClick: ((AppInfo) -> Unit)? = null,
 ) {
     var showAppDialog by remember { mutableStateOf<AppInfo?>(null) }
@@ -153,7 +156,7 @@ fun AppList(
             )
         }
 
-        if (appListModel.isLoading) {
+        if (appListModel.isLoading && appListModel.apps.isEmpty() && !isPullRefreshing) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -311,20 +314,17 @@ fun AppList(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
                         .padding(
-                            start = safeStart + extraStartPadding,
-                            end = safeEnd + extraEndPadding,
-                            top = topContentPadding,
-                            bottom = bottomContentPadding,
+                            start = safeStart + safeExtraStart,
+                            end = safeEnd + safeExtraEnd,
+                            top = safeTopPadding,
+                            bottom = safeBottomPadding,
                         ),
+                    verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(stringResource(Res.string.no_apps_found))
-                    }
+                    Text(stringResource(Res.string.no_apps_found))
                 }
             }
         }

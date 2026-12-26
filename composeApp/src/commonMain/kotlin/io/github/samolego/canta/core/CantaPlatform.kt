@@ -22,6 +22,10 @@ interface CantaPlatform {
     val memoryTrimEvents: Flow<Unit>
         get() = emptyFlow()
 
+    /** Signals emitted when the host OS grants app-enumeration access and the list should reload. */
+    val appListRefreshEvents: Flow<Unit>
+        get() = emptyFlow()
+
     /** Device brand reported by the host OS (e.g. `OnePlus`, `Xiaomi`), or empty if unavailable. */
     val deviceBrand: String
         get() = ""
