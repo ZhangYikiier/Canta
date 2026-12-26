@@ -59,8 +59,6 @@ import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.about_disclaimer
 import io.github.samolego.canta.generated.resources.about_disclaimer_desc
-import io.github.samolego.canta.generated.resources.about_disclaimer_extra
-import io.github.samolego.canta.generated.resources.about_disclaimer_footer
 import io.github.samolego.canta.generated.resources.about_open_source
 import io.github.samolego.canta.generated.resources.about_open_source_desc
 import io.github.samolego.canta.generated.resources.about_project_url
@@ -69,12 +67,7 @@ import io.github.samolego.canta.generated.resources.about_sponsor_desc
 import io.github.samolego.canta.generated.resources.about_title
 import io.github.samolego.canta.generated.resources.about_version_badge
 import io.github.samolego.canta.generated.resources.app_icon
-import io.github.samolego.canta.generated.resources.close
-import io.github.samolego.canta.generated.resources.no_warranty_content
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
-import io.github.samolego.canta.ui.component.CantaDialog
-import io.github.samolego.canta.ui.component.LiquidButtonTone
-import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
@@ -84,6 +77,7 @@ import io.github.samolego.canta.ui.component.SettingRowPosition
 import io.github.samolego.canta.ui.component.SettingsItem
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
+import io.github.samolego.canta.ui.dialog.AboutDisclaimerDialog
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -358,37 +352,7 @@ fun AboutScreen(
             )
 
             if (showDisclaimerDialog) {
-                CantaDialog(
-                    onDismissRequest = { showDisclaimerDialog = false },
-                    title = stringResource(Res.string.about_disclaimer),
-                    scrollable = true,
-                    buttons = {
-                        LiquidDialogButton(
-                            text = stringResource(Res.string.close),
-                            tone = LiquidButtonTone.Primary,
-                            onClick = { showDisclaimerDialog = false },
-                        )
-                    },
-                ) {
-                    Text(
-                        text = stringResource(Res.string.no_warranty_content),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(Res.string.about_disclaimer_extra),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(Res.string.about_disclaimer_footer),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                AboutDisclaimerDialog(onDismiss = { showDisclaimerDialog = false })
             }
         }
     }
