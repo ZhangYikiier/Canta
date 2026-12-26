@@ -194,7 +194,7 @@
     <string name="text">文本</string>
     <string name="install_shizuku">安装 Shizuku 应用</string>
     <string name="enable_usb_debugging">（可选）启用 USB 调试</string>
-    <string name="start_shizuku_service">激活 Shizuku 服务</string>
+    <string name="start_shizuku_service">激活 Shizuku 服务（ADB/Shell）</string>
     <string name="grant_shizuku_permission_to_canta">在 Shizuku 应用中向 CantaNeo 授予权限</string>
     <string name="shizuku_required">需要授权</string>
     <string name="shizuku_requirement_description">CantaNeo 可借助 Shizuku 或 Dhizuku 免 Root 卸载应用。你可以任选其一，或同时授权以获得更强的系统应用卸载能力。</string>
