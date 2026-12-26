@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.samolego.canta.generated.resources.Res
@@ -90,6 +92,7 @@ fun NoWarrantyDialog(
     var hasReachedBottom by rememberSaveable { mutableStateOf(false) }
     var remainingSeconds by rememberSaveable { mutableIntStateOf(DISCLAIMER_COUNTDOWN_SECONDS) }
 
+    val haptic = LocalHapticFeedback.current
     val atBottom by remember(scrollState) {
         derivedStateOf {
             val max = scrollState.maxValue
@@ -97,8 +100,11 @@ fun NoWarrantyDialog(
         }
     }
     LaunchedEffect(atBottom) {
-        if (atBottom) {
+        if (atBottom && !hasReachedBottom) {
             hasReachedBottom = true
+            if (scrollState.maxValue > 0) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
         }
     }
     LaunchedEffect(hasReachedBottom) {

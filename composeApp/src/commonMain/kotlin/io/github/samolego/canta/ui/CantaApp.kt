@@ -42,8 +42,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -105,6 +107,7 @@ fun CantaApp(
     deps: CantaAppDependencies,
     closeApp: () -> Unit,
     onDarkThemeChanged: (Boolean) -> Unit = {},
+    appViewModelStoreOwner: ViewModelStoreOwner? = null,
 ) {
     val themeMode by deps.settings.themeModeFlow.collectAsStateWithLifecycle(initialValue = AppThemeMode.SYSTEM)
     val uiStyle by deps.settings.uiStyleFlow.collectAsStateWithLifecycle(initialValue = AppUiStyle.LIQUID_GLASS)
@@ -126,23 +129,37 @@ fun CantaApp(
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
         ) {
-            CantaNavigation(deps, closeApp, uiStyle)
+            CantaNavigation(deps, closeApp, uiStyle, appViewModelStoreOwner)
         }
     }
 }
 
 @Composable
-private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, uiStyle: AppUiStyle) {
+private fun CantaNavigation(
+    deps: CantaAppDependencies,
+    closeApp: () -> Unit,
+    uiStyle: AppUiStyle,
+    appViewModelStoreOwner: ViewModelStoreOwner? = null,
+) {
     val handler = deps.handler
     val platform = deps.platform
 
     val navController = rememberNavController()
     val coroutineScope = rememberCoroutineScope()
+    val vmOwner = appViewModelStoreOwner ?: checkNotNull(LocalViewModelStoreOwner.current)
 
-    val appListViewModel: AppListViewModel = viewModel { AppListViewModel(handler, deps.bloatRepository) }
-    val settingsViewModel: SettingsViewModel = viewModel { SettingsViewModel(deps.settings) }
-    val presetViewModel: PresetsViewModel = viewModel { PresetsViewModel(deps.presetStore, handler, platform) }
-    val mainViewModel: MainViewModel = viewModel { MainViewModel(handler, platform, deps.settings, appListViewModel) }
+    val appListViewModel: AppListViewModel = viewModel(viewModelStoreOwner = vmOwner) {
+        AppListViewModel(handler, deps.bloatRepository)
+    }
+    val settingsViewModel: SettingsViewModel = viewModel(viewModelStoreOwner = vmOwner) {
+        SettingsViewModel(deps.settings)
+    }
+    val presetViewModel: PresetsViewModel = viewModel(viewModelStoreOwner = vmOwner) {
+        PresetsViewModel(deps.presetStore, handler, platform)
+    }
+    val mainViewModel: MainViewModel = viewModel(viewModelStoreOwner = vmOwner) {
+        MainViewModel(handler, platform, deps.settings, appListViewModel)
+    }
     val privilegeSnapshot by handler.privilegeSnapshot.collectAsStateWithLifecycle()
     LifecycleResumeEffect(handler) {
         handler.refreshPrivilegeSnapshot()
@@ -150,7 +167,7 @@ private fun CantaNavigation(deps: CantaAppDependencies, closeApp: () -> Unit, ui
     }
     LaunchedEffect(platform, appListViewModel) {
         platform.memoryTrimEvents.collect {
-            appListViewModel.trimIconCache(keepMax = 24)
+            appListViewModel.trimIconCache(keepMax = 0)
         }
     }
     LaunchedEffect(platform, appListViewModel) {

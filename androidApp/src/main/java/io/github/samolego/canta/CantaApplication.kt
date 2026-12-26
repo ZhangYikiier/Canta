@@ -2,10 +2,14 @@ package io.github.samolego.canta
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import io.github.samolego.canta.core.AndroidCantaPlatform
 import io.github.samolego.canta.core.CantaAppDependencies
 
-class CantaApplication : Application() {
+class CantaApplication : Application(), ViewModelStoreOwner {
+
+    override val viewModelStore: ViewModelStore = ViewModelStore()
 
     val platform: AndroidCantaPlatform by lazy { AndroidCantaPlatform(this) }
 
@@ -22,6 +26,8 @@ class CantaApplication : Application() {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             platform.notifyMemoryTrim()
+        }
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
             dependencies.bloatRepository.clearMemoryCache()
         }
     }

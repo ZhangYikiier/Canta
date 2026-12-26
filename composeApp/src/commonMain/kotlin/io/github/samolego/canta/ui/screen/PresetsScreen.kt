@@ -655,6 +655,10 @@ private fun ApplyPresetDiffDialog(
             drawContent()
         }
     }
+    val canScrollDiff by remember(diffListState) {
+        derivedStateOf { diffListState.canScrollBackward || diffListState.canScrollForward }
+    }
+    val diffButtonBackdrop = if (isExpressive) null else if (canScrollDiff) activeDiffBackdrop else LocalLiquidBackdrop.current
     val diffTopEdgeAlpha by animateFloatAsState(
         targetValue = if (showDiffTopBlur) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
@@ -706,7 +710,7 @@ private fun ApplyPresetDiffDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(activeDiffBackdrop),
+                            .then(if (canScrollDiff) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
                     ) {
                         LazyVerticalGrid(
                             state = diffListState,
@@ -907,7 +911,7 @@ private fun ApplyPresetDiffDialog(
                     isOperating = false,
                     tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    backdrop = if (isExpressive) null else activeDiffBackdrop,
+                    backdrop = diffButtonBackdrop,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
                     onClick = onDismiss,
@@ -920,7 +924,7 @@ private fun ApplyPresetDiffDialog(
                     isOperating = checkedDiffs.isEmpty(),
                     tint = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    backdrop = if (isExpressive) null else activeDiffBackdrop,
+                    backdrop = diffButtonBackdrop,
                     surfaceAlpha = if (checkedDiffs.isNotEmpty()) 1f else 0.45f,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
@@ -1053,6 +1057,8 @@ private fun PresetOverviewDialog(
     }
     val showOverviewTopBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
     val showOverviewBottomBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
+    val canScrollOverview = showOverviewTopBlur || showOverviewBottomBlur
+    val overviewOverlayBackdrop = if (isExpressive) null else if (canScrollOverview) activeOverviewBackdrop else LocalLiquidBackdrop.current
     val overviewTopEdgeAlpha by animateFloatAsState(
         targetValue = if (filteredPackages.isNotEmpty() && showOverviewTopBlur) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
@@ -1107,7 +1113,7 @@ private fun PresetOverviewDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(activeOverviewBackdrop),
+                            .then(if (canScrollOverview) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
                     ) {
                         if (filteredPackages.isEmpty()) {
                         Box(
@@ -1324,7 +1330,7 @@ private fun PresetOverviewDialog(
                             LiquidGlassFab(
                                 icon = CantaIcons.Search,
                                 contentDescription = stringResource(Res.string.search),
-                                backdrop = activeOverviewBackdrop,
+                                backdrop = overviewOverlayBackdrop,
                                 size = 42.dp,
                                 surfaceAlpha = headerAlpha,
                                 onClick = { if (!searchActive) searchActive = true },
@@ -1396,7 +1402,7 @@ private fun PresetOverviewDialog(
                                     Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest, pillShape)
                                 } else {
                                     Modifier.liquidGlassSurface(
-                                        backdrop = activeOverviewBackdrop,
+                                        backdrop = overviewOverlayBackdrop,
                                         shape = pillShape,
                                         blurRadius = SaltGlassDefaults.RegularBlurRadius,
                                         refractionHeight = SaltGlassDefaults.RegularRefractionHeight,
@@ -1499,7 +1505,7 @@ private fun PresetOverviewDialog(
                         isOperating = false,
                         tint = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        backdrop = if (isExpressive) null else activeOverviewBackdrop,
+                        backdrop = overviewOverlayBackdrop,
                         surfaceAlpha = deleteProgress,
                         height = 44.dp,
                         horizontalPadding = 16.dp,
@@ -1522,7 +1528,7 @@ private fun PresetOverviewDialog(
                     isOperating = false,
                     tint = if (isDark) Color(0xFF2C2C2E) else Color(0xFFFFFFFF),
                     contentColor = MaterialTheme.colorScheme.onSurface,
-                    backdrop = if (isExpressive) null else activeOverviewBackdrop,
+                    backdrop = overviewOverlayBackdrop,
                     height = 44.dp,
                     horizontalPadding = 16.dp,
                     maxDragOffset = 10.dp,

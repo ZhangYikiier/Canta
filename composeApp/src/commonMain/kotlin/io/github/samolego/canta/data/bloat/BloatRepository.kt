@@ -11,8 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -168,11 +168,27 @@ class BloatRepository(
     }
 }
 
-/** Parses a raw bloat-list JSON string into a map of package name -> [BloatData]. */
+@Serializable
+private data class RawBloatEntry(
+    val description: String? = null,
+    val removal: String? = null,
+)
+
+private val BloatJson = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+    coerceInputValues = true
+}
+
+/** Parses a raw bloat-list JSON string directly into DTOs without building a full DOM tree. */
 private fun parseBloatList(json: String): Map<String, BloatData> =
-    Json.parseToJsonElement(json).jsonObject
-        .mapNotNull { (packageName, entry) -> (entry as? JsonObject)?.let { packageName to it.toBloatData() } }
-        .toMap()
+    BloatJson.decodeFromString<Map<String, RawBloatEntry>>(json)
+        .mapValues { (_, entry) ->
+            BloatData(
+                description = entry.description,
+                badgeInfo = entry.removal?.let { AppBadgeInfo.byNameIgnoreCaseOrNull(it) },
+            )
+        }
 
 /** Serializes only `description` and `removal` fields to shrink on-disk storage and startup parse time. */
 private fun serializeCompactBloatList(entries: Map<String, BloatData>): String =
@@ -187,11 +203,6 @@ private fun serializeCompactBloatList(entries: Map<String, BloatData>): String =
             )
         }
     }.toString()
-
-private fun JsonObject.toBloatData() = BloatData(
-    description = this["description"]?.jsonPrimitive?.content,
-    badgeInfo = this["removal"]?.jsonPrimitive?.content?.let { AppBadgeInfo.byNameIgnoreCaseOrNull(it) },
-)
 
 /**
  * The latest commit hash from a GitHub commits API response: a JSON array

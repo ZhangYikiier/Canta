@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="cancel">取消</string>
-    <string name="ok">是的</string>
     <string name="confirm">确认</string>
     <string name="are_you_sure_to_uninstall_apps">您确定要卸载 %1$s 个应用吗？</string>
     <string name="are_you_sure_to_reinstall_apps">您确定要重新安装 %1$d 个已卸载的应用吗？</string>
@@ -44,6 +43,7 @@
     <string name="view_logs">查看日志</string>
     <string name="only_system">仅显示系统应用</string>
     <string name="no_apps_found">未找到应用</string>
+    <string name="pull_to_refresh_hint">下拉可刷新应用列表</string>
     <string name="loading_apps">正在加载应用列表</string>
     <string name="badge_info">“特殊标志”信息</string>
     <string name="got_it">明白</string>
@@ -92,9 +92,6 @@
     <string name="action_freeze_desc">按干净程度自动依次尝试：隐藏 → 停用 → 暂停</string>
     <string name="action_unfreeze">一键解冻 / 恢复</string>
     <string name="action_unfreeze_desc">自动解除已隐藏、已停用、已暂停状态</string>
-    <string name="action_need_dhizuku">需先授权 Dhizuku</string>
-    <string name="action_need_shizuku">需先授权 Shizuku</string>
-    <string name="action_need_any">需先授权 Shizuku 或 Dhizuku</string>
     <string name="action_disable_requires_shizuku">停用功能需要 Shizuku 或 Root 权限，纯 Dhizuku 模式请使用“隐藏”或“暂停”</string>
     <string name="action_hide_requires_dhizuku">隐藏功能需要 Dhizuku 或 Root 权限，请先在设置中启用 Root 模式或授权 Dhizuku</string>
     <string name="close">关闭</string>
@@ -103,7 +100,6 @@
     <string name="auto_update_bloat_list">自动更新应用的标注列表</string>
     <string name="auto_update_bloat_list_description">自动获取新版本的应用标注列表，这保证最新的特殊标志和应用程序描述。</string>
     <string name="settings">设置</string>
-    <string name="app_version">软件版本：%1$s</string>
     <string name="disclaimer">免责声明</string>
     <string name="disclaimer_section_scope_title">一、软件性质与隐私声明</string>
     <string name="disclaimer_section_scope_body">CantaNeo 是一款永久免费、基于 LGPL-3.0 协议开源的本地 Android 应用与系统包管理工具，提供卸载、隐藏、停用、暂停、多模式预设管理及遥测组件清理等功能。本软件不含任何广告、第三方统计或用户数据上报，应用内日志仅保留当前会话并在退出后自动清空。</string>
@@ -246,12 +242,10 @@
     <string name="settings_group_privilege">权限与通道</string>
     <string name="settings_group_appearance">外观与交互</string>
     <string name="theme_mode_title">主题选择</string>
-    <string name="theme_mode_description">选择应用的明暗主题显示方式</string>
     <string name="theme_mode_system">跟随系统</string>
     <string name="theme_mode_light">亮色模式</string>
     <string name="theme_mode_dark">暗色模式</string>
     <string name="ui_style_title">界面风格</string>
-    <string name="ui_style_description">切换 Liquid Glass 液态玻璃或 Material 3 Expressive 风格</string>
     <string name="ui_style_liquid_glass">Liquid Glass</string>
     <string name="ui_style_material_expressive">Material 3 Expressive</string>
     <string name="root_mode_title">Root 模式</string>
@@ -278,8 +272,6 @@
     <string name="action_need_dhizuku_or_root">需先授权 Dhizuku 或 Root</string>
     <string name="action_need_shizuku_or_root">需先授权 Shizuku 或 Root</string>
     <string name="action_need_any_channel">需先授权 Root、Shizuku 或 Dhizuku</string>
-    <string name="action_disable_requires_shizuku_or_root">停用功能需要 Shizuku 或 Root 权限，纯 Dhizuku 模式请使用“隐藏”或“暂停”</string>
-    <string name="action_hide_requires_dhizuku_or_root">隐藏功能需要 Dhizuku 或 Root 权限，请先在设置中启用 Root 模式或授权 Dhizuku</string>
     <string name="settings_group_advanced">高级设置</string>
     <string name="settings_group_telemetry">遥测组件</string>
     <string name="fab_action_count">操作 · %1$d</string>

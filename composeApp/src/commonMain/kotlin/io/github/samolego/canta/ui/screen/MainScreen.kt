@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -176,13 +177,13 @@ fun MainScreen(
 
     var showFiltersMenu by remember { mutableStateOf(false) }
     var showMoreOptionsMenu by remember { mutableStateOf(false) }
-    var selectedAppForInfo by remember { mutableStateOf<AppInfo?>(null) }
+    var selectedAppPackageName by rememberSaveable { mutableStateOf<String?>(null) }
     var lastInspectedApp by remember { mutableStateOf<AppInfo?>(null) }
 
     val inspectedApp by remember(appListViewModel) {
         derivedStateOf {
-            selectedAppForInfo?.let { sel ->
-                appListViewModel.apps.firstOrNull { it.packageName == sel.packageName } ?: sel
+            selectedAppPackageName?.let { pkg ->
+                appListViewModel.apps.firstOrNull { it.packageName == pkg }
             }
         }
     }
@@ -209,7 +210,7 @@ fun MainScreen(
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.drop(1).collect {
             appListViewModel.selectedFilter = Filter.any
-            selectedAppForInfo = null
+            selectedAppPackageName = null
             if (!currentPresetEditMode) {
                 appListViewModel.selectedApps.clear()
             }
@@ -278,7 +279,7 @@ fun MainScreen(
                 onCancel = { inspectorBackProgress = 0f },
                 onBack = {
                     inspectorBackProgress = 0f
-                    selectedAppForInfo = null
+                    selectedAppPackageName = null
                 },
             )
 
@@ -402,7 +403,7 @@ fun MainScreen(
                         inspectedPackageName = if (useSplitInspector) inspectedApp?.packageName else null,
                         gridState = gridStates[page],
                         isPullRefreshing = isPullRefreshing,
-                        onAppClick = { selectedAppForInfo = it },
+                        onAppClick = { selectedAppPackageName = it.packageName },
                     )
                 }
             }
@@ -844,7 +845,7 @@ fun MainScreen(
                         backdrop = activeBackdrop,
                         surfaceAlpha = inspectorAlpha,
                         layerTransform = inspectorLayerTransform,
-                        onClose = { selectedAppForInfo = null },
+                        onClose = { selectedAppPackageName = null },
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .statusBarsPadding()
@@ -883,7 +884,7 @@ fun MainScreen(
                     appInfo = modalApp,
                     platform = platform,
                     handler = handler,
-                    onDismiss = { selectedAppForInfo = null },
+                    onDismiss = { selectedAppPackageName = null },
                     icon = appListViewModel.iconFor(modalApp),
                 )
             }

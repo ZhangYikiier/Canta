@@ -220,6 +220,9 @@ object TelemetryCatalog {
     val byFamily: Map<TelemetryVendorFamily, List<TelemetryComponent>> =
         all.groupBy { it.family }
 
+    val byPackage: Map<String, TelemetryComponent> =
+        all.associateBy { it.packageName }
+
     val packageNames: Set<String> =
         all.mapTo(HashSet(all.size)) { it.packageName }
 

@@ -21,7 +21,6 @@ import io.github.samolego.canta.packages.PackageOperations
 import io.github.samolego.canta.packages.canResetToFactory
 import io.github.samolego.canta.packages.getAllPackages
 import io.github.samolego.canta.packages.getInfoForPackage
-import io.github.samolego.canta.packages.inDisplayOrder
 import io.github.samolego.canta.packages.loadIconBitmap
 import io.github.samolego.canta.packages.readSafely
 import io.github.samolego.canta.packages.toPackageDetails
@@ -34,12 +33,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
@@ -325,7 +324,7 @@ class AndroidCantaHandler(
         packageName: String,
         record: RootDumpsysParser.DumpsysPackageRecord,
     ): PackageDetails {
-        val telemetryLabel = TelemetryCatalog.all.firstOrNull { it.packageName == packageName }?.displayName
+        val telemetryLabel = TelemetryCatalog.byPackage[packageName]?.displayName
         val label = telemetryLabel
             ?: runCatching {
                 packageManager.getInfoForPackage(packageName)?.applicationInfo?.loadLabel(packageManager)?.toString()
@@ -389,36 +388,10 @@ class AndroidCantaHandler(
             ?.let { packageManager.loadIconBitmap(it, iconSizePx)?.asImageBitmap() }
     }
 
-    /**
-     * Renders icons in parallel but emits them in display order, so the list
-     * fills in top-down while the rest are still rendering.
-     */
-    override fun loadIcons(): Flow<Pair<String, ImageBitmap>> = loadIcons(emptySet())
+    /** Unused on Android because [supportsOnDemandIcons] is enabled. */
+    override fun loadIcons(): Flow<Pair<String, ImageBitmap>> = emptyFlow()
 
-    override fun loadIcons(skipPackages: Set<String>): Flow<Pair<String, ImageBitmap>> = flow {
-        val sizePx = iconSizePx
-        val allPackages = withContext(packageDispatcher) {
-            packageManager.getAllPackages()
-                .mapNotNull { info ->
-                    val appInfo = info.applicationInfo ?: return@mapNotNull null
-                    readSafely(info) { info.toPackageDetails(packageManager) to appInfo }
-                }
-        }
-        val appInfos = allPackages.associate { (details, appInfo) -> details.packageName to appInfo }
-        coroutineScope {
-            val icons = allPackages.map { it.first }
-                .inDisplayOrder()
-                .filter { it.packageName !in skipPackages }
-                .map { details ->
-                    async(packageDispatcher) {
-                        appInfos[details.packageName]
-                            ?.let { packageManager.loadIconBitmap(it, sizePx) }
-                            ?.let { details.packageName to it.asImageBitmap() }
-                    }
-                }
-            icons.forEach { icon -> icon.await()?.let { emit(it) } }
-        }
-    }
+    override fun loadIcons(skipPackages: Set<String>): Flow<Pair<String, ImageBitmap>> = emptyFlow()
 
     override suspend fun canResetToFactory(packageName: String): Boolean = withContext(Dispatchers.IO) {
         packageManager.getInfoForPackage(packageName)?.applicationInfo?.canResetToFactory == true

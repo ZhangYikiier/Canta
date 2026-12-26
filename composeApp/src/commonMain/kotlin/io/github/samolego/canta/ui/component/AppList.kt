@@ -58,6 +58,7 @@ import io.github.samolego.canta.generated.resources.clear_selected_apps
 import io.github.samolego.canta.generated.resources.loading_apps
 import io.github.samolego.canta.generated.resources.no_apps_found
 import io.github.samolego.canta.generated.resources.num_selected_apps
+import io.github.samolego.canta.generated.resources.pull_to_refresh_hint
 import io.github.samolego.canta.generated.resources.select_all
 import io.github.samolego.canta.generated.resources.selected_apps
 import io.github.samolego.canta.ui.AppsType
@@ -78,6 +79,10 @@ private val FAB_CLEARANCE = 64.dp
 
 /** Narrowest app tile; wider windows get more columns. */
 private val MIN_TILE_WIDTH = 300.dp
+
+/** Shared comparator sorting restricted apps by cleanliness: hidden -> disabled -> suspended. */
+private val RESTRICTED_APP_COMPARATOR: Comparator<AppInfo> =
+    compareBy({ it.restrictionRank }, { it.nameLower })
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -116,7 +121,7 @@ fun AppList(
             val filtered = appListModel.appList.filter(appType::matches)
             if (appType == AppsType.RESTRICTED) {
                 // Strictly sort restricted apps by cleanliness: hidden -> disabled -> suspended.
-                filtered.sortedWith(compareBy({ it.restrictionRank }, { it.nameLower }))
+                filtered.sortedWith(RESTRICTED_APP_COMPARATOR)
             } else {
                 filtered
             }
@@ -126,7 +131,7 @@ fun AppList(
         derivedStateOf {
             val filtered = appListModel.selectedAppsSorted.filter(appType::matches)
             if (appType == AppsType.RESTRICTED) {
-                filtered.sortedWith(compareBy({ it.restrictionRank }, { it.nameLower }))
+                filtered.sortedWith(RESTRICTED_APP_COMPARATOR)
             } else {
                 filtered
             }
@@ -325,6 +330,12 @@ fun AppList(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(stringResource(Res.string.no_apps_found))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(Res.string.pull_to_refresh_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

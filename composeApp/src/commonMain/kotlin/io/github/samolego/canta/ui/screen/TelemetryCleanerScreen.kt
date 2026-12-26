@@ -66,8 +66,10 @@ import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateSet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -234,7 +236,12 @@ fun TelemetryCleanerScreen(
     }
 
     var showAllVendors by rememberSaveable { mutableStateOf(detectedFamily == null) }
-    val selectedPackages = remember { mutableStateSetOf<String>() }
+    val selectedPackages = rememberSaveable(
+        saver = listSaver<SnapshotStateSet<String>, String>(
+            save = { it.toList() },
+            restore = { mutableStateSetOf<String>().apply { addAll(it) } },
+        ),
+    ) { mutableStateSetOf() }
     val expandedPackages = remember { mutableStateMapOf<String, Boolean>() }
     var inspectedApp by remember { mutableStateOf<AppInfo?>(null) }
     var activeDialog by remember { mutableStateOf<TelemetryDialog?>(null) }
@@ -242,7 +249,9 @@ fun TelemetryCleanerScreen(
 
     val appsByPackage by remember(appListViewModel) {
         derivedStateOf {
-            appListViewModel.apps.associateBy { it.packageName }
+            appListViewModel.apps
+                .filter { it.packageName in TelemetryCatalog.packageNames }
+                .associateBy { it.packageName }
         }
     }
 
@@ -398,7 +407,6 @@ fun TelemetryCleanerScreen(
     val filteredMatchedLabel = stringResource(Res.string.telemetry_filter_matched)
     val filteredAllLabel = stringResource(Res.string.telemetry_filter_all)
 
-    var isTwoColumnLayout by remember { mutableStateOf(false) }
     val pullRefreshState = rememberPullToRefreshState()
     var isPullRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(appListViewModel.isLoading) {
@@ -406,18 +414,18 @@ fun TelemetryCleanerScreen(
             isPullRefreshing = false
         }
     }
-    val showPortraitPullRefreshSpinner = !isTwoColumnLayout && appListViewModel.isLoading && isPullRefreshing
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
-        Box(modifier = Modifier.fillMaxSize().background(pageBg)) {
-            BoxWithConstraints(
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
+            val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
+            val showPortraitPullRefreshSpinner = !isTwoColumn && appListViewModel.isLoading && isPullRefreshing
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(pageBg)
                     .then(if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier),
             ) {
-                val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
-                LaunchedEffect(isTwoColumn) { isTwoColumnLayout = isTwoColumn }
 
                 val overviewCard: @Composable (Dp) -> Unit = { horizontalPadding ->
                     val cardShape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
@@ -504,63 +512,11 @@ fun TelemetryCleanerScreen(
                                 isDark = isDark,
                             )
 
-                            if (isTwoColumn && (activePackages.isNotEmpty() || selectedPackages.isNotEmpty())) {
-                                @OptIn(ExperimentalLayoutApi::class)
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    if (activePackages.isNotEmpty()) {
-                                        LiquidDialogButton(
-                                            text = stringResource(Res.string.telemetry_select_active),
-                                            icon = CantaIcons.CheckCircle,
-                                            tone = LiquidButtonTone.Primary,
-                                            height = 36.dp,
-                                            horizontalPadding = 14.dp,
-                                            backdrop = null,
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                selectedPackages.addAll(activePackages)
-                                            },
-                                        )
-                                    }
-                                    if (selectedPackages.isNotEmpty()) {
-                                        LiquidDialogButton(
-                                            text = stringResource(Res.string.telemetry_clear_selection),
-                                            icon = CantaIcons.Clear,
-                                            tone = LiquidButtonTone.Neutral,
-                                            height = 36.dp,
-                                            horizontalPadding = 14.dp,
-                                            backdrop = null,
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                selectedPackages.clear()
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-
                             Text(
                                 text = stringResource(Res.string.telemetry_bypass_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-
-                            if (isTwoColumn && selectedPackages.isNotEmpty()) {
-                                LiquidDialogButton(
-                                    text = stringResource(
-                                        if (allSelectedUninstalled) Res.string.telemetry_action_restore
-                                        else Res.string.telemetry_action_manage,
-                                        selectedPackages.size,
-                                    ),
-                                    icon = if (allSelectedUninstalled) CantaIcons.Restore else CantaIcons.Bolt,
-                                    tone = if (allSelectedUninstalled) LiquidButtonTone.Primary else LiquidButtonTone.Destructive,
-                                    backdrop = null,
-                                    onClick = triggerPrimaryAction,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
 
                             Text(
                                 text = stringResource(Res.string.telemetry_source_hint),
@@ -568,7 +524,7 @@ fun TelemetryCleanerScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                             )
 
-                            if (!isTwoColumn && (activePackages.isNotEmpty() || selectedPackages.isNotEmpty())) {
+                            if (activePackages.isNotEmpty() || selectedPackages.isNotEmpty()) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -761,27 +717,15 @@ fun TelemetryCleanerScreen(
 
             }
 
-            // Portrait floating action bar rendered outside layerBackdrop for live Liquid Glass refraction.
-            if (!isTwoColumnLayout && selectedPackages.isNotEmpty()) {
-                Row(
+            // Portrait floating action button anchored at bottom-right outside layerBackdrop.
+            if (!isTwoColumn && selectedPackages.isNotEmpty()) {
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
+                        .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
                         .horizontalSafeDrawingPadding()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(end = 16.dp, bottom = 16.dp),
                 ) {
-                    LiquidDialogButton(
-                        text = stringResource(Res.string.telemetry_clear_selection),
-                        icon = CantaIcons.Clear,
-                        tone = LiquidButtonTone.Neutral,
-                        backdrop = activeBackdrop,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            selectedPackages.clear()
-                        },
-                    )
                     LiquidDialogButton(
                         text = stringResource(
                             if (allSelectedUninstalled) Res.string.telemetry_action_restore
@@ -790,6 +734,8 @@ fun TelemetryCleanerScreen(
                         ),
                         icon = if (allSelectedUninstalled) CantaIcons.Restore else CantaIcons.Bolt,
                         tone = if (allSelectedUninstalled) LiquidButtonTone.Primary else LiquidButtonTone.Destructive,
+                        height = 46.dp,
+                        horizontalPadding = 18.dp,
                         backdrop = activeBackdrop,
                         onClick = triggerPrimaryAction,
                     )
@@ -806,7 +752,7 @@ fun TelemetryCleanerScreen(
                     .fillMaxWidth()
                     .height(statusBarTop + 76.dp),
             )
-            if (!isTwoColumnLayout && !isExpressive) {
+            if (!isTwoColumn && !isExpressive) {
                 LiquidPullToRefreshIndicator(
                     state = pullRefreshState,
                     isRefreshing = showPortraitPullRefreshSpinner,
@@ -828,19 +774,39 @@ fun TelemetryCleanerScreen(
                 backdrop = activeBackdrop,
                 modifier = Modifier.align(Alignment.TopCenter),
                 actions = {
-                    if (isTwoColumnLayout) {
-                        TelemetryLandscapeRefreshButton(
-                            isRefreshing = appListViewModel.isLoading,
-                            isExpressive = isExpressive,
-                            isDark = isDark,
-                            backdrop = activeBackdrop,
-                            onClick = {
-                                if (!appListViewModel.isLoading) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    appListViewModel.loadApps()
-                                }
-                            },
-                        )
+                    if (isTwoColumn) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (selectedPackages.isNotEmpty()) {
+                                LiquidDialogButton(
+                                    text = stringResource(
+                                        if (allSelectedUninstalled) Res.string.telemetry_action_restore
+                                        else Res.string.telemetry_action_manage,
+                                        selectedPackages.size,
+                                    ),
+                                    icon = if (allSelectedUninstalled) CantaIcons.Restore else CantaIcons.Bolt,
+                                    tone = if (allSelectedUninstalled) LiquidButtonTone.Primary else LiquidButtonTone.Destructive,
+                                    height = if (isExpressive) 44.dp else 48.dp,
+                                    horizontalPadding = 16.dp,
+                                    backdrop = activeBackdrop,
+                                    onClick = triggerPrimaryAction,
+                                )
+                            }
+                            TelemetryLandscapeRefreshButton(
+                                isRefreshing = appListViewModel.isLoading,
+                                isExpressive = isExpressive,
+                                isDark = isDark,
+                                backdrop = activeBackdrop,
+                                onClick = {
+                                    if (!appListViewModel.isLoading) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        appListViewModel.loadApps()
+                                    }
+                                },
+                            )
+                        }
                     }
                 },
             )

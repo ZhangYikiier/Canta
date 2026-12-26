@@ -1,5 +1,6 @@
 package io.github.samolego.canta
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
 import android.graphics.Color
@@ -48,6 +49,15 @@ class MainActivity : FragmentActivity() {
         disableBarContrastEnforcement()
         super.onCreate(savedInstanceState)
 
+        // Prevent launcher from stacking a second root Activity on top of an existing task.
+        if (!isTaskRoot &&
+            intent?.action == Intent.ACTION_MAIN &&
+            intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        ) {
+            finish()
+            return
+        }
+
         app.platform.attachActivity(this)
         maybeRequestGetInstalledAppsPermission()
 
@@ -70,6 +80,7 @@ class MainActivity : FragmentActivity() {
                     )
                     disableBarContrastEnforcement()
                 },
+                appViewModelStoreOwner = app,
             )
         }
     }
@@ -130,7 +141,7 @@ class MainActivity : FragmentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         app.platform.detachActivity(this)
-        if (!isChangingConfigurations) {
+        if (isFinishing && !isChangingConfigurations) {
             LogUtils.clear()
         }
     }
