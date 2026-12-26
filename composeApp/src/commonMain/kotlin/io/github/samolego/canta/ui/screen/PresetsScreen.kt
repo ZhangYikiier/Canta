@@ -181,6 +181,7 @@ import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.theme.modeStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
+import io.github.samolego.canta.util.buildPinyinSortKey
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -994,7 +995,12 @@ private fun PresetOverviewDialog(
     val overviewListState = rememberLazyGridState()
     val appsByPackage = remember(allApps) { allApps.associateBy { it.packageName } }
     val sortedPackages = remember(preset.apps, appsByPackage) {
-        preset.apps.sortedBy { pkg -> (appsByPackage[pkg]?.name ?: pkg).lowercase() }
+        preset.apps.sortedWith(
+            compareBy(
+                { buildPinyinSortKey(appsByPackage[it]?.name ?: it) },
+                { (appsByPackage[it]?.name ?: it).lowercase() },
+            ),
+        )
     }
 
     var searchActive by rememberSaveable(preset.uuid) { mutableStateOf(false) }

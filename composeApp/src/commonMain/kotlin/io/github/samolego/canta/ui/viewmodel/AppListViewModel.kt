@@ -53,6 +53,8 @@ class AppListViewModel(
         private const val MAX_CACHED_ICONS = 100
         private const val UAD_CREDIT =
             "Universal Debloater Alliance (https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation)"
+        private val APP_NAME_COMPARATOR: Comparator<AppInfo> =
+            compareBy({ it.sortKey }, { it.nameLower }, { it.packageNameLower })
     }
 
     private val _apps = mutableStateListOf<AppInfo>()
@@ -79,7 +81,7 @@ class AppListViewModel(
 
     private val sortedList by derivedStateOf {
         _apps.filter { selectedFilter.shouldShow(it) }
-            .sortedWith(compareBy { it.nameLower })
+            .sortedWith(APP_NAME_COMPARATOR)
     }
 
     /** The apps matching the search query and filters. */

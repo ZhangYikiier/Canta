@@ -82,6 +82,7 @@ import io.github.samolego.canta.generated.resources.preset_edit_added
 import io.github.samolego.canta.generated.resources.preset_edit_removed
 import io.github.samolego.canta.generated.resources.preset_edit_total
 import io.github.samolego.canta.ui.AppsType
+import io.github.samolego.canta.ui.component.AlphabetFastScroller
 import io.github.samolego.canta.ui.component.AppList
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.CantaTopBar
@@ -455,6 +456,32 @@ fun MainScreen(
                         ),
                 )
             }
+
+            // Right-edge alphabet fast-scroll rail placed outside layerBackdrop so the glass bubble refracts content cleanly.
+            val currentAppType = AppsType.entries[pagerState.currentPage]
+            val currentTabApps by remember(currentAppType, appListViewModel) {
+                derivedStateOf { appListViewModel.appList.filter(currentAppType::matches) }
+            }
+            val currentHeaderCount by remember(currentAppType, enableSelectAll, appListViewModel) {
+                derivedStateOf {
+                    val showSelectAll = currentAppType == AppsType.RESTRICTED ||
+                        currentAppType == AppsType.UNINSTALLED ||
+                        (enableSelectAll && appListViewModel.selectedFilter.badgeInfo == AppBadgeInfo.RECOMMENDED)
+                    val hasSelected = appListViewModel.selectedAppsSorted.any(currentAppType::matches)
+                    (if (showSelectAll) 1 else 0) + (if (hasSelected) 1 else 0)
+                }
+            }
+            AlphabetFastScroller(
+                apps = currentTabApps,
+                headerItemCount = currentHeaderCount,
+                gridState = gridStates[pagerState.currentPage],
+                backdrop = activeBackdrop,
+                topPadding = topClearance,
+                bottomPadding = bottomClearance,
+                endPadding = inspectorClearance,
+                visible = currentTabApps.isNotEmpty() && !anyOverlayOpen && !appListViewModel.isLoading,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
 
             // Floating draggable Liquid Glass top bar.
             val anyTopMenuOpen = showFiltersMenu || showMoreOptionsMenu

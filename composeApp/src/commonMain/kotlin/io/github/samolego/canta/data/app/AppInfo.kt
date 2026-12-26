@@ -6,6 +6,8 @@ import io.github.samolego.canta.data.bloat.BloatData
 import io.github.samolego.canta.data.preset.PresetAppAction
 import io.github.samolego.canta.packages.PackageDetails
 import io.github.samolego.canta.packages.displayName
+import io.github.samolego.canta.util.AppSortKey
+import io.github.samolego.canta.util.buildPinyinSortKey
 
 /**
  * An app as shown in Canta: what the device reports about the package
@@ -27,6 +29,9 @@ data class AppInfo(
 
     /** Precomputed lowercase label for zero-allocation sorting and search. */
     val nameLower: String by lazy(LazyThreadSafetyMode.NONE) { name.lowercase() }
+
+    /** Precomputed Pinyin + English alphabetical sort key and index section. */
+    val sortKey: AppSortKey by lazy(LazyThreadSafetyMode.NONE) { buildPinyinSortKey(name) }
 
     /** Precomputed lowercase package name for zero-allocation search. */
     val packageNameLower: String by lazy(LazyThreadSafetyMode.NONE) { packageName.lowercase() }

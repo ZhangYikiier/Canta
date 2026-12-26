@@ -47,7 +47,7 @@
     <string name="app_list_permission_hint">若未显示应用，请授予「读取应用列表」权限后下拉刷新</string>
     <string name="open_app_permission_settings">前往授予权限</string>
     <string name="loading_apps">正在加载应用列表</string>
-    <string name="badge_info">“特殊标志”信息</string>
+    <string name="badge_info">特殊标志</string>
     <string name="got_it">明白</string>
     <string name="loading_badges">正在加载特殊标志 ……</string>
     <string name="logs">日志</string>
@@ -312,7 +312,7 @@
     <string name="sponsor_qr_saved">二维码已保存至相册</string>
     <string name="sponsor_qr_save_failed">保存二维码失败</string>
     <string name="sponsor_qr_content_desc">%1$s收款二维码，长按保存图片</string>
-    <string name="telemetry_cleaner_title">遥测组件清理</string>
+    <string name="telemetry_cleaner_title">遥测组件</string>
     <string name="telemetry_cleaner_desc">检测并清理各厂商预装的运营商注册与遥测组件</string>
     <string name="telemetry_carrier_unicom">中国联通</string>
     <string name="telemetry_carrier_telecom">中国电信</string>

@@ -88,10 +88,6 @@ private val FAB_CLEARANCE = 64.dp
 /** Narrowest app tile; wider windows get more columns. */
 private val MIN_TILE_WIDTH = 300.dp
 
-/** Shared comparator sorting restricted apps by cleanliness: hidden -> disabled -> suspended. */
-private val RESTRICTED_APP_COMPARATOR: Comparator<AppInfo> =
-    compareBy({ it.restrictionRank }, { it.nameLower })
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppList(
@@ -126,23 +122,12 @@ fun AppList(
 
     val appList by remember(appType, appListModel) {
         derivedStateOf {
-            val filtered = appListModel.appList.filter(appType::matches)
-            if (appType == AppsType.RESTRICTED) {
-                // Strictly sort restricted apps by cleanliness: hidden -> disabled -> suspended.
-                filtered.sortedWith(RESTRICTED_APP_COMPARATOR)
-            } else {
-                filtered
-            }
+            appListModel.appList.filter(appType::matches)
         }
     }
     val selectedAppList by remember(appType, appListModel) {
         derivedStateOf {
-            val filtered = appListModel.selectedAppsSorted.filter(appType::matches)
-            if (appType == AppsType.RESTRICTED) {
-                filtered.sortedWith(RESTRICTED_APP_COMPARATOR)
-            } else {
-                filtered
-            }
+            appListModel.selectedAppsSorted.filter(appType::matches)
         }
     }
     val allowUnsafeUninstalls by settingsViewModel.allowUnsafeUninstalls.collectAsStateWithLifecycle()
@@ -198,7 +183,7 @@ fun AppList(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 12.dp + safeStart + safeExtraStart,
-                        end = 12.dp + safeEnd + safeExtraEnd,
+                        end = (if (appList.isNotEmpty()) 26.dp else 12.dp) + safeEnd + safeExtraEnd,
                         top = safeTopPadding + 4.dp,
                         bottom = safeBottomPadding,
                     ),
