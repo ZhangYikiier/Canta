@@ -504,7 +504,7 @@ fun TelemetryCleanerScreen(
                                 isDark = isDark,
                             )
 
-                            if (activePackages.isNotEmpty() || selectedPackages.isNotEmpty()) {
+                            if (isTwoColumn && (activePackages.isNotEmpty() || selectedPackages.isNotEmpty())) {
                                 @OptIn(ExperimentalLayoutApi::class)
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -567,6 +567,44 @@ fun TelemetryCleanerScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                             )
+
+                            if (!isTwoColumn && (activePackages.isNotEmpty() || selectedPackages.isNotEmpty())) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    if (activePackages.isNotEmpty()) {
+                                        LiquidDialogButton(
+                                            text = stringResource(Res.string.telemetry_select_active),
+                                            icon = CantaIcons.CheckCircle,
+                                            tone = LiquidButtonTone.Primary,
+                                            height = 38.dp,
+                                            horizontalPadding = 12.dp,
+                                            backdrop = null,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                selectedPackages.addAll(activePackages)
+                                            },
+                                        )
+                                    }
+                                    if (selectedPackages.isNotEmpty()) {
+                                        LiquidDialogButton(
+                                            text = stringResource(Res.string.telemetry_clear_selection),
+                                            icon = CantaIcons.Clear,
+                                            tone = LiquidButtonTone.Neutral,
+                                            height = 38.dp,
+                                            horizontalPadding = 12.dp,
+                                            backdrop = null,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                selectedPackages.clear()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
