@@ -13,18 +13,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -32,6 +37,7 @@ import androidx.compose.ui.util.fastCoerceIn
 import com.kyant.backdrop.RuntimeShader
 import com.kyant.backdrop.asComposeShader
 import com.kyant.backdrop.isRuntimeShaderSupported
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -279,37 +285,40 @@ half4 main(float2 coord) {
         }
     }
 
-    val modifier: Modifier = Modifier.drawWithContent {
-        val progress = pressProgressAnimation.value
-        if (progress > 0f) {
-            val activeShader = shader
-            if (activeShader != null) {
-                if (ambientAlpha > 0f) {
-                    drawRect(Color.White.copy(alpha = ambientAlpha * progress), blendMode = BlendMode.Plus)
-                }
-                if (maxHighlightAlpha > 0f) {
-                    activeShader.apply {
-                        val pos = position(size, startPosition + offset)
-                        setFloatUniform("size", size.width, size.height)
-                        setColorUniform("color", Color.White.copy(alpha = maxHighlightAlpha * progress))
-                        val effectiveRadius = minOf(size.minDimension * radiusScale, maxRadius.toPx()).coerceAtLeast(1f)
-                        setFloatUniform("radius", effectiveRadius)
-                        setFloatUniform(
-                            "position",
-                            pos.x.fastCoerceIn(0f, size.width),
-                            pos.y.fastCoerceIn(0f, size.height),
-                        )
+    val modifier: Modifier = LiquidInteractiveHighlightElement(this)
+
+    internal fun drawHighlight(scope: ContentDrawScope) {
+        with(scope) {
+            val progress = pressProgressAnimation.value
+            if (progress > 0f) {
+                val activeShader = shader
+                if (activeShader != null) {
+                    if (ambientAlpha > 0f) {
+                        drawRect(Color.White.copy(alpha = ambientAlpha * progress), blendMode = BlendMode.Plus)
                     }
-                    drawRect(ShaderBrush(activeShader.asComposeShader()), blendMode = BlendMode.Plus)
-                }
-            } else {
-                val fallbackAlpha = (ambientAlpha + maxHighlightAlpha * 0.70f).coerceAtMost(0.18f)
-                if (fallbackAlpha > 0f) {
-                    drawRect(Color.White.copy(alpha = fallbackAlpha * progress), blendMode = BlendMode.Plus)
+                    if (maxHighlightAlpha > 0f) {
+                        activeShader.apply {
+                            val pos = position(size, startPosition + offset)
+                            setFloatUniform("size", size.width, size.height)
+                            setColorUniform("color", Color.White.copy(alpha = maxHighlightAlpha * progress))
+                            val effectiveRadius = minOf(size.minDimension * radiusScale, maxRadius.toPx()).coerceAtLeast(1f)
+                            setFloatUniform("radius", effectiveRadius)
+                            setFloatUniform(
+                                "position",
+                                pos.x.fastCoerceIn(0f, size.width),
+                                pos.y.fastCoerceIn(0f, size.height),
+                            )
+                        }
+                        drawRect(ShaderBrush(activeShader.asComposeShader()), blendMode = BlendMode.Plus)
+                    }
+                } else {
+                    val fallbackAlpha = (ambientAlpha + maxHighlightAlpha * 0.70f).coerceAtMost(0.18f)
+                    if (fallbackAlpha > 0f) {
+                        drawRect(Color.White.copy(alpha = fallbackAlpha * progress), blendMode = BlendMode.Plus)
+                    }
                 }
             }
         }
-        drawContent()
     }
 
     val gestureModifier: Modifier = Modifier.pointerInput(animationScope) {
@@ -354,5 +363,32 @@ half4 main(float2 coord) {
         ) { change, _ ->
             activeDragOffset = change.position - startPosition
         }
+    }
+}
+
+private data class LiquidInteractiveHighlightElement(
+    val highlight: LiquidInteractiveHighlight,
+) : ModifierNodeElement<LiquidInteractiveHighlightNode>() {
+    override fun create(): LiquidInteractiveHighlightNode =
+        LiquidInteractiveHighlightNode(highlight)
+
+    override fun update(node: LiquidInteractiveHighlightNode) {
+        node.highlight = highlight
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "liquidInteractiveHighlight"
+        properties["highlight"] = highlight
+    }
+}
+
+private class LiquidInteractiveHighlightNode(
+    var highlight: LiquidInteractiveHighlight,
+) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+    override fun ContentDrawScope.draw() {
+        if (!currentValueOf(LocalReducedBlur)) {
+            highlight.drawHighlight(this)
+        }
+        drawContent()
     }
 }
