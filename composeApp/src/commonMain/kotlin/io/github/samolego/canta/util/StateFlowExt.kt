@@ -1,5 +1,6 @@
 package io.github.samolego.canta.util
 
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -13,6 +14,7 @@ import kotlin.concurrent.Volatile
 internal fun <T, R> StateFlow<T>.mapState(transform: (T) -> R): StateFlow<R> =
     MappedStateFlow(this, transform)
 
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
 private class MappedStateFlow<T, R>(
     private val upstream: StateFlow<T>,
     private val transform: (T) -> R,
@@ -83,6 +85,7 @@ internal fun <A, B, R> combineState(
     transform: (A, B) -> R,
 ): StateFlow<R> = CombinedStateFlow(first, second, transform)
 
+@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
 private class CombinedStateFlow<A, B, R>(
     private val first: StateFlow<A>,
     private val second: StateFlow<B>,
