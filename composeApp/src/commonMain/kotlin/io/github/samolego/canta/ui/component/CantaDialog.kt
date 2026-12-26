@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -87,6 +88,7 @@ fun CantaDialog(
     contentPadding: Dp = 24.dp,
     scrollable: Boolean = contentPadding > 0.dp,
     progressiveEdgeBlur: Boolean = scrollable,
+    scrollState: ScrollState = rememberScrollState(),
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -144,8 +146,7 @@ fun CantaDialog(
     val shape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
     val direction = if (backEdge == 0) 1f else -1f
 
-    val scrollState = rememberScrollState()
-    val canScroll by remember { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
+    val canScroll by remember(scrollState) { derivedStateOf { scrollState.maxValue in 1 until Int.MAX_VALUE } }
 
     val cardBody: @Composable ColumnScope.() -> Unit = {
         if (title != null) {
@@ -267,8 +268,8 @@ fun CantaDialog(
                             drawContent()
                         }
                     }
-                    val showTopBlur by remember { derivedStateOf { scrollState.canScrollBackward } }
-                    val showBottomBlur by remember { derivedStateOf { scrollState.canScrollForward } }
+                    val showTopBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollBackward } }
+                    val showBottomBlur by remember(scrollState) { derivedStateOf { scrollState.canScrollForward } }
                     val topEdgeAlpha by animateFloatAsState(
                         targetValue = if (showTopBlur) 1f else 0f,
                         animationSpec = tween(durationMillis = 180),

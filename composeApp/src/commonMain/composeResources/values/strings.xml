@@ -118,6 +118,8 @@
     <string name="proceed_at_own_risk">点击“继续”即表示您已完整阅读并充分理解上述全部风险与免责条款，同意自行承担使用本应用产生的一切后果。</string>
     <string name="never_show_again">不再提示此信息</string>
     <string name="proceed">继续</string>
+    <string name="proceed_countdown">继续 (%1$ds)</string>
+    <string name="disclaimer_scroll_to_bottom_countdown">滑到底部 (%1$ds)</string>
     <string name="select_all">全选</string>
     <string name="select_all_tip">再次点击 %1$d 次以启用全选功能。</string>
     <string name="select_all_enabled">已为“推荐移除”类型启用全选。</string>
