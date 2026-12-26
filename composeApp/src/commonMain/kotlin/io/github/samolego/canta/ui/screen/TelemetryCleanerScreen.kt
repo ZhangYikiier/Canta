@@ -511,10 +511,13 @@ fun TelemetryCleanerScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     if (activePackages.isNotEmpty()) {
-                                        CompactPillButton(
+                                        LiquidDialogButton(
                                             text = stringResource(Res.string.telemetry_select_active),
-                                            isExpressive = isExpressive,
-                                            isDark = isDark,
+                                            icon = CantaIcons.CheckCircle,
+                                            tone = LiquidButtonTone.Primary,
+                                            height = 36.dp,
+                                            horizontalPadding = 14.dp,
+                                            backdrop = null,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 selectedPackages.addAll(activePackages)
@@ -522,10 +525,13 @@ fun TelemetryCleanerScreen(
                                         )
                                     }
                                     if (selectedPackages.isNotEmpty()) {
-                                        CompactPillButton(
+                                        LiquidDialogButton(
                                             text = stringResource(Res.string.telemetry_clear_selection),
-                                            isExpressive = isExpressive,
-                                            isDark = isDark,
+                                            icon = CantaIcons.Clear,
+                                            tone = LiquidButtonTone.Neutral,
+                                            height = 36.dp,
+                                            horizontalPadding = 14.dp,
+                                            backdrop = null,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 selectedPackages.clear()
@@ -1246,38 +1252,5 @@ private fun TelemetryLandscapeRefreshButton(
             iconRotation = rotation.value,
             onClick = handleClick,
         )
-    }
-}
-
-@Composable
-private fun CompactPillButton(
-    text: String,
-    isExpressive: Boolean,
-    isDark: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = CAPSULE_SHAPE,
-        color = if (isExpressive) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            Color(0xFF787880).copy(alpha = if (isDark) 0.24f else 0.12f)
-        },
-        modifier = Modifier
-            .clip(CAPSULE_SHAPE)
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (isExpressive) FontWeight.Bold else FontWeight.Medium,
-                color = if (isExpressive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-            )
-        }
     }
 }
