@@ -282,7 +282,7 @@ fun OpenSourceLicensesScreen(
                                 .fillMaxHeight()
                                 .verticalScroll(leftScrollState)
                                 .padding(
-                                    top = statusBarTop + 52.dp,
+                                    top = statusBarTop + 60.dp,
                                     bottom = navBottom + 24.dp,
                                 ),
                         ) {
@@ -299,7 +299,7 @@ fun OpenSourceLicensesScreen(
                                 .fillMaxHeight()
                                 .verticalScroll(scrollState)
                                 .padding(
-                                    top = statusBarTop + 52.dp,
+                                    top = statusBarTop + 60.dp,
                                     bottom = navBottom + 24.dp,
                                 ),
                         ) {

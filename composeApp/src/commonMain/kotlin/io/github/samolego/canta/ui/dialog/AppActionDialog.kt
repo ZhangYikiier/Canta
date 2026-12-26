@@ -268,10 +268,16 @@ private fun ActionOptionRow(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (available) 1f else 0.65f)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .then(
+                if (scale != 1f) {
+                    Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

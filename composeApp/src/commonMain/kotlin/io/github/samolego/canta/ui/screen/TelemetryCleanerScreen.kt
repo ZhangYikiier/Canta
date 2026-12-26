@@ -61,6 +61,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
@@ -134,6 +135,7 @@ import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LiquidGlassFab
 import io.github.samolego.canta.ui.component.LiquidPullToRefreshIndicator
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
+import io.github.samolego.canta.ui.component.PlatformPredictiveBackHandler
 import io.github.samolego.canta.ui.component.ProgressiveEdgeBlur
 import io.github.samolego.canta.ui.component.SaltGroupDivider
 import io.github.samolego.canta.ui.component.SaltRoundedGroup
@@ -438,6 +440,21 @@ fun TelemetryCleanerScreen(
     val displayActionCount = if (selectedPackages.isNotEmpty()) selectedPackages.size else lastActionCount
     val showReinstallAction = if (selectedPackages.isNotEmpty()) allSelectedUninstalled else lastWasReinstall
 
+    var selectionBackProgress by remember { mutableFloatStateOf(0f) }
+    var selectionBackEdge by remember { mutableIntStateOf(0) }
+    PlatformPredictiveBackHandler(
+        enabled = selectedPackages.isNotEmpty() && !appListViewModel.isOperating && inspectedApp == null && activeDialog == null,
+        onProgress = { progress, edge ->
+            selectionBackProgress = progress
+            selectionBackEdge = edge
+        },
+        onCancel = { selectionBackProgress = 0f },
+        onBack = {
+            selectionBackProgress = 0f
+            selectedPackages.clear()
+        },
+    )
+
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
             val isTwoColumn = maxWidth > maxHeight && maxWidth >= 640.dp
@@ -670,7 +687,7 @@ fun TelemetryCleanerScreen(
                                 .fillMaxHeight()
                                 .verticalScroll(leftScrollState)
                                 .padding(
-                                    top = statusBarTop + 52.dp,
+                                    top = statusBarTop + 60.dp,
                                     bottom = navBottom + 24.dp,
                                 ),
                         ) {
@@ -687,7 +704,7 @@ fun TelemetryCleanerScreen(
                                 .fillMaxHeight()
                                 .verticalScroll(scrollState)
                                 .padding(
-                                    top = statusBarTop + 52.dp,
+                                    top = statusBarTop + 60.dp,
                                     bottom = navBottom + 24.dp,
                                 ),
                         ) {
@@ -783,6 +800,8 @@ fun TelemetryCleanerScreen(
                             MaterialTheme.colorScheme.onErrorContainer
                         },
                         backdrop = activeBackdrop,
+                        predictiveBackProgress = selectionBackProgress,
+                        swipeEdge = selectionBackEdge,
                         surfaceAlpha = actionPillProgress,
                         onClick = triggerPrimaryAction,
                     )
@@ -852,6 +871,8 @@ fun TelemetryCleanerScreen(
                                         MaterialTheme.colorScheme.onErrorContainer
                                     },
                                     backdrop = activeBackdrop,
+                                    predictiveBackProgress = selectionBackProgress,
+                                    swipeEdge = selectionBackEdge,
                                     surfaceAlpha = actionPillProgress,
                                     height = if (isExpressive) 44.dp else 48.dp,
                                     horizontalPadding = 16.dp,

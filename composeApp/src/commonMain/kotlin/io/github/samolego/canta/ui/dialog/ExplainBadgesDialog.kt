@@ -2,7 +2,6 @@ package io.github.samolego.canta.ui.dialog
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,9 +75,30 @@ fun ExplainBadgesDialog(
             val useTwoColumns = maxWidth >= 480.dp
             val entries = AppBadgeInfo.entries
 
+            val badgeCard: @Composable (AppBadgeInfo, Modifier) -> Unit = { badgeInfo, cardModifier ->
+                Surface(
+                    modifier = cardModifier,
+                    shape = cardShape,
+                    color = cardColor,
+                    border = cardBorder,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        AppBadge(type = badgeInfo)
+                        Text(
+                            text = badgeInfo.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = if (useTwoColumns) Arrangement.spacedBy(10.dp) else Arrangement.Top,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (useTwoColumns) {
                     entries.chunked(2).forEach { pair ->
@@ -87,24 +107,7 @@ fun ExplainBadgesDialog(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             pair.forEach { badgeInfo ->
-                                Surface(
-                                    modifier = Modifier.weight(1f),
-                                    shape = cardShape,
-                                    color = cardColor,
-                                    border = cardBorder,
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        AppBadge(type = badgeInfo)
-                                        Text(
-                                            text = badgeInfo.description,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
+                                badgeCard(badgeInfo, Modifier.weight(1f))
                             }
                             if (pair.size == 1) {
                                 Spacer(modifier = Modifier.weight(1f))
@@ -113,18 +116,7 @@ fun ExplainBadgesDialog(
                     }
                 } else {
                     entries.forEach { badgeInfo ->
-                        Row(
-                            modifier = Modifier
-                                .padding(vertical = 8.dp)
-                                .fillMaxWidth(),
-                        ) {
-                            Box(modifier = Modifier.weight(2f)) { AppBadge(type = badgeInfo) }
-                            Text(
-                                badgeInfo.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(3f),
-                            )
-                        }
+                        badgeCard(badgeInfo, Modifier.fillMaxWidth())
                     }
                 }
             }
