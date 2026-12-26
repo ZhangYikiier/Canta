@@ -45,19 +45,25 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.samolego.canta.CANTA_PACKAGE_NAME
+import io.github.samolego.canta.data.app.Filter
 import io.github.samolego.canta.generated.resources.Res
+import io.github.samolego.canta.generated.resources.app_list_permission_hint
 import io.github.samolego.canta.generated.resources.clear_selected_apps
 import io.github.samolego.canta.generated.resources.loading_apps
 import io.github.samolego.canta.generated.resources.no_apps_found
 import io.github.samolego.canta.generated.resources.num_selected_apps
+import io.github.samolego.canta.generated.resources.open_app_permission_settings
 import io.github.samolego.canta.generated.resources.pull_to_refresh_hint
 import io.github.samolego.canta.generated.resources.select_all
 import io.github.samolego.canta.generated.resources.selected_apps
@@ -68,9 +74,11 @@ import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.app.AppBadgeInfo
 import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.ui.dialog.AppInfoDialog
+import io.github.samolego.canta.ui.icon.CantaIcons
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -316,6 +324,12 @@ fun AppList(
                     }
                 }
             } else {
+                val showAppListPermissionHint =
+                    (appType == AppsType.INSTALLED &&
+                        appListModel.searchQuery.isEmpty() &&
+                        appListModel.selectedFilter == Filter.any) ||
+                        appListModel.apps.none { it.isSystemApp }
+                val scope = rememberCoroutineScope()
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -336,6 +350,26 @@ fun AppList(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (showAppListPermissionHint) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(Res.string.app_list_permission_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 28.dp),
+                        )
+                        if (handler.supportsShizuku) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            LiquidDialogButton(
+                                text = stringResource(Res.string.open_app_permission_settings),
+                                icon = CantaIcons.Settings,
+                                tone = LiquidButtonTone.Primary,
+                                backdrop = null,
+                                onClick = { scope.launch { handler.openAppDetails(CANTA_PACKAGE_NAME) } },
+                            )
+                        }
+                    }
                 }
             }
         }

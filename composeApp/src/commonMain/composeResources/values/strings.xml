@@ -44,6 +44,8 @@
     <string name="only_system">仅显示系统应用</string>
     <string name="no_apps_found">未找到应用</string>
     <string name="pull_to_refresh_hint">下拉可刷新应用列表</string>
+    <string name="app_list_permission_hint">若未显示应用，请授予「读取应用列表」权限后下拉刷新</string>
+    <string name="open_app_permission_settings">前往授予权限</string>
     <string name="loading_apps">正在加载应用列表</string>
     <string name="badge_info">“特殊标志”信息</string>
     <string name="got_it">明白</string>

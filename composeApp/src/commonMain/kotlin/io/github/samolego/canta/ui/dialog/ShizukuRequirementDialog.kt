@@ -51,6 +51,7 @@ import io.github.samolego.canta.generated.resources.root_permission_denied
 import io.github.samolego.canta.generated.resources.root_permission_granted
 import io.github.samolego.canta.generated.resources.root_requirement_description
 import io.github.samolego.canta.generated.resources.root_section_title
+import io.github.samolego.canta.generated.resources.shizuku_mode_title
 import io.github.samolego.canta.generated.resources.shizuku_required
 import io.github.samolego.canta.generated.resources.shizuku_requirement_description
 import io.github.samolego.canta.generated.resources.start_dhizuku_service
@@ -175,6 +176,12 @@ internal fun ShizukuRequirementDialogContent(
         }
         val shizukuColumn: @Composable () -> Unit = {
             Column {
+                Text(
+                    text = stringResource(Res.string.shizuku_mode_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
                 Text(
                     text = stringResource(Res.string.shizuku_requirement_description),
                     style = MaterialTheme.typography.bodyMedium,
