@@ -1233,7 +1233,7 @@ private fun TopBarDraggableActionsPill(
 
         // Layer 2: zhihu-plus-plus concentric 40dp inner capsule backdrop (4dp top/bottom step-in
         // with crisp Highlight.Default rim) for balanced 8dp crystal margins on all 4 sides.
-        if (isDropletActive && backdrop != null) {
+        if (isDropletActive) {
             Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -1290,7 +1290,7 @@ private fun TopBarDraggableActionsPill(
         }
 
         // Layer 3: Unified zhihu-plus-plus liquid glass droplet lens.
-        if (isDropletActive && backdrop != null) {
+        if (isDropletActive) {
             val combinedBackdrop = rememberCombinedBackdrop(backdrop, actionsBackdrop)
             val lensAlpha = (dropletProgress * surfaceAlpha).fastCoerceIn(0f, 1f)
             Box(
