@@ -101,15 +101,22 @@ class MainActivity : FragmentActivity() {
             PackageManager.PERMISSION_GRANTED
 
     private fun maybeRequestGetInstalledAppsPermission() {
-        val supported = isGetInstalledAppsPermissionSupported()
-        val granted = hasGetInstalledAppsPermission()
-        hadGetInstalledAppsPermission = granted
-        if (!supported || granted) return
+        if (hasGetInstalledAppsPermission()) {
+            hadGetInstalledAppsPermission = true
+            return
+        }
+        hadGetInstalledAppsPermission = false
+        if (!isGetInstalledAppsPermissionSupported()) return
         val prefs = getSharedPreferences(PREFS_PERMISSIONS, MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_ASKED_GET_INSTALLED_APPS, false)) {
             prefs.edit { putBoolean(KEY_ASKED_GET_INSTALLED_APPS, true) }
             getInstalledAppsPermissionLauncher.launch(PERMISSION_GET_INSTALLED_APPS)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 
     @Suppress("DEPRECATION")

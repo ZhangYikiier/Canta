@@ -114,4 +114,24 @@ class BloatRepositoryTest {
         repo.clearMemoryCache()
         assertEquals(null, repo.peekCached())
     }
+
+    @Test
+    fun dropsEmptyEntriesDuringParseAndCaching() = runTest {
+        val raw = """
+            {
+              "com.keep": {"description": "Keep me", "removal": "Recommended"},
+              "com.badge_only": {"description": "  ", "removal": "Expert"},
+              "com.empty": {"description": "", "removal": "Unknown"},
+              "com.nulls": {}
+            }
+        """.trimIndent()
+        val server = Server(list = raw)
+        val cache = MemoryStorage()
+
+        val bloat = BloatRepository(server.fetcher, cache, settings()).load()
+
+        assertEquals(setOf("com.keep", "com.badge_only"), bloat.keys)
+        val cachedKeys = Json.parseToJsonElement(cache.content!!.decodeToString()).jsonObject.keys
+        assertEquals(setOf("com.keep", "com.badge_only"), cachedKeys)
+    }
 }

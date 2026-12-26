@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -121,7 +123,12 @@ fun CantaTopBar(
     isLandscape: Boolean = false,
     onTitleDoubleTap: () -> Unit = {},
 ) {
-    var searchActive by remember { mutableStateOf(false) }
+    var searchActive by rememberSaveable { mutableStateOf(appListViewModel.searchQuery.isNotEmpty()) }
+    LaunchedEffect(appListViewModel.searchQuery) {
+        if (appListViewModel.searchQuery.isNotEmpty() && !isLandscape) {
+            searchActive = true
+        }
+    }
     var inlineSearchFocused by remember { mutableStateOf(false) }
     val searchBackProgress = remember { Animatable(0f) }
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
@@ -726,6 +733,15 @@ private fun ExpressiveTopBarContent(
                     .height(barHeight)
                     .pointerInput(onTitleDoubleTap) {
                         detectTapGestures(
+                            onPress = { offset ->
+                                val press = PressInteraction.Press(offset)
+                                titleInteraction.emit(press)
+                                val released = tryAwaitRelease()
+                                titleInteraction.emit(
+                                    if (released) PressInteraction.Release(press)
+                                    else PressInteraction.Cancel(press),
+                                )
+                            },
                             onTap = {},
                             onDoubleTap = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -873,6 +889,15 @@ private fun ExpressiveTopBarContent(
                         .height(barHeight)
                         .pointerInput(onTitleDoubleTap) {
                             detectTapGestures(
+                                onPress = { offset ->
+                                    val press = PressInteraction.Press(offset)
+                                    titleInteraction.emit(press)
+                                    val released = tryAwaitRelease()
+                                    titleInteraction.emit(
+                                        if (released) PressInteraction.Release(press)
+                                        else PressInteraction.Cancel(press),
+                                    )
+                                },
                                 onTap = {},
                                 onDoubleTap = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

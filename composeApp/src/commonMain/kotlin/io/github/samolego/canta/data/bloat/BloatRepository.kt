@@ -180,27 +180,34 @@ private val BloatJson = Json {
     coerceInputValues = true
 }
 
-/** Parses a raw bloat-list JSON string directly into DTOs without building a full DOM tree. */
-private fun parseBloatList(json: String): Map<String, BloatData> =
-    BloatJson.decodeFromString<Map<String, RawBloatEntry>>(json)
-        .mapValues { (_, entry) ->
-            BloatData(
-                description = entry.description,
-                badgeInfo = entry.removal?.let { AppBadgeInfo.byNameIgnoreCaseOrNull(it) },
-            )
+/** Parses a raw bloat-list JSON string directly into DTOs in a single pass, dropping empty entries. */
+private fun parseBloatList(json: String): Map<String, BloatData> {
+    val rawMap = BloatJson.decodeFromString<Map<String, RawBloatEntry>>(json)
+    val result = HashMap<String, BloatData>(rawMap.size)
+    for ((pkg, entry) in rawMap) {
+        val desc = entry.description?.takeIf { it.isNotBlank() }
+        val badge = entry.removal?.let { AppBadgeInfo.byNameIgnoreCaseOrNull(it) }
+        if (desc != null || badge != null) {
+            result[pkg] = BloatData(description = desc, badgeInfo = badge)
         }
+    }
+    return result
+}
 
-/** Serializes only `description` and `removal` fields to shrink on-disk storage and startup parse time. */
+/** Serializes only non-empty `description` and `removal` fields to shrink on-disk storage and startup parse time. */
 private fun serializeCompactBloatList(entries: Map<String, BloatData>): String =
     buildJsonObject {
         entries.forEach { (packageName, data) ->
-            put(
-                packageName,
-                buildJsonObject {
-                    data.description?.let { put("description", it) }
-                    data.badgeInfo?.let { put("removal", it.name) }
-                },
-            )
+            val desc = data.description?.takeIf { it.isNotBlank() }
+            if (desc != null || data.badgeInfo != null) {
+                put(
+                    packageName,
+                    buildJsonObject {
+                        desc?.let { put("description", it) }
+                        data.badgeInfo?.let { put("removal", it.name) }
+                    },
+                )
+            }
         }
     }.toString()
 

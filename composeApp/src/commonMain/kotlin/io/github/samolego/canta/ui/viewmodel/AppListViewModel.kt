@@ -152,6 +152,9 @@ class AppListViewModel(
     fun trimIconCache(keepMax: Int = 24) {
         if (!cantaHandler.supportsOnDemandIcons) return
         val targetSize = keepMax.coerceAtLeast(0)
+        if (targetSize == 0) {
+            missingIconPackages.clear()
+        }
         if (_appIcons.size <= targetSize) return
         Snapshot.withMutableSnapshot {
             while (_appIcons.size > targetSize && iconAccessOrder.isNotEmpty()) {

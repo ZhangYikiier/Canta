@@ -332,12 +332,14 @@ fun AppInspectorPane(
                 targetApp.isSuspended ||
                 targetApp.packageName == CANTA_PACKAGE_NAME
 
+            val inspectorActionBackdrop = if (isExpressive) null else if (canScroll) innerInspectorBackdrop else backdrop
+
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize().then(scrollFadeModifier)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (!isExpressive || canScroll) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
+                            .then(if (canScroll) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
                     ) {
                         Column(
                             modifier = Modifier
@@ -436,7 +438,7 @@ fun AppInspectorPane(
                     icon = CantaIcons.Close,
                     contentDescription = stringResource(Res.string.close),
                     onClick = onClose,
-                    backdrop = if (isExpressive) null else innerInspectorBackdrop,
+                    backdrop = inspectorActionBackdrop,
                     size = 34.dp,
                     iconSize = 18.dp,
                     maxDragOffset = 8.dp,
@@ -459,7 +461,7 @@ fun AppInspectorPane(
                         enabled = selectionEnabled,
                         height = 40.dp,
                         horizontalPadding = 12.dp,
-                        backdrop = if (isExpressive) null else innerInspectorBackdrop,
+                        backdrop = inspectorActionBackdrop,
                         modifier = Modifier.weight(1f),
                         onClick = { onToggleSelect(!isSelected) },
                     )
@@ -470,7 +472,7 @@ fun AppInspectorPane(
                             tone = LiquidButtonTone.Neutral,
                             height = 40.dp,
                             horizontalPadding = 12.dp,
-                            backdrop = if (isExpressive) null else innerInspectorBackdrop,
+                            backdrop = inspectorActionBackdrop,
                             modifier = Modifier.weight(1f),
                             onClick = { scope.launch { handler.openAppDetails(targetApp.packageName) } },
                         )

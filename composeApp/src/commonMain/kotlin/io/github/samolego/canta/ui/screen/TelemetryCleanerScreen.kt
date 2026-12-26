@@ -92,7 +92,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.core.CantaHandler
 import io.github.samolego.canta.core.CantaPlatform
 import io.github.samolego.canta.data.AppUiStyle
-import io.github.samolego.canta.data.app.AppInfo
 import io.github.samolego.canta.data.telemetry.TelemetryCatalog
 import io.github.samolego.canta.data.telemetry.TelemetryComponent
 import io.github.samolego.canta.data.telemetry.TelemetryVendorFamily
@@ -198,6 +197,7 @@ fun TelemetryCleanerScreen(
     rootAuthorized: Boolean,
     onNavigateBack: () -> Unit,
     onOpenSettings: () -> Unit = onNavigateBack,
+    onNavigateToLogs: (() -> Unit)? = null,
 ) {
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -243,7 +243,7 @@ fun TelemetryCleanerScreen(
         ),
     ) { mutableStateSetOf() }
     val expandedPackages = remember { mutableStateMapOf<String, Boolean>() }
-    var inspectedApp by remember { mutableStateOf<AppInfo?>(null) }
+    var inspectedPackageName by rememberSaveable { mutableStateOf<String?>(null) }
     var activeDialog by remember { mutableStateOf<TelemetryDialog?>(null) }
     var afterConnect by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
 
@@ -253,6 +253,9 @@ fun TelemetryCleanerScreen(
                 .filter { it.packageName in TelemetryCatalog.packageNames }
                 .associateBy { it.packageName }
         }
+    }
+    val inspectedApp by remember(appsByPackage) {
+        derivedStateOf { inspectedPackageName?.let { appsByPackage[it] } }
     }
 
     fun statusOf(pkg: String): TelemetryInstallStatus {
@@ -614,7 +617,9 @@ fun TelemetryCleanerScreen(
                                                 }
                                             },
                                             onOpenDetails = {
-                                                appsByPackage[component.packageName]?.let { inspectedApp = it }
+                                                appsByPackage[component.packageName]?.let {
+                                                    inspectedPackageName = it.packageName
+                                                }
                                             },
                                         )
                                         if (index < items.lastIndex) {
@@ -816,7 +821,7 @@ fun TelemetryCleanerScreen(
                     appInfo = info,
                     platform = platform,
                     handler = handler,
-                    onDismiss = { inspectedApp = null },
+                    onDismiss = { inspectedPackageName = null },
                     icon = appListViewModel.iconFor(info),
                 )
             }
@@ -928,6 +933,12 @@ fun TelemetryCleanerScreen(
                         unconfirmedPackages = dialog.unconfirmedPackages,
                         action = dialog.action,
                         failureReasons = dialog.failureReasons,
+                        onViewLogs = onNavigateToLogs?.let { navigate ->
+                            {
+                                activeDialog = null
+                                navigate()
+                            }
+                        },
                         onDismissRequest = { activeDialog = null },
                     )
                 }

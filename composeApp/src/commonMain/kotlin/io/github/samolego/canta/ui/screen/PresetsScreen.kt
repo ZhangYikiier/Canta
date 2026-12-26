@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -223,7 +224,7 @@ fun PresetsScreen(
     var activeMenuPreset by remember { mutableStateOf<CantaPresetData?>(null) }
     var activeMenuAnchor by remember { mutableStateOf(Offset.Zero) }
     var lastMenuPreset by remember { mutableStateOf<CantaPresetData?>(null) }
-    var overviewPresetUuid by remember { mutableStateOf<String?>(null) }
+    var overviewPresetUuid by rememberSaveable { mutableStateOf<String?>(null) }
     var activeDiffReport by remember { mutableStateOf<PresetDiffReport?>(null) }
 
     val presets by presetViewModel.presets.collectAsStateWithLifecycle()
@@ -954,11 +955,11 @@ private fun PresetOverviewDialog(
         preset.apps.sortedBy { pkg -> (appsByPackage[pkg]?.name ?: pkg).lowercase() }
     }
 
-    var searchActive by remember { mutableStateOf(false) }
+    var searchActive by rememberSaveable(preset.uuid) { mutableStateOf(false) }
     val searchBackProgress = remember { Animatable(0f) }
     var searchBackJob by remember { mutableStateOf<Job?>(null) }
     var searchBackEdge by remember { mutableIntStateOf(0) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable(preset.uuid) { mutableStateOf("") }
     val selectedForRemoval = remember(preset.uuid) { mutableStateSetOf<String>() }
     var lastRemoveCount by remember { mutableIntStateOf(0) }
     var showRemoveConfirm by remember { mutableStateOf(false) }

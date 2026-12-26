@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,7 +189,7 @@ private fun CantaNavigation(
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val isMainRoute = currentBackStackEntry?.destination?.route == Screen.Main.route
 
-    var versionTapCounter by remember { mutableIntStateOf(0) }
+    var versionTapCounter by rememberSaveable { mutableIntStateOf(0) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(platform) {
@@ -499,6 +500,9 @@ private fun CantaNavigation(
                         onNavigateBack = { navController.navigateUp() },
                         onOpenSettings = {
                             navController.popBackStack(Screen.Settings.route, inclusive = false)
+                        },
+                        onNavigateToLogs = {
+                            navController.navigate(Screen.Logs.route) { launchSingleTop = true }
                         },
                     )
                 }

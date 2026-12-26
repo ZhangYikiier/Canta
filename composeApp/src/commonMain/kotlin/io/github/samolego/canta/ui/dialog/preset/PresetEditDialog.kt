@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -52,9 +53,9 @@ private fun PresetDialog(
     onDismiss: () -> Unit,
     onConfirm: (name: String, description: String) -> Unit
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var presetDescription by remember { mutableStateOf(initialDescription) }
-    var nameError by remember { mutableStateOf(false) }
+    var name by rememberSaveable(initialName) { mutableStateOf(initialName) }
+    var presetDescription by rememberSaveable(initialDescription) { mutableStateOf(initialDescription) }
+    var nameError by rememberSaveable(initialName) { mutableStateOf(false) }
 
     CantaDialog(
         onDismissRequest = onDismiss,

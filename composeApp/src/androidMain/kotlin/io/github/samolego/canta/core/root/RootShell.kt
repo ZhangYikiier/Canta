@@ -303,7 +303,9 @@ object RootShell {
             exitCode = fallback.first
             output = fallback.second
         }
-        val installed = pm.getInfoForPackage(packageName)?.applicationInfo?.isInstalledForUser == true
+        val afterInfo = pm.getInfoForPackage(packageName)?.applicationInfo
+        val installed = afterInfo?.isInstalledForUser == true ||
+            (afterInfo == null && exitCode == 0 && !hasShellError(output))
         return if (installed) {
             OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
         } else {
@@ -351,7 +353,9 @@ object RootShell {
             output = fallback.second
         }
         val currentEnabled = pm.getInfoForPackage(packageName)?.applicationInfo?.enabled
-        return if (currentEnabled == !disabled) {
+        val ok = currentEnabled == !disabled ||
+            (currentEnabled == null && exitCode == 0 && !hasShellError(output))
+        return if (ok) {
             OperationResult(packageName, success = true, status = PackageInstaller.STATUS_SUCCESS)
         } else {
             OperationResult(

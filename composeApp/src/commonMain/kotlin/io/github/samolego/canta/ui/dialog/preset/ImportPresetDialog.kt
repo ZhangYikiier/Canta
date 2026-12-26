@@ -7,23 +7,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.cancel
 import io.github.samolego.canta.generated.resources.clipboard
@@ -38,11 +36,10 @@ import io.github.samolego.canta.generated.resources.text
 import io.github.samolego.canta.ui.component.CantaDialog
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
+import io.github.samolego.canta.ui.component.SegmentedPillSwitcher
 import io.github.samolego.canta.ui.component.WIDE_DIALOG_WIDTH
+import io.github.samolego.canta.ui.theme.LocalAppUiStyle
 import org.jetbrains.compose.resources.stringResource
-
-/** Fixed height of the import tabs' content, so switching tabs doesn't resize the dialog. */
-private val IMPORT_CONTENT_HEIGHT = 340.dp
 
 @Composable
 fun ImportPresetDialog(
@@ -50,8 +47,13 @@ fun ImportPresetDialog(
     onImportFromClipboard: () -> Unit,
     onImportFromText: (String) -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(ImportSource.CLIPBOARD) }
-    var jsonText by remember { mutableStateOf("") }
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    val selectedTab = ImportSource.entries[selectedTabIndex.coerceIn(0, ImportSource.entries.lastIndex)]
+    var jsonText by rememberSaveable { mutableStateOf("") }
+    val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val clipboardLabel = stringResource(Res.string.clipboard)
+    val textLabel = stringResource(Res.string.text)
 
     CantaDialog(
         onDismissRequest = onDismiss,
@@ -73,43 +75,29 @@ fun ImportPresetDialog(
             }
         },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 200.dp, max = IMPORT_CONTENT_HEIGHT)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = stringResource(Res.string.import_preset_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp)
+                modifier = Modifier.padding(bottom = 14.dp)
             )
 
-            SecondaryTabRow(
-                selectedTabIndex = selectedTab.ordinal,
-                containerColor = Color.Transparent,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Tab(
-                    selected = selectedTab == ImportSource.CLIPBOARD,
-                    onClick = { selectedTab = ImportSource.CLIPBOARD },
-                    text = { Text(stringResource(Res.string.clipboard)) },
-                    icon = { Icon(CantaIcons.ContentPaste, contentDescription = stringResource(Res.string.clipboard)) }
-                )
-                Tab(
-                    selected = selectedTab == ImportSource.TEXT,
-                    onClick = { selectedTab = ImportSource.TEXT },
-                    text = { Text(stringResource(Res.string.text)) },
-                    icon = { Icon(CantaIcons.Download, contentDescription = stringResource(Res.string.text)) }
-                )
-            }
+            SegmentedPillSwitcher(
+                selectedIndex = selectedTab.ordinal,
+                labels = listOf(clipboardLabel, textLabel),
+                onSelect = { selectedTabIndex = it },
+                height = 42.dp,
+                isExpressive = isExpressive,
+                isDark = isDark,
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             when (selectedTab) {
                 ImportSource.CLIPBOARD -> {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text(
                             text = stringResource(Res.string.import_preset_clipboard_description),
@@ -143,7 +131,7 @@ fun ImportPresetDialog(
                             onValueChange = { jsonText = it },
                             placeholder = { Text(stringResource(Res.string.paste_preset_json_here)) },
                             modifier = Modifier.fillMaxWidth(),
-                            minLines = 4,
+                            minLines = 3,
                             maxLines = 6,
                         )
                     }

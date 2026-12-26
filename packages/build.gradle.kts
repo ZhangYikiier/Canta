@@ -18,6 +18,7 @@ kotlin {
         namespace = "io.github.samolego.canta.packages"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
 
         optimization {
             consumerKeepRules.publish = true

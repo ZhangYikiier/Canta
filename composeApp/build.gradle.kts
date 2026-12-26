@@ -139,6 +139,7 @@ kotlin {
         namespace = "io.github.samolego.canta.compose"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
 
         // Package Compose resources into the Android assets.
         androidResources {
@@ -180,6 +181,7 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir(generateBuildInfo.flatMap { it.sourcesDirectory })
+            @Suppress("DEPRECATION")
             dependencies {
                 // api: the app modules only depend on :composeApp for Compose.
                 api(compose.runtime)
@@ -214,11 +216,13 @@ kotlin {
             implementation(libs.dhizuku.api)
             implementation(libs.hiddenapibypass)
         }
+        @Suppress("DEPRECATION")
         named("desktopMain").dependencies {
             implementation(compose.desktop.common)
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.dadb)
         }
+        @Suppress("DEPRECATION")
         named("desktopTest").dependencies {
             // Skia's native library, for tests that decode images.
             implementation(compose.desktop.currentOs)

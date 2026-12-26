@@ -391,8 +391,6 @@ class AndroidCantaHandler(
     /** Unused on Android because [supportsOnDemandIcons] is enabled. */
     override fun loadIcons(): Flow<Pair<String, ImageBitmap>> = emptyFlow()
 
-    override fun loadIcons(skipPackages: Set<String>): Flow<Pair<String, ImageBitmap>> = emptyFlow()
-
     override suspend fun canResetToFactory(packageName: String): Boolean = withContext(Dispatchers.IO) {
         packageManager.getInfoForPackage(packageName)?.applicationInfo?.canResetToFactory == true
     }
@@ -582,6 +580,7 @@ class AndroidCantaHandler(
 
     private fun unfreezeSingle(packageName: String): OperationResult {
         val details = packageManager.getInfoForPackage(packageName)?.toPackageDetails(packageManager)
+            ?: probeCloakedPackages(setOf(packageName))[packageName]
         val rootReady = isRootActive
         val dhizukuReady = isDhizukuUsable()
         val shizukuReady = isShizukuUsable()
@@ -595,7 +594,7 @@ class AndroidCantaHandler(
         } else {
             false to false
         }
-        val isHidden = (packageName in dpmHidden) || rootHidden
+        val isHidden = (details?.hidden == true) || (packageName in dpmHidden) || rootHidden
         val isDisabled = details?.disabled == true
         val isSuspended = (details?.suspended == true) || (packageName in dpmSuspended) || rootSuspended
 

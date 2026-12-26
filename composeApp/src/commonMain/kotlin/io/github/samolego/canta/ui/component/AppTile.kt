@@ -142,10 +142,16 @@ fun AppTile(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.55f)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
+            .then(
+                if (scale != 1f) {
+                    Modifier.graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                } else {
+                    Modifier
+                },
+            ),
         shape = tileShape,
         color = containerColor,
         border = borderStroke,

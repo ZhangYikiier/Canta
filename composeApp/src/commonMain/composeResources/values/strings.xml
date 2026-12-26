@@ -172,8 +172,8 @@
     <string name="preset_apply_diff_summary">检测到 %1$d 项差异 · 已符合 %2$d 个</string>
     <string name="preset_apply_missing_note">另有 %1$d 个应用未在本机安装，已自动忽略。</string>
     <string name="preset_apply_now_count">立即应用 (%1$d)</string>
-    <string name="preset_apply_need_dhizuku">部分应用需要「隐藏」模式，请先激活 Dhizuku。</string>
-    <string name="preset_apply_need_shizuku">部分应用需要「停用」模式，请先激活 Shizuku。</string>
+    <string name="preset_apply_need_dhizuku">部分应用需要「隐藏」模式，请先激活 Dhizuku 或 Root。</string>
+    <string name="preset_apply_need_shizuku">部分应用需要「停用」模式，请先激活 Shizuku 或 Root。</string>
     <string name="preset_apply_success_msg">已成功按预设更新 %1$d 个应用！</string>
     <string name="preset_apply_incomplete_title">应用预设未全部完成</string>
     <string name="preset_delete_error">删除预设失败</string>
