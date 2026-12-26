@@ -6,8 +6,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -84,6 +86,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -100,8 +103,8 @@ import io.github.samolego.canta.generated.resources.action_hide_requires_dhizuku
 import io.github.samolego.canta.generated.resources.auth_required
 import io.github.samolego.canta.generated.resources.auth_required_description
 import io.github.samolego.canta.generated.resources.device_unreachable
-import io.github.samolego.canta.generated.resources.telemetry_action_manage
-import io.github.samolego.canta.generated.resources.telemetry_action_restore
+import io.github.samolego.canta.generated.resources.fab_action_count
+import io.github.samolego.canta.generated.resources.fab_reinstall_count
 import io.github.samolego.canta.generated.resources.telemetry_app_details
 import io.github.samolego.canta.generated.resources.telemetry_bypass_hint
 import io.github.samolego.canta.generated.resources.telemetry_cleaner_title
@@ -125,6 +128,7 @@ import io.github.samolego.canta.ui.AppAction
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.ExpressiveMotion
+import io.github.samolego.canta.ui.component.LiquidActionPill
 import io.github.samolego.canta.ui.component.LiquidButtonTone
 import io.github.samolego.canta.ui.component.LiquidDialogButton
 import io.github.samolego.canta.ui.component.LiquidGlassFab
@@ -418,6 +422,21 @@ fun TelemetryCleanerScreen(
             isPullRefreshing = false
         }
     }
+
+    var lastActionCount by remember { mutableIntStateOf(selectedPackages.size) }
+    var lastWasReinstall by remember { mutableStateOf(allSelectedUninstalled) }
+    if (selectedPackages.isNotEmpty()) {
+        lastActionCount = selectedPackages.size
+        lastWasReinstall = allSelectedUninstalled
+    }
+    val actionPillVisible = selectedPackages.isNotEmpty() || appListViewModel.isOperating
+    val actionPillProgress by animateFloatAsState(
+        targetValue = if (actionPillVisible) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+        label = "telemetryActionPillProgress",
+    )
+    val displayActionCount = if (selectedPackages.isNotEmpty()) selectedPackages.size else lastActionCount
+    val showReinstallAction = if (selectedPackages.isNotEmpty()) allSelectedUninstalled else lastWasReinstall
 
     CompositionLocalProvider(LocalLiquidBackdrop provides activeBackdrop) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(pageBg)) {
@@ -724,26 +743,47 @@ fun TelemetryCleanerScreen(
 
             }
 
-            // Portrait floating action button anchored at bottom-right outside layerBackdrop.
-            if (!isTwoColumn && selectedPackages.isNotEmpty()) {
+            // Portrait floating action pill anchored at bottom-right outside layerBackdrop.
+            if (!isTwoColumn && actionPillProgress > 0.005f) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
                         .horizontalSafeDrawingPadding()
-                        .padding(end = 16.dp, bottom = 16.dp),
+                        .padding(end = 16.dp, bottom = 16.dp)
+                        .graphicsLayer {
+                            val s = lerp(0.86f, 1f, actionPillProgress)
+                            scaleX = s
+                            scaleY = s
+                            translationY = 20.dp.toPx() * (1f - actionPillProgress)
+                        },
                 ) {
-                    LiquidDialogButton(
-                        text = stringResource(
-                            if (allSelectedUninstalled) Res.string.telemetry_action_restore
-                            else Res.string.telemetry_action_manage,
-                            selectedPackages.size,
+                    LiquidActionPill(
+                        label = stringResource(
+                            if (showReinstallAction) Res.string.fab_reinstall_count
+                            else Res.string.fab_action_count,
+                            displayActionCount,
                         ),
-                        icon = if (allSelectedUninstalled) CantaIcons.Restore else CantaIcons.Bolt,
-                        tone = if (allSelectedUninstalled) LiquidButtonTone.Primary else LiquidButtonTone.Destructive,
-                        height = 46.dp,
-                        horizontalPadding = 18.dp,
+                        icon = if (showReinstallAction) {
+                            CantaIcons.InstallMobile
+                        } else if (handler.supportsAppControlModes) {
+                            CantaIcons.Tune
+                        } else {
+                            CantaIcons.Delete
+                        },
+                        isOperating = appListViewModel.isOperating,
+                        tint = if (showReinstallAction) {
+                            MaterialTheme.colorScheme.tertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer
+                        },
+                        contentColor = if (showReinstallAction) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        },
                         backdrop = activeBackdrop,
+                        surfaceAlpha = actionPillProgress,
                         onClick = triggerPrimaryAction,
                     )
                 }
@@ -786,19 +826,41 @@ fun TelemetryCleanerScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (selectedPackages.isNotEmpty()) {
-                                LiquidDialogButton(
-                                    text = stringResource(
-                                        if (allSelectedUninstalled) Res.string.telemetry_action_restore
-                                        else Res.string.telemetry_action_manage,
-                                        selectedPackages.size,
+                            if (actionPillProgress > 0.005f) {
+                                LiquidActionPill(
+                                    label = stringResource(
+                                        if (showReinstallAction) Res.string.fab_reinstall_count
+                                        else Res.string.fab_action_count,
+                                        displayActionCount,
                                     ),
-                                    icon = if (allSelectedUninstalled) CantaIcons.Restore else CantaIcons.Bolt,
-                                    tone = if (allSelectedUninstalled) LiquidButtonTone.Primary else LiquidButtonTone.Destructive,
+                                    icon = if (showReinstallAction) {
+                                        CantaIcons.InstallMobile
+                                    } else if (handler.supportsAppControlModes) {
+                                        CantaIcons.Tune
+                                    } else {
+                                        CantaIcons.Delete
+                                    },
+                                    isOperating = appListViewModel.isOperating,
+                                    tint = if (showReinstallAction) {
+                                        MaterialTheme.colorScheme.tertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.errorContainer
+                                    },
+                                    contentColor = if (showReinstallAction) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    },
+                                    backdrop = activeBackdrop,
+                                    surfaceAlpha = actionPillProgress,
                                     height = if (isExpressive) 44.dp else 48.dp,
                                     horizontalPadding = 16.dp,
-                                    backdrop = activeBackdrop,
                                     onClick = triggerPrimaryAction,
+                                    modifier = Modifier.graphicsLayer {
+                                        val s = lerp(0.86f, 1f, actionPillProgress)
+                                        scaleX = s
+                                        scaleY = s
+                                    },
                                 )
                             }
                             TelemetryLandscapeRefreshButton(
@@ -1030,24 +1092,13 @@ private fun TelemetryComponentRow(
                                 shape = CAPSULE_SHAPE,
                                 color = Color(0xFFF59E0B).copy(alpha = if (isDark) 0.22f else 0.14f),
                             ) {
-                                Row(
+                                Text(
+                                    text = stringResource(Res.string.telemetry_rom_protected),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = CantaIcons.Warning,
-                                        contentDescription = null,
-                                        tint = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(Res.string.telemetry_rom_protected),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
-                                    )
-                                }
+                                )
                             }
                         }
                     }

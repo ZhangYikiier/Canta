@@ -292,11 +292,11 @@
     <string name="about_disclaimer">免责声明</string>
     <string name="about_disclaimer_desc">查看使用风险提示与责任说明</string>
     <string name="about_disclaimer_footer">继续使用本应用即表示您已完整阅读并充分理解上述全部风险与免责条款，同意自行承担由此产生的一切后果。</string>
-    <string name="about_open_source">开源软件声明</string>
+    <string name="about_open_source">开源声明</string>
     <string name="about_open_source_desc">查看项目许可证与第三方开源组件</string>
     <string name="about_sponsor">赞助</string>
     <string name="about_sponsor_desc">CantaNeo永久免费，欢迎扫码支持</string>
-    <string name="open_source_title">开源软件声明</string>
+    <string name="open_source_title">开源声明</string>
     <string name="open_source_project_license_title">CantaNeo 开源许可</string>
     <string name="open_source_project_license_body">CantaNeo 基于 GNU Lesser General Public License v3.0 (LGPL-3.0) 协议开源，欢迎查阅源码、反馈问题或提交贡献。</string>
     <string name="open_source_third_party_section">第三方开源项目与致谢</string>
@@ -361,8 +361,6 @@
     <string name="telemetry_select_active">全选运行中</string>
     <string name="telemetry_clear_selection">清空勾选</string>
     <string name="telemetry_rescan">重新扫描</string>
-    <string name="telemetry_action_manage">操作 · %1$d</string>
-    <string name="telemetry_action_restore">恢复 · %1$d</string>
     <string name="telemetry_app_details">查看应用信息</string>
     <string name="telemetry_source_hint">检查清单参考 Eynnzerr/TelemetryCleaner（MIT）</string>
 </resources>
