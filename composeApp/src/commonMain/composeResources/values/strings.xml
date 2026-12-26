@@ -250,6 +250,8 @@
     <string name="ui_style_title">界面风格</string>
     <string name="ui_style_liquid_glass">Liquid Glass</string>
     <string name="ui_style_material_expressive">Material 3 Expressive</string>
+    <string name="predictive_back_title">预测性返回动画</string>
+    <string name="predictive_back_description">滑动返回时实时预览页面、菜单与弹窗的缩放退场动效，关闭后改为传统返回</string>
     <string name="root_mode_title">Root 模式</string>
     <string name="root_status_active">已激活 — 优先使用 Root (su) 权限执行卸载、隐藏、停用与暂停</string>
     <string name="root_status_available">已检测到 su — 开启后将请求 Root 授权，无需 Shizuku / Dhizuku</string>

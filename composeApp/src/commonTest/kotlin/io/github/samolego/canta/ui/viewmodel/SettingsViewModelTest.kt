@@ -151,4 +151,23 @@ class SettingsViewModelTest {
         reopenedSettings.dhizukuModeEnabledFlow.first { it }
         assertEquals(true, reopened.dhizukuModeEnabled.value)
     }
+
+    @Test
+    fun predictiveBackEnabledDefaultsTrueAndPersists() = runTest {
+        val storage = MemoryStorage()
+        val settings = CantaSettings(storage)
+        val viewModel = SettingsViewModel(settings)
+        assertEquals(true, viewModel.predictiveBackEnabled.value)
+
+        viewModel.savePredictiveBackEnabled(false)
+        settings.predictiveBackEnabledFlow.first { !it }
+
+        val reopenedSettings = CantaSettings(storage)
+        val reopened = SettingsViewModel(reopenedSettings)
+        assertEquals(false, reopened.predictiveBackEnabled.value)
+
+        reopened.savePredictiveBackEnabled(true)
+        reopenedSettings.predictiveBackEnabledFlow.first { it }
+        assertEquals(true, reopened.predictiveBackEnabled.value)
+    }
 }

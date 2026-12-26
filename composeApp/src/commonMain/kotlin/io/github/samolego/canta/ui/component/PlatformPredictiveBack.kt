@@ -14,3 +14,10 @@ expect fun PlatformPredictiveBackHandler(
     onCancel: () -> Unit,
     onBack: () -> Unit,
 )
+
+/** Standard non-predictive back handler used when predictive back animations are disabled. */
+@Composable
+expect fun PlatformBackHandler(
+    enabled: Boolean = true,
+    onBack: () -> Unit,
+)

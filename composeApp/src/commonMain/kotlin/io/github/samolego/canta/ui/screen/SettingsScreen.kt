@@ -86,6 +86,8 @@ import io.github.samolego.canta.generated.resources.dhizuku_status_disabled
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_authorized
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_available
 import io.github.samolego.canta.generated.resources.dhizuku_status_not_running
+import io.github.samolego.canta.generated.resources.predictive_back_description
+import io.github.samolego.canta.generated.resources.predictive_back_title
 import io.github.samolego.canta.generated.resources.require_auth_setting
 import io.github.samolego.canta.generated.resources.require_auth_setting_desc
 import io.github.samolego.canta.generated.resources.root_mode_title
@@ -163,6 +165,7 @@ fun SettingsScreen(
     val authEnabled by settingsViewModel.authEnabled.collectAsStateWithLifecycle()
     val themeMode by settingsViewModel.themeMode.collectAsStateWithLifecycle()
     val uiStyle by settingsViewModel.uiStyle.collectAsStateWithLifecycle()
+    val predictiveBackEnabled by settingsViewModel.predictiveBackEnabled.collectAsStateWithLifecycle()
     val rootModeEnabled by settingsViewModel.rootModeEnabled.collectAsStateWithLifecycle()
     val shizukuModeEnabled by settingsViewModel.shizukuModeEnabled.collectAsStateWithLifecycle()
     val dhizukuModeEnabled by settingsViewModel.dhizukuModeEnabled.collectAsStateWithLifecycle()
@@ -353,6 +356,16 @@ fun SettingsScreen(
                                 themeMenuAnchor = anchor
                                 showThemeMenu = true
                             },
+                        )
+                        SaltGroupDivider()
+                        SwitchSettingsItem(
+                            title = stringResource(Res.string.predictive_back_title),
+                            description = stringResource(Res.string.predictive_back_description),
+                            icon = CantaIcons.ArrowBack,
+                            iconTint = Color(0xFF14B8A6),
+                            position = SettingRowPosition.MIDDLE,
+                            checked = predictiveBackEnabled,
+                            onCheckedChange = settingsViewModel::savePredictiveBackEnabled,
                         )
                         SaltGroupDivider()
                         SwitchSettingsItem(

@@ -16,6 +16,9 @@ val LocalAppUiStyle = staticCompositionLocalOf { AppUiStyle.LIQUID_GLASS }
 /** True when real-time blur/refraction should be downgraded (e.g. system Battery Saver). */
 val LocalReducedBlur = staticCompositionLocalOf { false }
 
+/** True when interactive predictive-back animations should be used across pages, menus and dialogs. */
+val LocalPredictiveBackEnabled = staticCompositionLocalOf { true }
+
 /** Expressive shape scale with generous organic radii used in Material 3 Expressive mode. */
 val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -30,6 +33,7 @@ fun CantaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     uiStyle: AppUiStyle = AppUiStyle.LIQUID_GLASS,
     reducedBlur: Boolean = false,
+    predictiveBackEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val isExpressive = uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE
@@ -43,6 +47,7 @@ fun CantaTheme(
     CompositionLocalProvider(
         LocalAppUiStyle provides uiStyle,
         LocalReducedBlur provides reducedBlur,
+        LocalPredictiveBackEnabled provides predictiveBackEnabled,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

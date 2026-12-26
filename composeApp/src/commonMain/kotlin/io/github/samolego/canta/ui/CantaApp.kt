@@ -74,6 +74,7 @@ import io.github.samolego.canta.generated.resources.shizuku_permission_granted
 import io.github.samolego.canta.generated.resources.shizuku_status_not_available
 import io.github.samolego.canta.generated.resources.shizuku_status_not_running
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
+import io.github.samolego.canta.ui.component.PlatformBackHandler
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.dialog.DHIZUKU_GITHUB_URL
 import io.github.samolego.canta.ui.navigation.Screen
@@ -86,6 +87,7 @@ import io.github.samolego.canta.ui.screen.SettingsScreen
 import io.github.samolego.canta.ui.screen.SponsorScreen
 import io.github.samolego.canta.ui.screen.TelemetryCleanerScreen
 import io.github.samolego.canta.ui.theme.CantaTheme
+import io.github.samolego.canta.ui.theme.LocalPredictiveBackEnabled
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
@@ -107,12 +109,14 @@ private const val SECRET_TAPS_HINT_AFTER = 3
 fun CantaApp(
     deps: CantaAppDependencies,
     closeApp: () -> Unit,
+    onRootBack: () -> Unit = closeApp,
     onDarkThemeChanged: (Boolean) -> Unit = {},
     appViewModelStoreOwner: ViewModelStoreOwner? = null,
 ) {
     val themeMode by deps.settings.themeModeFlow.collectAsStateWithLifecycle(initialValue = AppThemeMode.SYSTEM)
     val uiStyle by deps.settings.uiStyleFlow.collectAsStateWithLifecycle(initialValue = AppUiStyle.LIQUID_GLASS)
     val isPowerSaveMode by deps.platform.isPowerSaveMode.collectAsStateWithLifecycle()
+    val predictiveBackEnabled by deps.settings.predictiveBackEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
     val systemDark = isSystemInDarkTheme()
     val darkTheme = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
@@ -122,7 +126,12 @@ fun CantaApp(
     LaunchedEffect(darkTheme) {
         onDarkThemeChanged(darkTheme)
     }
-    CantaTheme(darkTheme = darkTheme, uiStyle = uiStyle, reducedBlur = isPowerSaveMode) {
+    CantaTheme(
+        darkTheme = darkTheme,
+        uiStyle = uiStyle,
+        reducedBlur = isPowerSaveMode,
+        predictiveBackEnabled = predictiveBackEnabled,
+    ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = if (uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE) {
@@ -131,7 +140,7 @@ fun CantaApp(
                 MaterialTheme.colorScheme.surfaceContainerLow
             },
         ) {
-            CantaNavigation(deps, closeApp, uiStyle, appViewModelStoreOwner)
+            CantaNavigation(deps, closeApp, onRootBack, uiStyle, appViewModelStoreOwner)
         }
     }
 }
@@ -140,6 +149,7 @@ fun CantaApp(
 private fun CantaNavigation(
     deps: CantaAppDependencies,
     closeApp: () -> Unit,
+    onRootBack: () -> Unit,
     uiStyle: AppUiStyle,
     appViewModelStoreOwner: ViewModelStoreOwner? = null,
 ) {
@@ -221,6 +231,10 @@ private fun CantaNavigation(
             },
         ) {
             composable(Screen.Main.route) {
+                PlatformBackHandler(
+                    enabled = !LocalPredictiveBackEnabled.current,
+                    onBack = onRootBack,
+                )
                 MainScreen(
                     handler = handler,
                     platform = platform,
@@ -273,7 +287,7 @@ private fun CantaNavigation(
                 )
             }
             composable(route = Screen.Logs.route) {
-                PredictiveBackRoundedPage {
+                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
                     LogsScreen(
                         platform = platform,
                         onNavigateBack = { navController.navigateUp() },
@@ -289,7 +303,7 @@ private fun CantaNavigation(
                         selectedUserId = handler.selectedUserId
                     }
                 }
-                PredictiveBackRoundedPage {
+                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
                     SettingsScreen(
                         platform = platform,
                         onNavigateBack = { navController.navigateUp() },
@@ -448,7 +462,7 @@ private fun CantaNavigation(
                 }
             }
             composable(route = Screen.About.route) {
-                PredictiveBackRoundedPage {
+                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
                     AboutScreen(
                         platform = platform,
                         onNavigateBack = { navController.navigateUp() },
@@ -473,7 +487,7 @@ private fun CantaNavigation(
                 }
             }
             composable(route = Screen.OpenSourceLicenses.route) {
-                PredictiveBackRoundedPage {
+                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
                     OpenSourceLicensesScreen(
                         platform = platform,
                         onNavigateBack = { navController.navigateUp() },
@@ -481,7 +495,7 @@ private fun CantaNavigation(
                 }
             }
             composable(route = Screen.Sponsor.route) {
-                PredictiveBackRoundedPage {
+                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
                     SponsorScreen(
                         platform = platform,
                         onNavigateBack = { navController.navigateUp() },
@@ -489,7 +503,7 @@ private fun CantaNavigation(
                 }
             }
             composable(route = Screen.TelemetryCleaner.route) {
-                PredictiveBackRoundedPage {
+                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
                     TelemetryCleanerScreen(
                         platform = platform,
                         handler = handler,
@@ -509,7 +523,7 @@ private fun CantaNavigation(
                 }
             }
             composable(route = Screen.Presets.route) {
-                PredictiveBackRoundedPage {
+                PredictiveBackRoundedPage(onNavigateBack = { navController.navigateUp() }) {
                     PresetsScreen(
                         platform = platform,
                         presetViewModel = presetViewModel,
@@ -607,10 +621,18 @@ private fun CantaNavigation(
  */
 @Composable
 private fun AnimatedContentScope.PredictiveBackRoundedPage(
+    onNavigateBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val isTransitioning = transition.currentState != EnterExitState.Visible ||
-        transition.targetState != EnterExitState.Visible
+    val predictiveBackEnabled = LocalPredictiveBackEnabled.current
+    // Placed before content() so overlays inside the page still win back presses via LIFO.
+    PlatformBackHandler(
+        enabled = !predictiveBackEnabled,
+        onBack = onNavigateBack,
+    )
+    val isTransitioning = predictiveBackEnabled &&
+        (transition.currentState != EnterExitState.Visible ||
+            transition.targetState != EnterExitState.Visible)
     Box(
         modifier = if (isTransitioning) {
             val shape = RoundedCornerShape(32.dp)

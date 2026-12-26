@@ -68,6 +68,7 @@ class MainActivity : FragmentActivity() {
                     LogUtils.clear()
                     finishAndRemoveTask()
                 },
+                onRootBack = { moveTaskToBack(false) },
                 onDarkThemeChanged = { isDark ->
                     val barStyle = if (isDark) {
                         SystemBarStyle.dark(Color.TRANSPARENT)

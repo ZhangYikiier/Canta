@@ -38,6 +38,7 @@ class SettingsViewModel(
     val rootModeEnabled = settingsStore.rootModeEnabledFlow.state(false)
     val shizukuModeEnabled = settingsStore.shizukuModeEnabledFlow.state(true)
     val dhizukuModeEnabled = settingsStore.dhizukuModeEnabledFlow.state(true)
+    val predictiveBackEnabled = settingsStore.predictiveBackEnabledFlow.state(true)
 
     /** Set once the user accepted the disclaimer without "never show again". */
     private val riskAcceptedThisSession = MutableStateFlow(false)
@@ -66,5 +67,6 @@ class SettingsViewModel(
     fun saveRootModeEnabled(enabled: Boolean) = save { setRootModeEnabled(enabled) }
     fun saveShizukuModeEnabled(enabled: Boolean) = save { setShizukuModeEnabled(enabled) }
     fun saveDhizukuModeEnabled(enabled: Boolean) = save { setDhizukuModeEnabled(enabled) }
+    fun savePredictiveBackEnabled(enabled: Boolean) = save { setPredictiveBackEnabled(enabled) }
 
 }

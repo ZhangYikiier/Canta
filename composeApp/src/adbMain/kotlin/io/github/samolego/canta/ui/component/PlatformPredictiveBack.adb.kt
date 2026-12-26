@@ -11,3 +11,11 @@ actual fun PlatformPredictiveBackHandler(
 ) {
     // Predictive back gestures are Android-only; desktop and web are no-ops.
 }
+
+@Composable
+actual fun PlatformBackHandler(
+    enabled: Boolean,
+    onBack: () -> Unit,
+) {
+    // Back gestures are Android-only; desktop and web are no-ops.
+}
