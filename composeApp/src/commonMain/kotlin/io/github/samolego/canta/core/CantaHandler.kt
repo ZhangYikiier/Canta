@@ -262,6 +262,10 @@ interface CantaHandler {
     /** Whether the given package is on the device (installed or uninstalled for the user). */
     suspend fun packageExists(packageName: String): Boolean
 
+    /** Returns the subset of [packageNames] present on the device (including cloaked system packages). */
+    suspend fun filterExistingPackages(packageNames: Set<String>): Set<String> =
+        packageNames.filterTo(linkedSetOf()) { packageExists(it) }
+
     /**
      * Opens the system's app details (App info) page for [packageName]:
      * the Settings screen on Android itself, the on-device Settings screen

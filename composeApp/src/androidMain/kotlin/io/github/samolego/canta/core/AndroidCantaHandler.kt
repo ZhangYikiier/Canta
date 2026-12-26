@@ -684,7 +684,7 @@ class AndroidCantaHandler(
             false to false
         }
         base.copy(
-            hidden = (packageName in dpmHidden) || rootHidden,
+            hidden = base.hidden || (packageName in dpmHidden) || rootHidden,
             suspended = base.suspended || (packageName in dpmSuspended) || rootSuspended,
         )
     }
@@ -711,7 +711,12 @@ class AndroidCantaHandler(
     }
 
     override suspend fun packageExists(packageName: String): Boolean = withContext(Dispatchers.IO) {
-        packageManager.getInfoForPackage(packageName) != null
+        packageManager.getInfoForPackage(packageName) != null ||
+            probeCloakedPackages(setOf(packageName)).containsKey(packageName)
+    }
+
+    override suspend fun filterExistingPackages(packageNames: Set<String>): Set<String> = withContext(Dispatchers.IO) {
+        if (packageNames.isEmpty()) emptySet() else probeCloakedPackages(packageNames).keys
     }
 
     override suspend fun openAppDetails(packageName: String) {

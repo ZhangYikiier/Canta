@@ -14,9 +14,7 @@ import io.github.samolego.canta.data.preset.exportPresetToJson
 import io.github.samolego.canta.data.preset.importPresetFromJson
 import io.github.samolego.canta.data.preset.newPreset
 import io.github.samolego.canta.util.LogUtils
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class PresetsViewModel(
@@ -32,8 +30,7 @@ class PresetsViewModel(
     /** The preset whose apps are being edited on the main screen, if any. */
     var editingPreset by mutableStateOf<CantaPresetData?>(null)
 
-    val presets: StateFlow<List<CantaPresetData>> =
-        presetStore.presetsFlow.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val presets: StateFlow<List<CantaPresetData>> = presetStore.presetsFlow
 
     /** Runs a store [operation], then reports its outcome to [onSuccess] / [onError]. */
     private fun persist(
@@ -99,17 +96,39 @@ class PresetsViewModel(
         platform.copyToClipboard(exportPresetToJson(preset))
     }
 
-    fun importFromClipboard(onSuccess: () -> Unit, onError: () -> Unit) =
-        importFromJson(platform.readClipboard().orEmpty(), onSuccess, onError)
+    fun importFromClipboard(
+        knownPackages: Set<String> = emptySet(),
+        onSuccess: () -> Unit,
+        onError: () -> Unit,
+    ) = importFromJson(platform.readClipboard().orEmpty(), knownPackages, onSuccess, onError)
 
     /**
      * Imports and saves a shared preset, keeping only apps that exist on this
-     * device. [onError] runs if it can't be parsed or saved.
+     * device (using [knownPackages] first for O(1) hits including OEM-cloaked apps,
+     * then batch-probing remaining names via [CantaHandler.filterExistingPackages]).
+     * [onError] runs if it can't be parsed or saved.
      */
-    fun importFromJson(jsonString: String, onSuccess: () -> Unit, onError: () -> Unit) {
+    fun importFromJson(
+        jsonString: String,
+        knownPackages: Set<String> = emptySet(),
+        onSuccess: () -> Unit,
+        onError: () -> Unit,
+    ) {
         viewModelScope.launch {
-            val preset = jsonString.takeIf { it.isNotBlank() }
-                ?.let { json -> importPresetFromJson(json) { cantaHandler.packageExists(it) } }
+            val parsed = jsonString.takeIf { it.isNotBlank() }
+                ?.let { json -> importPresetFromJson(json) }
+            val preset = parsed?.let { raw ->
+                val unknown = raw.apps - knownPackages
+                val valid = if (unknown.isEmpty()) {
+                    raw.apps
+                } else {
+                    (raw.apps intersect knownPackages) + cantaHandler.filterExistingPackages(unknown)
+                }
+                raw.copy(
+                    apps = valid,
+                    appActions = raw.appActions.filterKeys { it in valid },
+                )
+            }
             when {
                 preset == null -> onError()
                 presetStore.savePreset(preset) -> onSuccess()

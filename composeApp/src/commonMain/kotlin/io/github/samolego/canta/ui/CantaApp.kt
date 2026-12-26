@@ -113,10 +113,10 @@ fun CantaApp(
     onDarkThemeChanged: (Boolean) -> Unit = {},
     appViewModelStoreOwner: ViewModelStoreOwner? = null,
 ) {
-    val themeMode by deps.settings.themeModeFlow.collectAsStateWithLifecycle(initialValue = AppThemeMode.SYSTEM)
-    val uiStyle by deps.settings.uiStyleFlow.collectAsStateWithLifecycle(initialValue = AppUiStyle.LIQUID_GLASS)
+    val themeMode by deps.settings.themeModeFlow.collectAsStateWithLifecycle()
+    val uiStyle by deps.settings.uiStyleFlow.collectAsStateWithLifecycle()
     val isPowerSaveMode by deps.platform.isPowerSaveMode.collectAsStateWithLifecycle()
-    val predictiveBackEnabled by deps.settings.predictiveBackEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
+    val predictiveBackEnabled by deps.settings.predictiveBackEnabledFlow.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val darkTheme = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
@@ -296,7 +296,7 @@ private fun CantaNavigation(
             }
             composable(route = Screen.Settings.route) {
                 var deviceUsers by remember { mutableStateOf(emptyList<DeviceUser>()) }
-                var selectedUserId by remember { mutableStateOf(handler.selectedUserId) }
+                var selectedUserId by rememberSaveable { mutableStateOf(handler.selectedUserId) }
                 LaunchedEffect(Unit) {
                     if (handler.isAuthorized) {
                         deviceUsers = handler.availableUsers()

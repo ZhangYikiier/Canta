@@ -146,6 +146,7 @@ fun CantaTopBar(
     val filterLabel = stringResource(Res.string.filter)
     val moreLabel = stringResource(Res.string.more_options)
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val useGlass = backdrop != null && !LocalReducedBlur.current
 
     if (isExpressive) {
         ExpressiveTopBarContent(
@@ -241,7 +242,7 @@ fun CantaTopBar(
                 modifier = Modifier
                     .height(44.dp)
                     .then(titleHighlight.gestureModifier)
-                    .then(if (backdrop == null) Modifier.graphicsLayer(titleTransform) else Modifier)
+                    .then(if (!useGlass) Modifier.graphicsLayer(titleTransform) else Modifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = capsuleShape,
@@ -304,7 +305,7 @@ fun CantaTopBar(
                         .widthIn(max = 380.dp)
                         .height(44.dp)
                         .then(searchHighlight.gestureModifier)
-                        .then(if (backdrop == null) Modifier.graphicsLayer(landscapeSearchTransform) else Modifier)
+                        .then(if (!useGlass) Modifier.graphicsLayer(landscapeSearchTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
                             shape = capsuleShape,
@@ -474,7 +475,7 @@ fun CantaTopBar(
                     modifier = Modifier
                         .height(48.dp)
                         .then(titleHighlight.gestureModifier)
-                        .then(if (backdrop == null) Modifier.graphicsLayer(portraitTitleTransform) else Modifier)
+                        .then(if (!useGlass) Modifier.graphicsLayer(portraitTitleTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
                             shape = capsuleShape,
@@ -504,7 +505,7 @@ fun CantaTopBar(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        modifier = if (backdrop == null) Modifier.alpha(topBarAlpha) else Modifier,
+                        modifier = if (!useGlass) Modifier.alpha(topBarAlpha) else Modifier,
                     )
                 }
 
@@ -564,13 +565,13 @@ fun CantaTopBar(
                 scaleX = baseScale * (1f + 0.025f * p + 0.020f * normX - 0.006f * normY)
                 scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
             }
-            val searchChildAlpha = if (backdrop == null) Modifier.alpha(searchAlpha) else Modifier
+            val searchChildAlpha = if (!useGlass) Modifier.alpha(searchAlpha) else Modifier
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .then(searchHighlight.gestureModifier)
-                    .then(if (backdrop == null) Modifier.graphicsLayer(portraitSearchTransform) else Modifier)
+                    .then(if (!useGlass) Modifier.graphicsLayer(portraitSearchTransform) else Modifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = capsuleShape,
@@ -1058,7 +1059,9 @@ private fun TopBarDraggableActionsPill(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val accentColor = MaterialTheme.colorScheme.primary
     val capsuleShape = CAPSULE_SHAPE
-    val actionsBackdrop = rememberLayerBackdrop()
+    val isReducedBlur = LocalReducedBlur.current
+    val isGlassMode = backdrop != null && !isReducedBlur
+    val actionsBackdrop = if (isGlassMode) rememberLayerBackdrop() else null
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val haptic = LocalHapticFeedback.current
@@ -1154,8 +1157,6 @@ private fun TopBarDraggableActionsPill(
     val actionsHighlight = remember(animationScope) {
         LiquidInteractiveHighlight(animationScope = animationScope)
     }
-    val isReducedBlur = LocalReducedBlur.current
-    val isGlassMode = backdrop != null && !isReducedBlur
     val dropletProgress = drag.pressProgress
     val clampedSurfaceAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val containerColor = (if (isDark) {
@@ -1229,7 +1230,7 @@ private fun TopBarDraggableActionsPill(
             }
         }
 
-        val isDropletActive = isGlassMode && dropletProgress > 0.005f
+        val isDropletActive = isGlassMode && actionsBackdrop != null && dropletProgress > 0.005f
 
         // Layer 2: zhihu-plus-plus concentric 40dp inner capsule backdrop (4dp top/bottom step-in
         // with crisp Highlight.Default rim) for balanced 8dp crystal margins on all 4 sides.

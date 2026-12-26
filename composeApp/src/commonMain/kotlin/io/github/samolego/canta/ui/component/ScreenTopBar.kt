@@ -45,6 +45,7 @@ import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.back
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.tanh
@@ -140,6 +141,7 @@ fun ScreenTopBar(
         return
     }
     val animationScope = rememberCoroutineScope()
+    val useGlass = backdrop != null && !LocalReducedBlur.current
     val pillHighlight = remember(animationScope) {
         LiquidInteractiveHighlight(animationScope = animationScope)
     }
@@ -172,7 +174,7 @@ fun ScreenTopBar(
             modifier = Modifier
                 .height(48.dp)
                 .then(pillHighlight.gestureModifier)
-                .then(if (backdrop == null) Modifier.graphicsLayer(pillTransform) else Modifier)
+                .then(if (!useGlass) Modifier.graphicsLayer(pillTransform) else Modifier)
                 .liquidGlassSurface(
                     backdrop = backdrop,
                     shape = capsuleShape,

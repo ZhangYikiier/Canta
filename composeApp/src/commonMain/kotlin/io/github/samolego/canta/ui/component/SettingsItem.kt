@@ -309,20 +309,29 @@ fun LiquidGlassSwitch(
         }
     }
 
-    val surfaceBackdrop = rememberCanvasBackdrop {
+    val isReducedBlur = LocalReducedBlur.current
+    val surfaceBackdrop = if (isReducedBlur) null else rememberCanvasBackdrop {
         drawRect(surfaceColor)
     }
-    val trackBackdrop = rememberLayerBackdrop()
-    val scaledTrackBackdrop = rememberBackdrop(trackBackdrop) { drawBackdrop ->
-        val progress = dampedDragAnimation.pressProgress
-        val sx = lerp(2f / 3f, 0.75f, progress)
-        val sy = lerp(0f, 0.75f, progress)
-        scale(sx, sy) {
-            drawBackdrop()
+    val trackBackdrop = if (isReducedBlur) null else rememberLayerBackdrop()
+    val scaledTrackBackdrop = if (trackBackdrop != null) {
+        rememberBackdrop(trackBackdrop) { drawBackdrop ->
+            val progress = dampedDragAnimation.pressProgress
+            val sx = lerp(2f / 3f, 0.75f, progress)
+            val sy = lerp(0f, 0.75f, progress)
+            scale(sx, sy) {
+                drawBackdrop()
+            }
         }
+    } else {
+        null
     }
-    val combinedBackdrop = rememberCombinedBackdrop(surfaceBackdrop, scaledTrackBackdrop)
-    val isThumbGlassActive = !LocalReducedBlur.current && dampedDragAnimation.pressProgress > 0.005f
+    val combinedBackdrop = if (surfaceBackdrop != null && scaledTrackBackdrop != null) {
+        rememberCombinedBackdrop(surfaceBackdrop, scaledTrackBackdrop)
+    } else {
+        null
+    }
+    val isThumbGlassActive = combinedBackdrop != null && dampedDragAnimation.pressProgress > 0.005f
 
     Box(
         modifier = modifier,
@@ -330,7 +339,7 @@ fun LiquidGlassSwitch(
     ) {
         Box(
             modifier = Modifier
-                .then(if (isThumbGlassActive) Modifier.layerBackdrop(trackBackdrop) else Modifier)
+                .then(if (isThumbGlassActive && trackBackdrop != null) Modifier.layerBackdrop(trackBackdrop) else Modifier)
                 .clip(CAPSULE_SHAPE)
                 .drawBehind {
                     drawRect(lerpColor(trackColor, accentColor, dampedDragAnimation.value))

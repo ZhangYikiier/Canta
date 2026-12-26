@@ -33,9 +33,14 @@ class PresetsViewModelTest {
     private val viewModel by lazy { PresetsViewModel(store, FakeHandler(apps = installedApps("com.a")), FakePlatform()) }
 
     /** "success" or "error", whichever callback ran. */
-    private fun import(json: String): List<String> {
+    private fun import(json: String, knownPackages: Set<String> = emptySet()): List<String> {
         val outcome = mutableListOf<String>()
-        viewModel.importFromJson(json, onSuccess = { outcome += "success" }, onError = { outcome += "error" })
+        viewModel.importFromJson(
+            jsonString = json,
+            knownPackages = knownPackages,
+            onSuccess = { outcome += "success" },
+            onError = { outcome += "error" },
+        )
         return outcome
     }
 
@@ -53,6 +58,21 @@ class PresetsViewModelTest {
 
         assertTrue(store.presetsFlow.first().isEmpty())
         assertEquals(0, storage.writes)
+    }
+
+    @Test
+    fun importRetainsKnownCloakedPackagesNotReturnedByPackageExists() = runTest {
+        assertEquals(
+            listOf("success"),
+            import(
+                json = """{"name": "Telemetry", "apps": ["com.a", "com.cloaked.telemetry", "com.missing"], "appActions": {"com.cloaked.telemetry": "disable"}}""",
+                knownPackages = setOf("com.cloaked.telemetry"),
+            ),
+        )
+
+        val saved = store.presetsFlow.first().single()
+        assertEquals(setOf("com.a", "com.cloaked.telemetry"), saved.apps)
+        assertEquals("disable", saved.appActions["com.cloaked.telemetry"]?.key)
     }
 
     @Test

@@ -290,7 +290,9 @@ fun LiquidBottomNavBar(
         Color.Black.copy(alpha = 0.08f)
     }
 
-    val tabsBackdrop = rememberLayerBackdrop()
+    val isReducedBlur = LocalReducedBlur.current
+    val useGlass = backdrop != null && !isReducedBlur
+    val tabsBackdrop = if (useGlass) rememberLayerBackdrop() else null
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
@@ -524,7 +526,7 @@ fun LiquidBottomNavBar(
         }
 
         val dropletProgress = barDrag.pressProgress
-        val isDropletActive = backdrop != null && !LocalReducedBlur.current && dropletProgress > 0.005f
+        val isDropletActive = useGlass && tabsBackdrop != null && dropletProgress > 0.005f
 
         // Layer 2: zhihu-plus-plus concentric 56dp inner capsule backdrop (4dp top/bottom step-in
         // with crisp Highlight.Default rim) so the glass sphere refracts the inner bar and leaves
@@ -703,7 +705,9 @@ fun LiquidVerticalNavRail(
         Color.Black.copy(alpha = 0.08f)
     }
 
-    val railBackdrop = rememberLayerBackdrop()
+    val isReducedBlur = LocalReducedBlur.current
+    val useGlass = backdrop != null && !isReducedBlur
+    val railBackdrop = if (useGlass) rememberLayerBackdrop() else null
     val density = LocalDensity.current
     val animationScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -927,7 +931,7 @@ fun LiquidVerticalNavRail(
         }
 
         val dropletProgress = railDrag.pressProgress
-        val isDropletActive = backdrop != null && !LocalReducedBlur.current && dropletProgress > 0.005f
+        val isDropletActive = useGlass && railBackdrop != null && dropletProgress > 0.005f
 
         // Layer 2: Concentric 66dp inner capsule backdrop (4dp left/right step-in with Highlight.Default rim).
         if (isDropletActive) {
@@ -1193,12 +1197,13 @@ fun LiquidActionPill(
         translationX = dragX + direction * 20.dp.toPx() * predictiveBackProgress
         translationY = dragY + 12.dp.toPx() * predictiveBackProgress
     }
-    val childAlphaModifier = if (backdrop == null) Modifier.alpha(effectiveAlpha) else Modifier
+    val useGlass = backdrop != null && !LocalReducedBlur.current
+    val childAlphaModifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier
 
     Row(
         modifier = modifier
             .then(if (!isOperating) interactiveHighlight.gestureModifier else Modifier)
-            .then(if (backdrop == null) Modifier.graphicsLayer(actionTransform) else Modifier)
+            .then(if (!useGlass) Modifier.graphicsLayer(actionTransform) else Modifier)
             .height(height)
             .liquidGlassSurface(
                 backdrop = backdrop,

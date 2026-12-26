@@ -56,4 +56,19 @@ class ProtoBlobStoreTest {
         assertEquals(true, store.state.value.authEnabled)
         assertEquals(0, storage.writes)
     }
+
+    @Test
+    fun unchangedUpdateSkipsStorageWrite() = runTest {
+        val storage = MemoryStorage()
+        val store = store(storage)
+
+        assertTrue(store.update { it })
+        assertEquals(0, storage.writes)
+
+        assertTrue(store.update { it.copy(authEnabled = true) })
+        assertEquals(1, storage.writes)
+
+        assertTrue(store.update { it.copy(authEnabled = true) })
+        assertEquals(1, storage.writes)
+    }
 }

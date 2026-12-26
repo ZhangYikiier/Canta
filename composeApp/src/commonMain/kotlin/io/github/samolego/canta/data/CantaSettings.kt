@@ -4,8 +4,8 @@ import io.github.samolego.canta.data.bloat.DEFAULT_BLOAT_COMMITS_URL
 import io.github.samolego.canta.data.bloat.DEFAULT_BLOAT_URL
 import io.github.samolego.canta.data.proto.AppSettingsProto
 import io.github.samolego.canta.data.proto.ProtoBlobStore
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import io.github.samolego.canta.util.mapState
+import kotlinx.coroutines.flow.StateFlow
 
 /** User-selectable appearance mode persisted in [AppSettingsProto.themeMode]. */
 enum class AppThemeMode(val protoValue: Int) {
@@ -45,7 +45,7 @@ class CantaSettings(storage: AppBlobStorage) {
     private val store =
         ProtoBlobStore(storage, AppSettingsProto.serializer(), DEFAULT_SETTINGS, "CantaSettings")
 
-    private fun <T> field(read: (AppSettingsProto) -> T): Flow<T> = store.state.map(read)
+    private fun <T> field(read: (AppSettingsProto) -> T): StateFlow<T> = store.state.mapState(read)
 
     private suspend fun update(transform: (AppSettingsProto) -> AppSettingsProto) {
         store.update(transform)
@@ -58,12 +58,12 @@ class CantaSettings(storage: AppBlobStorage) {
     val commitsUrlFlow = field { it.commitsUrl.ifEmpty { DEFAULT_BLOAT_COMMITS_URL } }
     val allowUnsafeUninstallsFlow = field { it.allowUnsafeUninstalls }
     val authEnabledFlow = field { it.authEnabled }
-    val themeModeFlow: Flow<AppThemeMode> = field { AppThemeMode.fromProtoValue(it.themeMode) }
-    val uiStyleFlow: Flow<AppUiStyle> = field { AppUiStyle.fromProtoValue(it.uiStyle) }
+    val themeModeFlow: StateFlow<AppThemeMode> = field { AppThemeMode.fromProtoValue(it.themeMode) }
+    val uiStyleFlow: StateFlow<AppUiStyle> = field { AppUiStyle.fromProtoValue(it.uiStyle) }
     val rootModeEnabledFlow = field { it.rootModeEnabled }
-    val shizukuModeEnabledFlow: Flow<Boolean> = field { !it.shizukuModeDisabled }
-    val dhizukuModeEnabledFlow: Flow<Boolean> = field { !it.dhizukuModeDisabled }
-    val predictiveBackEnabledFlow: Flow<Boolean> = field { !it.predictiveBackDisabled }
+    val shizukuModeEnabledFlow: StateFlow<Boolean> = field { !it.shizukuModeDisabled }
+    val dhizukuModeEnabledFlow: StateFlow<Boolean> = field { !it.dhizukuModeDisabled }
+    val predictiveBackEnabledFlow: StateFlow<Boolean> = field { !it.predictiveBackDisabled }
 
     suspend fun setAutoUpdateBloatList(autoUpdate: Boolean) = update { it.copy(autoUpdateBloatList = autoUpdate) }
     suspend fun setDisableRiskDialog(disable: Boolean) = update { it.copy(disableRiskDialog = disable) }

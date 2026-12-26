@@ -47,11 +47,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateSet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,6 +96,17 @@ fun LogsScreen(
 ) {
     val logSnapshot by LogUtils.snapshotFlow.collectAsStateWithLifecycle()
     val logs = logSnapshot.entries
+    val expandedLogIds = rememberSaveable(
+        saver = listSaver<SnapshotStateSet<Long>, Long>(
+            save = { it.toList() },
+            restore = { mutableStateSetOf<Long>().apply { addAll(it) } },
+        ),
+    ) { mutableStateSetOf() }
+    LaunchedEffect(logs.isEmpty()) {
+        if (logs.isEmpty() && expandedLogIds.isNotEmpty()) {
+            expandedLogIds.clear()
+        }
+    }
     val logsCopiedText = stringResource(Res.string.log_copied)
     val listState = rememberLazyGridState()
     val layoutDirection = LocalLayoutDirection.current
@@ -102,6 +116,7 @@ fun LogsScreen(
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val showTopBlur by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val pageBg = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainer
@@ -152,7 +167,19 @@ fun LogsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(logs, key = { it.id }) { logEntry -> LogEntryChip(logEntry, platform) }
+                        items(logs, key = { it.id }) { logEntry ->
+                            val isExpanded = logEntry.id in expandedLogIds
+                            LogEntryChip(
+                                logEntry = logEntry,
+                                platform = platform,
+                                isDark = isDark,
+                                expanded = isExpanded,
+                                onToggleExpand = {
+                                    if (isExpanded) expandedLogIds.remove(logEntry.id)
+                                    else expandedLogIds.add(logEntry.id)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -194,10 +221,14 @@ fun LogsScreen(
 }
 
 @Composable
-private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
-    var expanded by remember { mutableStateOf(false) }
+private fun LogEntryChip(
+    logEntry: LogUtils.LogEntry,
+    platform: CantaPlatform,
+    isDark: Boolean,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+) {
     val logCopiedText = stringResource(Res.string.log_copied)
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -213,6 +244,14 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
         animationSpec = if (isExpressive) ExpressiveMotion.SpatialSpring else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
         label = "logCardPressScale",
     )
+    val scaleModifier = if (pressScale != 1f) {
+        Modifier.graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        }
+    } else {
+        Modifier
+    }
 
     if (isExpressive) {
         val corner by animateDpAsState(
@@ -249,10 +288,7 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
-                }
+                .then(scaleModifier)
                 .animateContentSize(
                     animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
                 ),
@@ -272,7 +308,7 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
                     .combinedClickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = { expanded = !expanded },
+                        onClick = onToggleExpand,
                         onLongClick = {
                             platform.copyToClipboard(logEntry.format())
                             platform.showMessage(logCopiedText)
@@ -360,10 +396,7 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
+            .then(scaleModifier)
             .animateContentSize(
                 animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
             ),
@@ -383,7 +416,7 @@ private fun LogEntryChip(logEntry: LogUtils.LogEntry, platform: CantaPlatform) {
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
-                    onClick = { expanded = !expanded },
+                    onClick = onToggleExpand,
                     onLongClick = {
                         platform.copyToClipboard(logEntry.format())
                         platform.showMessage(logCopiedText)

@@ -55,7 +55,9 @@ internal class ProtoBlobStore<T>(
      * [state] unchanged, if it couldn't be written.
      */
     suspend fun update(transform: (T) -> T): Boolean = mutex.withLock {
-        val next = transform(_state.value)
+        val current = _state.value
+        val next = transform(current)
+        if (next == current) return true
         try {
             val bytes = ProtoBuf.encodeToByteArray(serializer, next)
             storage.write(bytes)

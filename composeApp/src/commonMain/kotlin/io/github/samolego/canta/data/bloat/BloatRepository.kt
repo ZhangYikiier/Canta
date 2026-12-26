@@ -12,12 +12,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 import kotlin.concurrent.Volatile
 
 const val DEFAULT_BLOAT_URL =
@@ -178,6 +177,7 @@ private val BloatJson = Json {
     ignoreUnknownKeys = true
     isLenient = true
     coerceInputValues = true
+    encodeDefaults = false
 }
 
 /** Parses a raw bloat-list JSON string directly into DTOs in a single pass, dropping empty entries. */
@@ -194,22 +194,18 @@ private fun parseBloatList(json: String): Map<String, BloatData> {
     return result
 }
 
-/** Serializes only non-empty `description` and `removal` fields to shrink on-disk storage and startup parse time. */
-private fun serializeCompactBloatList(entries: Map<String, BloatData>): String =
-    buildJsonObject {
-        entries.forEach { (packageName, data) ->
-            val desc = data.description?.takeIf { it.isNotBlank() }
-            if (desc != null || data.badgeInfo != null) {
-                put(
-                    packageName,
-                    buildJsonObject {
-                        desc?.let { put("description", it) }
-                        data.badgeInfo?.let { put("removal", it.name) }
-                    },
-                )
-            }
+/** Serializes only non-empty `description` and `removal` fields without building a JsonObject DOM tree. */
+private fun serializeCompactBloatList(entries: Map<String, BloatData>): String {
+    val compactMap = LinkedHashMap<String, RawBloatEntry>(entries.size)
+    for ((packageName, data) in entries) {
+        val desc = data.description?.takeIf { it.isNotBlank() }
+        val removal = data.badgeInfo?.name
+        if (desc != null || removal != null) {
+            compactMap[packageName] = RawBloatEntry(description = desc, removal = removal)
         }
-    }.toString()
+    }
+    return BloatJson.encodeToString(compactMap)
+}
 
 /**
  * The latest commit hash from a GitHub commits API response: a JSON array

@@ -221,14 +221,21 @@ fun PresetsScreen(
     rootAuthorized: Boolean = false,
     onApplyPresetDiffs: (List<PresetDiffItem>) -> Unit = {},
 ) {
-    var currentDialog by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    var dialogKey by rememberSaveable { mutableStateOf<String?>(null) }
     var activeMenuPreset by remember { mutableStateOf<CantaPresetData?>(null) }
     var activeMenuAnchor by remember { mutableStateOf(Offset.Zero) }
     var lastMenuPreset by remember { mutableStateOf<CantaPresetData?>(null) }
     var overviewPresetUuid by rememberSaveable { mutableStateOf<String?>(null) }
-    var activeDiffReport by remember { mutableStateOf<PresetDiffReport?>(null) }
+    var diffPresetUuid by rememberSaveable { mutableStateOf<String?>(null) }
 
     val presets by presetViewModel.presets.collectAsStateWithLifecycle()
+    val activeDiffReport = remember(diffPresetUuid, presets, appListViewModel.apps) {
+        diffPresetUuid?.let { uuid ->
+            presets.firstOrNull { it.uuid == uuid }?.let { preset ->
+                computePresetDiff(preset, appListViewModel.apps)
+            }
+        }
+    }
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val pageBg = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainer
@@ -244,24 +251,7 @@ fun PresetsScreen(
         }
     }
 
-    val createConfigDialog =
-        @Composable {
-            PresetCreateDialog(
-                platform = platform,
-                appListViewModel = appListViewModel,
-                presetViewModel = presetViewModel,
-                closeDialog = { currentDialog = null }
-            )
-        }
-
-    val importDialog =
-        @Composable {
-            ImportDialog(
-                platform = platform,
-                presetViewModel = presetViewModel,
-                hideDialog = { currentDialog = null },
-            )
-        }
+    val closeDialog: () -> Unit = { dialogKey = null }
 
     val layoutDirection = LocalLayoutDirection.current
     val safeHorizontal = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
@@ -300,8 +290,8 @@ fun PresetsScreen(
                             .padding(top = statusBarTop + 68.dp, bottom = navBottom + 44.dp),
                     ) {
                         EmptyPresetsState(
-                            onCreateClick = { currentDialog = createConfigDialog },
-                            onImportClick = { currentDialog = importDialog }
+                            onCreateClick = { dialogKey = "create" },
+                            onImportClick = { dialogKey = "import" }
                         )
                     }
                 } else {
@@ -323,7 +313,7 @@ fun PresetsScreen(
                                 preset = preset,
                                 formatDate = ::formatPresetDate,
                                 onApply = {
-                                    activeDiffReport = computePresetDiff(preset, appListViewModel.apps)
+                                    diffPresetUuid = preset.uuid
                                 },
                                 onMenuClick = { anchor ->
                                     activeMenuAnchor = anchor
@@ -361,11 +351,11 @@ fun PresetsScreen(
                         .padding(16.dp),
                 ) {
                     ExpandableFAB(
-                        onBottomClick = { currentDialog = createConfigDialog },
+                        onBottomClick = { dialogKey = "create" },
                         bottomDescription = stringResource(Res.string.create_preset),
                         topDescription = stringResource(Res.string.import_preset),
                         expandDescription = stringResource(Res.string.more_options),
-                        onTopClick = { currentDialog = importDialog }
+                        onTopClick = { dialogKey = "import" }
                     )
                 }
             }
@@ -398,14 +388,7 @@ fun PresetsScreen(
                             showDividerBelow = true,
                             onActivate = {
                                 activeMenuPreset = null
-                                currentDialog = {
-                                    PresetEditDialog(
-                                        platform = platform,
-                                        preset = menuTarget,
-                                        presetViewModel = presetViewModel,
-                                        closeDialog = { currentDialog = null }
-                                    )
-                                }
+                                dialogKey = "edit:${menuTarget.uuid}"
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
@@ -449,20 +432,7 @@ fun PresetsScreen(
                             showDividerBelow = false,
                             onActivate = {
                                 activeMenuPreset = null
-                                currentDialog = {
-                                    DeletePresetConfirmDialog(
-                                        preset = menuTarget,
-                                        onDismiss = { currentDialog = null },
-                                        onConfirm = {
-                                            currentDialog = null
-                                            presetViewModel.deletePreset(
-                                                preset = menuTarget,
-                                                onSuccess = { platform.showMessage(presetDeletedText) },
-                                                onError = { platform.showMessage(presetDeleteErrorText) },
-                                            )
-                                        },
-                                    )
-                                }
+                                dialogKey = "delete:${menuTarget.uuid}"
                             },
                         ) { isHovered ->
                             GlassMenuActionRow(
@@ -511,15 +481,64 @@ fun PresetsScreen(
                     shizukuAuthorized = shizukuAuthorized,
                     dhizukuAuthorized = dhizukuAuthorized,
                     rootAuthorized = rootAuthorized,
-                    onDismiss = { activeDiffReport = null },
+                    onDismiss = { diffPresetUuid = null },
                     onApply = { selectedDiffs ->
-                        activeDiffReport = null
+                        diffPresetUuid = null
                         onApplyPresetDiffs(selectedDiffs)
                     },
                 )
             }
 
-            currentDialog?.let { it() }
+            when (val key = dialogKey) {
+                "create" -> PresetCreateDialog(
+                    platform = platform,
+                    appListViewModel = appListViewModel,
+                    presetViewModel = presetViewModel,
+                    closeDialog = closeDialog,
+                )
+                "import" -> ImportDialog(
+                    platform = platform,
+                    appListViewModel = appListViewModel,
+                    presetViewModel = presetViewModel,
+                    hideDialog = closeDialog,
+                )
+                else -> if (key != null) {
+                    when {
+                        key.startsWith("edit:") -> {
+                            val target = presets.firstOrNull { it.uuid == key.removePrefix("edit:") }
+                            if (target != null) {
+                                PresetEditDialog(
+                                    platform = platform,
+                                    preset = target,
+                                    presetViewModel = presetViewModel,
+                                    closeDialog = closeDialog,
+                                )
+                            } else {
+                                dialogKey = null
+                            }
+                        }
+                        key.startsWith("delete:") -> {
+                            val target = presets.firstOrNull { it.uuid == key.removePrefix("delete:") }
+                            if (target != null) {
+                                DeletePresetConfirmDialog(
+                                    preset = target,
+                                    onDismiss = closeDialog,
+                                    onConfirm = {
+                                        closeDialog()
+                                        presetViewModel.deletePreset(
+                                            preset = target,
+                                            onSuccess = { platform.showMessage(presetDeletedText) },
+                                            onError = { platform.showMessage(presetDeleteErrorText) },
+                                        )
+                                    },
+                                )
+                            } else {
+                                dialogKey = null
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -527,15 +546,32 @@ fun PresetsScreen(
 @Composable
 private fun ImportDialog(
     platform: CantaPlatform,
+    appListViewModel: AppListViewModel,
     hideDialog: () -> Unit,
     presetViewModel: PresetsViewModel,
 ) {
     val importFailedText = stringResource(Res.string.import_failed)
     val showError = { platform.showMessage(importFailedText) }
+    val knownPackages = remember(appListViewModel.apps) {
+        appListViewModel.apps.mapTo(HashSet(appListViewModel.apps.size)) { it.packageName }
+    }
     ImportPresetDialog(
         onDismiss = hideDialog,
-        onImportFromClipboard = { presetViewModel.importFromClipboard(onSuccess = hideDialog, onError = showError) },
-        onImportFromText = { json -> presetViewModel.importFromJson(json, onSuccess = hideDialog, onError = showError) },
+        onImportFromClipboard = {
+            presetViewModel.importFromClipboard(
+                knownPackages = knownPackages,
+                onSuccess = hideDialog,
+                onError = showError,
+            )
+        },
+        onImportFromText = { json ->
+            presetViewModel.importFromJson(
+                jsonString = json,
+                knownPackages = knownPackages,
+                onSuccess = hideDialog,
+                onError = showError,
+            )
+        },
     )
 }
 
@@ -648,7 +684,9 @@ private fun ApplyPresetDiffDialog(
     } else {
         Color(0xFFFFFFFF)
     }
-    val activeDiffBackdrop = if (isExpressive) {
+    val activeDiffBackdrop = if (isReducedBlur) {
+        null
+    } else if (isExpressive) {
         rememberLayerBackdrop {
             drawRect(edgeTint)
             drawContent()
@@ -713,7 +751,7 @@ private fun ApplyPresetDiffDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScrollDiff && !isReducedBlur) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
+                            .then(if (canScrollDiff && activeDiffBackdrop != null) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
                     ) {
                         LazyVerticalGrid(
                             state = diffListState,
@@ -1051,7 +1089,9 @@ private fun PresetOverviewDialog(
     } else {
         Color(0xFFFFFFFF)
     }
-    val activeOverviewBackdrop = if (isExpressive) {
+    val activeOverviewBackdrop = if (isReducedBlur) {
+        null
+    } else if (isExpressive) {
         rememberLayerBackdrop {
             drawRect(edgeTint)
             drawContent()
@@ -1119,7 +1159,7 @@ private fun PresetOverviewDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScrollOverview && !isReducedBlur) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
+                            .then(if (canScrollOverview && activeOverviewBackdrop != null) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
                     ) {
                         if (filteredPackages.isEmpty()) {
                         Box(
@@ -1393,7 +1433,8 @@ private fun PresetOverviewDialog(
                             scaleY = baseScale * (1f + 0.03f * p + 0.020f * normY - 0.006f * normX)
                         }
                     }
-                    val searchChildAlpha = if (isExpressive) {
+                    val useSearchGlass = !isExpressive && overviewOverlayBackdrop != null && !isReducedBlur
+                    val searchChildAlpha = if (!useSearchGlass) {
                         Modifier.alpha(searchAlpha)
                     } else {
                         Modifier
@@ -1403,7 +1444,7 @@ private fun PresetOverviewDialog(
                             .fillMaxWidth()
                             .height(46.dp)
                             .then(if (isExpressive) Modifier else searchHighlight.gestureModifier)
-                            .then(if (isExpressive) Modifier.graphicsLayer(overviewSearchTransform) else Modifier)
+                            .then(if (!useSearchGlass) Modifier.graphicsLayer(overviewSearchTransform) else Modifier)
                             .then(
                                 if (isExpressive) {
                                     Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest, pillShape)

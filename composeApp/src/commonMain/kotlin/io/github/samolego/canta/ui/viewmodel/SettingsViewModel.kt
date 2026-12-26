@@ -5,12 +5,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.samolego.canta.data.AppThemeMode
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.data.CantaSettings
-import kotlinx.coroutines.flow.Flow
+import io.github.samolego.canta.util.combineState
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -21,36 +18,33 @@ class SettingsViewModel(
     private val settingsStore: CantaSettings,
 ) : ViewModel() {
 
-    private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
-        stateIn(viewModelScope, SharingStarted.Eagerly, initial)
-
     private fun save(block: suspend CantaSettings.() -> Unit) {
         viewModelScope.launch { settingsStore.block() }
     }
 
-    val autoUpdateBloatList = settingsStore.autoUpdateBloatListFlow.state(true)
-    val bloatListUrl = settingsStore.bloatListUrlFlow.state("")
-    val commitsUrl = settingsStore.commitsUrlFlow.state("")
-    val allowUnsafeUninstalls = settingsStore.allowUnsafeUninstallsFlow.state(false)
-    val authEnabled = settingsStore.authEnabledFlow.state(false)
-    val themeMode = settingsStore.themeModeFlow.state(AppThemeMode.SYSTEM)
-    val uiStyle = settingsStore.uiStyleFlow.state(AppUiStyle.LIQUID_GLASS)
-    val rootModeEnabled = settingsStore.rootModeEnabledFlow.state(false)
-    val shizukuModeEnabled = settingsStore.shizukuModeEnabledFlow.state(true)
-    val dhizukuModeEnabled = settingsStore.dhizukuModeEnabledFlow.state(true)
-    val predictiveBackEnabled = settingsStore.predictiveBackEnabledFlow.state(true)
+    val autoUpdateBloatList: StateFlow<Boolean> = settingsStore.autoUpdateBloatListFlow
+    val bloatListUrl: StateFlow<String> = settingsStore.bloatListUrlFlow
+    val commitsUrl: StateFlow<String> = settingsStore.commitsUrlFlow
+    val allowUnsafeUninstalls: StateFlow<Boolean> = settingsStore.allowUnsafeUninstallsFlow
+    val authEnabled: StateFlow<Boolean> = settingsStore.authEnabledFlow
+    val themeMode: StateFlow<AppThemeMode> = settingsStore.themeModeFlow
+    val uiStyle: StateFlow<AppUiStyle> = settingsStore.uiStyleFlow
+    val rootModeEnabled: StateFlow<Boolean> = settingsStore.rootModeEnabledFlow
+    val shizukuModeEnabled: StateFlow<Boolean> = settingsStore.shizukuModeEnabledFlow
+    val dhizukuModeEnabled: StateFlow<Boolean> = settingsStore.dhizukuModeEnabledFlow
+    val predictiveBackEnabled: StateFlow<Boolean> = settingsStore.predictiveBackEnabledFlow
 
     /** Set once the user accepted the disclaimer without "never show again". */
     private val riskAcceptedThisSession = MutableStateFlow(false)
 
     /**
      * Whether to show the disclaimer: until it is accepted for this session
-     * or permanently. Starts false so it doesn't flash before settings load.
+     * or permanently. Starts synced with stored settings with zero permanent coroutine.
      */
-    val showRiskDialog =
-        combine(settingsStore.disableRiskDialogFlow, riskAcceptedThisSession) { disabled, accepted ->
+    val showRiskDialog: StateFlow<Boolean> =
+        combineState(settingsStore.disableRiskDialogFlow, riskAcceptedThisSession) { disabled, accepted ->
             !disabled && !accepted
-        }.state(false)
+        }
 
     fun acceptRiskDialog(neverShowAgain: Boolean) {
         riskAcceptedThisSession.value = true

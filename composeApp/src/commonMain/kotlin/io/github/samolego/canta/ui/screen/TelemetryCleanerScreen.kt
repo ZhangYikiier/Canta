@@ -60,7 +60,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
@@ -236,14 +235,15 @@ fun TelemetryCleanerScreen(
             .ifEmpty { "Android" }
     }
 
-    var showAllVendors by rememberSaveable { mutableStateOf(detectedFamily == null) }
-    val selectedPackages = rememberSaveable(
-        saver = listSaver<SnapshotStateSet<String>, String>(
+    val stringSetSaver = remember {
+        listSaver<SnapshotStateSet<String>, String>(
             save = { it.toList() },
             restore = { mutableStateSetOf<String>().apply { addAll(it) } },
-        ),
-    ) { mutableStateSetOf() }
-    val expandedPackages = remember { mutableStateMapOf<String, Boolean>() }
+        )
+    }
+    var showAllVendors by rememberSaveable { mutableStateOf(detectedFamily == null) }
+    val selectedPackages = rememberSaveable(saver = stringSetSaver) { mutableStateSetOf() }
+    val expandedPackages = rememberSaveable(saver = stringSetSaver) { mutableStateSetOf() }
     var inspectedPackageName by rememberSaveable { mutableStateOf<String?>(null) }
     var activeDialog by remember { mutableStateOf<TelemetryDialog?>(null) }
     var afterConnect by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
@@ -592,7 +592,7 @@ fun TelemetryCleanerScreen(
                                         val status = statusOf(component.packageName)
                                         val isPresent = status.isPresent
                                         val isSelected = component.packageName in selectedPackages
-                                        val isExpanded = expandedPackages[component.packageName] == true
+                                        val isExpanded = component.packageName in expandedPackages
                                         val position = when {
                                             items.size == 1 -> SettingRowPosition.SINGLE
                                             index == 0 -> SettingRowPosition.TOP
@@ -608,7 +608,8 @@ fun TelemetryCleanerScreen(
                                             isExpressive = isExpressive,
                                             isDark = isDark,
                                             onToggleExpand = {
-                                                expandedPackages[component.packageName] = !isExpanded
+                                                if (isExpanded) expandedPackages.remove(component.packageName)
+                                                else expandedPackages.add(component.packageName)
                                             },
                                             onToggleSelect = { checked ->
                                                 if (isPresent) {

@@ -57,6 +57,7 @@ import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
 import io.github.samolego.canta.ui.navigation.Screen
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -192,6 +193,7 @@ fun MoreOptionsMenu(
             )
 
             val animationScope = rememberCoroutineScope()
+            val useGlass = backdrop != null && !LocalReducedBlur.current
             val menuHighlight = remember(animationScope, isDark) {
                 LiquidInteractiveHighlight(
                     animationScope = animationScope,
@@ -245,7 +247,7 @@ fun MoreOptionsMenu(
                         .width(210.dp)
                         .onSizeChanged { menuSize = it }
                         .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
-                        .then(if (backdrop == null) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
+                        .then(if (!useGlass) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
                             shape = shape,
@@ -260,7 +262,7 @@ fun MoreOptionsMenu(
                         .then(menuHighlight.modifier)
                         .padding(horizontal = 6.dp, vertical = 6.dp),
                 ) {
-                    Box(modifier = if (backdrop == null) Modifier.alpha(effectiveAlpha) else Modifier) {
+                    Box(modifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier) {
                         GlassSlidingMenuList(
                             entries = menuEntries,
                             dividerColor = dividerColor,

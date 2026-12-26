@@ -4,8 +4,8 @@ import io.github.samolego.canta.data.AppBlobStorage
 import io.github.samolego.canta.data.proto.CantaPresetProto
 import io.github.samolego.canta.data.proto.PresetsListProto
 import io.github.samolego.canta.data.proto.ProtoBlobStore
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import io.github.samolego.canta.util.mapState
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Saved presets, persisted as one protobuf-encoded [PresetsListProto] in
@@ -27,8 +27,8 @@ class CantaPresetStore(storage: AppBlobStorage) {
         },
     )
 
-    val presetsFlow: Flow<List<CantaPresetData>> =
-        store.state.map { list -> list.presets.map { it.toPresetData() } }
+    val presetsFlow: StateFlow<List<CantaPresetData>> =
+        store.state.mapState { list -> list.presets.map { it.toPresetData() } }
 
     private suspend fun update(transform: (List<CantaPresetData>) -> List<CantaPresetData>): Boolean =
         store.update { list ->

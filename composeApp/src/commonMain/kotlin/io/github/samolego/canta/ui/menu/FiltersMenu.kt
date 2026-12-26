@@ -66,6 +66,7 @@ import io.github.samolego.canta.ui.component.SaltGlassDefaults
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassSurface
 import io.github.samolego.canta.ui.component.rememberUnclippedShadowElevation
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import org.jetbrains.compose.resources.stringResource
 
@@ -221,6 +222,7 @@ fun FiltersMenu(
             }
 
             val animationScope = rememberCoroutineScope()
+            val useGlass = backdrop != null && !LocalReducedBlur.current
             val menuHighlight = remember(animationScope, isDark) {
                 LiquidInteractiveHighlight(
                     animationScope = animationScope,
@@ -294,7 +296,7 @@ fun FiltersMenu(
                 Box(
                     modifier = menuSizeModifier
                         .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
-                        .then(if (backdrop == null) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
+                        .then(if (!useGlass) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
                         .liquidGlassSurface(
                             backdrop = backdrop,
                             shape = shape,
@@ -315,7 +317,7 @@ fun FiltersMenu(
                         )
                         .then(if (!isLandscape) Modifier.padding(8.dp) else Modifier),
                 ) {
-                    Box(modifier = if (backdrop == null) Modifier.alpha(effectiveAlpha) else Modifier) {
+                    Box(modifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier) {
                         menuBody()
                     }
                 }

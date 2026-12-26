@@ -84,6 +84,7 @@ import androidx.compose.material3.Surface
 import com.kyant.backdrop.Backdrop
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.component.CAPSULE_SHAPE
 import io.github.samolego.canta.ui.component.LiquidInteractiveHighlight
 import io.github.samolego.canta.ui.component.LocalLiquidBackdrop
@@ -748,6 +749,7 @@ fun LiquidGlassAnchoredMenu(
     val effectiveAlpha = transition.effectiveAlpha
 
     val animationScope = rememberCoroutineScope()
+    val useGlass = backdrop != null && !LocalReducedBlur.current
     val menuHighlight = remember(animationScope, isDark) {
         LiquidInteractiveHighlight(
             animationScope = animationScope,
@@ -820,7 +822,7 @@ fun LiquidGlassAnchoredMenu(
                     .width(width)
                     .onSizeChanged { menuSize = it }
                     .then(if (transition.interactionEnabled) menuHighlight.gestureModifier else Modifier)
-                    .then(if (backdrop == null) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
+                    .then(if (!useGlass) Modifier.graphicsLayer(menuLayerTransform) else Modifier)
                     .liquidGlassSurface(
                         backdrop = backdrop,
                         shape = shape,
@@ -835,7 +837,7 @@ fun LiquidGlassAnchoredMenu(
                     .then(menuHighlight.modifier)
                     .padding(horizontal = 6.dp, vertical = 6.dp),
             ) {
-                Box(modifier = if (backdrop == null) Modifier.alpha(effectiveAlpha) else Modifier) {
+                Box(modifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier) {
                     GlassSlidingMenuList(
                         entries = entries,
                         dividerColor = dividerColor,
