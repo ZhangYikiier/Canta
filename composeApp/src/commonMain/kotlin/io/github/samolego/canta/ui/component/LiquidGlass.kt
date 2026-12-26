@@ -104,6 +104,7 @@ import com.kyant.backdrop.shadow.Shadow
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.ui.AppsType
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -167,7 +168,23 @@ fun Modifier.liquidGlassSurface(
     layerScale: Float = 1f,
     layerTransform: (GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier {
-    if (backdrop == null) return this
+    if (backdrop == null || LocalReducedBlur.current) {
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
+        val fallbackFill = if (tint.isSpecified) {
+            tint.copy(alpha = (tint.alpha * 1.15f).coerceAtMost(0.95f) * clampedAlpha)
+        } else if (isDark) {
+            Color(0xEB262628).copy(alpha = 0.92f * clampedAlpha)
+        } else {
+            Color(0xF0FFFFFF).copy(alpha = 0.94f * clampedAlpha)
+        }
+        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(
+            alpha = (if (isDark) 0.30f else 0.42f) * clampedAlpha,
+        )
+        return this
+            .background(fallbackFill, shape)
+            .border(0.75.dp, fallbackBorder, shape)
+    }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val clampedAlpha = surfaceAlpha.fastCoerceIn(0f, 1f)
     val defaultGlassTint = if (isDark) {
@@ -455,7 +472,17 @@ fun LiquidBottomNavBar(
                             onDrawSurface = { drawRect(containerColor) },
                         )
                     } else {
+                        val fallbackFill = if (isDark) Color(0xEB262628) else Color(0xF0FFFFFF)
+                        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f)
                         Modifier
+                            .shadow(
+                                elevation = if (isDark) 6.dp else 4.dp,
+                                shape = capsuleShape,
+                                ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
+                                spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
+                            )
+                            .background(fallbackFill, capsuleShape)
+                            .border(0.75.dp, fallbackBorder, capsuleShape)
                     }
                 )
                 .clip(capsuleShape)
@@ -496,10 +523,13 @@ fun LiquidBottomNavBar(
             }
         }
 
+        val dropletProgress = barDrag.pressProgress
+        val isDropletActive = backdrop != null && !LocalReducedBlur.current && dropletProgress > 0.005f
+
         // Layer 2: zhihu-plus-plus concentric 56dp inner capsule backdrop (4dp top/bottom step-in
         // with crisp Highlight.Default rim) so the glass sphere refracts the inner bar and leaves
         // a balanced transparent crystal rim around all 4 sides.
-        if (backdrop != null) {
+        if (isDropletActive) {
             Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -565,14 +595,13 @@ fun LiquidBottomNavBar(
 
         // Layer 3: Unified zhihu-plus-plus liquid glass sphere (resting pill seamlessly transforms
         // into an oversized, nearly-transparent optical lens droplet on press/drag).
-        val dropletProgress = barDrag.pressProgress
         val indicatorTranslationX = if (isLtr) {
             barDrag.value * computedTabWidthPx
         } else {
             (tabsCount - 1 - barDrag.value) * computedTabWidthPx
         }
 
-        if (backdrop != null) {
+        if (isDropletActive) {
             val combinedBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
             Box(
                 modifier = Modifier
@@ -846,7 +875,17 @@ fun LiquidVerticalNavRail(
                             onDrawSurface = { drawRect(containerColor) },
                         )
                     } else {
+                        val fallbackFill = if (isDark) Color(0xEB262628) else Color(0xF0FFFFFF)
+                        val fallbackBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f)
                         Modifier
+                            .shadow(
+                                elevation = if (isDark) 6.dp else 4.dp,
+                                shape = capsuleShape,
+                                ambientColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
+                                spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.12f),
+                            )
+                            .background(fallbackFill, capsuleShape)
+                            .border(0.75.dp, fallbackBorder, capsuleShape)
                     }
                 )
                 .clip(capsuleShape)
@@ -887,8 +926,11 @@ fun LiquidVerticalNavRail(
             }
         }
 
+        val dropletProgress = railDrag.pressProgress
+        val isDropletActive = backdrop != null && !LocalReducedBlur.current && dropletProgress > 0.005f
+
         // Layer 2: Concentric 66dp inner capsule backdrop (4dp left/right step-in with Highlight.Default rim).
-        if (backdrop != null) {
+        if (isDropletActive) {
             Column(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -953,10 +995,9 @@ fun LiquidVerticalNavRail(
         }
 
         // Layer 3: Unified vertical liquid glass droplet lens.
-        val dropletProgress = railDrag.pressProgress
         val indicatorTranslationY = railDrag.value * computedSlotHeightPx
 
-        if (backdrop != null) {
+        if (isDropletActive) {
             val combinedBackdrop = rememberCombinedBackdrop(backdrop, railBackdrop)
             Box(
                 modifier = Modifier
@@ -1625,7 +1666,7 @@ fun ProgressiveEdgeBlur(
     )
     if (blurAlpha <= 0.005f) return
 
-    if (backdrop == null) {
+    if (backdrop == null || LocalReducedBlur.current) {
         val scrimBrush = remember(isTop, tintColor) {
             if (isTop) {
                 Brush.verticalGradient(

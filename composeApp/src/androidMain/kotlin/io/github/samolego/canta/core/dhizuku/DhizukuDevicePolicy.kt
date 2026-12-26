@@ -96,6 +96,18 @@ internal object DhizukuDevicePolicy {
         }
     }
 
+    /** Unbinds the remote Dhizuku UserService when backgrounded so Dhizuku isn't kept awake unnecessarily. */
+    suspend fun unbindIfBound() {
+        bindMutex.withLock {
+            if (serviceBinder != null) {
+                serviceBinder = null
+                runCatching { Dhizuku.unbindUserService(serviceConnection) }
+                    .onSuccess { LogUtils.i(TAG, "后台已解绑 CantaDhizukuService") }
+                    .onFailure { LogUtils.w(TAG, "解绑 CantaDhizukuService 失败：$it") }
+            }
+        }
+    }
+
     private fun transactBooleanResult(
         context: Context,
         code: Int,

@@ -79,6 +79,7 @@ import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.dialog.AboutDisclaimerDialog
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -99,7 +100,7 @@ fun AboutScreen(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val activeBackdrop = if (isExpressive) {
+    val activeBackdrop = if (isExpressive || LocalReducedBlur.current) {
         null
     } else {
         rememberLayerBackdrop {

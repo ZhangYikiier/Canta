@@ -1,13 +1,16 @@
 package io.github.samolego.canta.core
 
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.biometric.BiometricManager
@@ -23,6 +26,9 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -48,6 +54,36 @@ class AndroidCantaPlatform(
     private val _appListRefreshEvents = Channel<Unit>(Channel.CONFLATED)
 
     override val appListRefreshEvents: Flow<Unit> = _appListRefreshEvents.receiveAsFlow()
+
+    private val powerManager: PowerManager? =
+        context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+
+    private val _isPowerSaveMode = MutableStateFlow(powerManager?.isPowerSaveMode == true)
+    override val isPowerSaveMode: StateFlow<Boolean> = _isPowerSaveMode.asStateFlow()
+
+    private val powerSaveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            if (intent?.action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) {
+                refreshPowerSaveMode()
+            }
+        }
+    }
+
+    init {
+        runCatching {
+            ContextCompat.registerReceiver(
+                context.applicationContext,
+                powerSaveReceiver,
+                IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+    }
+
+    /** Re-reads the system Battery Saver flag to keep UI rendering in sync on focus regain. */
+    fun refreshPowerSaveMode() {
+        _isPowerSaveMode.value = powerManager?.isPowerSaveMode == true
+    }
 
     override val deviceBrand: String = Build.BRAND.orEmpty()
 

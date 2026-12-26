@@ -130,6 +130,7 @@ class MainActivity : FragmentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
+            app.platform.refreshPowerSaveMode()
             val now = SystemClock.elapsedRealtime()
             if (now - lastFocusRefreshMs >= 1_500L) {
                 lastFocusRefreshMs = now

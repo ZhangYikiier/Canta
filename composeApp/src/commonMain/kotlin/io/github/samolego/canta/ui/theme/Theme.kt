@@ -13,6 +13,9 @@ import io.github.samolego.canta.data.AppUiStyle
 /** Exposes the active interface style (`Liquid Glass` or `Material 3 Expressive`). */
 val LocalAppUiStyle = staticCompositionLocalOf { AppUiStyle.LIQUID_GLASS }
 
+/** True when real-time blur/refraction should be downgraded (e.g. system Battery Saver). */
+val LocalReducedBlur = staticCompositionLocalOf { false }
+
 /** Expressive shape scale with generous organic radii used in Material 3 Expressive mode. */
 val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -26,6 +29,7 @@ val ExpressiveShapes = Shapes(
 fun CantaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     uiStyle: AppUiStyle = AppUiStyle.LIQUID_GLASS,
+    reducedBlur: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isExpressive = uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE
@@ -36,7 +40,10 @@ fun CantaTheme(
         // Pure iOS / SaltUI neutral palette for Liquid Glass mode.
         if (darkTheme) LiquidGlassDarkColorScheme else LiquidGlassLightColorScheme
     }
-    CompositionLocalProvider(LocalAppUiStyle provides uiStyle) {
+    CompositionLocalProvider(
+        LocalAppUiStyle provides uiStyle,
+        LocalReducedBlur provides reducedBlur,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = if (isExpressive) ExpressiveTypography else Typography,

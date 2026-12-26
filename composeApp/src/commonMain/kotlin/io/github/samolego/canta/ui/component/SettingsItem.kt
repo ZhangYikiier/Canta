@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -82,6 +84,7 @@ import io.github.samolego.canta.generated.resources.Res
 import io.github.samolego.canta.generated.resources.collapse
 import io.github.samolego.canta.generated.resources.expand
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -319,6 +322,7 @@ fun LiquidGlassSwitch(
         }
     }
     val combinedBackdrop = rememberCombinedBackdrop(surfaceBackdrop, scaledTrackBackdrop)
+    val isThumbGlassActive = !LocalReducedBlur.current && dampedDragAnimation.pressProgress > 0.005f
 
     Box(
         modifier = modifier,
@@ -326,7 +330,7 @@ fun LiquidGlassSwitch(
     ) {
         Box(
             modifier = Modifier
-                .layerBackdrop(trackBackdrop)
+                .then(if (isThumbGlassActive) Modifier.layerBackdrop(trackBackdrop) else Modifier)
                 .clip(CAPSULE_SHAPE)
                 .drawBehind {
                     drawRect(lerpColor(trackColor, accentColor, dampedDragAnimation.value))
@@ -347,58 +351,78 @@ fun LiquidGlassSwitch(
                 }
                 .semantics { role = Role.Switch }
                 .then(dampedDragAnimation.modifier)
-                .drawBackdrop(
-                    backdrop = combinedBackdrop,
-                    shape = { CAPSULE_SHAPE },
-                    effects = {
-                        val progress = dampedDragAnimation.pressProgress
-                        if (progress > 0.005f) {
-                            if (progress < 0.995f) {
-                                blur(8f.dp.toPx() * (1f - progress))
-                            }
-                            lens(
-                                refractionHeight = 5f.dp.toPx() * progress,
-                                refractionAmount = 10f.dp.toPx() * progress,
-                                depthEffect = true,
-                                chromaticAberration = true,
-                            )
-                        }
-                    },
-                    highlight = {
-                        val progress = dampedDragAnimation.pressProgress
-                        Highlight.Ambient.copy(
-                            width = Highlight.Ambient.width / 1.5f,
-                            blurRadius = Highlight.Ambient.blurRadius / 1.5f,
-                            alpha = progress,
-                        )
-                    },
-                    shadow = {
-                        Shadow(
-                            radius = 4.dp,
-                            color = Color.Black.copy(alpha = if (isDark) 0.22f else 0.08f),
-                        )
-                    },
-                    innerShadow = {
-                        val progress = dampedDragAnimation.pressProgress
-                        InnerShadow(
-                            radius = 4.dp * progress,
-                            alpha = progress,
-                        )
-                    },
-                    layerBlock = {
-                        scaleX = dampedDragAnimation.scaleX
-                        scaleY = dampedDragAnimation.scaleY
-                        val velocity = dampedDragAnimation.velocity / 50f
-                        scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                        scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
-                    },
-                    onDrawSurface = {
-                        val progress = dampedDragAnimation.pressProgress
-                        drawRect(Color.White.copy(alpha = (1f - progress).fastCoerceIn(0f, 1f)))
-                    },
-                )
                 .size(40.dp, 24.dp),
-        )
+        ) {
+            if (isThumbGlassActive) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawBackdrop(
+                            backdrop = combinedBackdrop,
+                            shape = { CAPSULE_SHAPE },
+                            effects = {
+                                val progress = dampedDragAnimation.pressProgress
+                                if (progress > 0.005f) {
+                                    if (progress < 0.995f) {
+                                        blur(8f.dp.toPx() * (1f - progress))
+                                    }
+                                    lens(
+                                        refractionHeight = 5f.dp.toPx() * progress,
+                                        refractionAmount = 10f.dp.toPx() * progress,
+                                        depthEffect = true,
+                                        chromaticAberration = true,
+                                    )
+                                }
+                            },
+                            highlight = {
+                                val progress = dampedDragAnimation.pressProgress
+                                Highlight.Ambient.copy(
+                                    width = Highlight.Ambient.width / 1.5f,
+                                    blurRadius = Highlight.Ambient.blurRadius / 1.5f,
+                                    alpha = progress,
+                                )
+                            },
+                            shadow = {
+                                Shadow(
+                                    radius = 4.dp,
+                                    color = Color.Black.copy(alpha = if (isDark) 0.22f else 0.08f),
+                                )
+                            },
+                            innerShadow = {
+                                val progress = dampedDragAnimation.pressProgress
+                                InnerShadow(
+                                    radius = 4.dp * progress,
+                                    alpha = progress,
+                                )
+                            },
+                            layerBlock = {
+                                scaleX = dampedDragAnimation.scaleX
+                                scaleY = dampedDragAnimation.scaleY
+                                val velocity = dampedDragAnimation.velocity / 50f
+                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                            },
+                            onDrawSurface = {
+                                val progress = dampedDragAnimation.pressProgress
+                                drawRect(Color.White.copy(alpha = (1f - progress).fastCoerceIn(0f, 1f)))
+                            },
+                        ),
+                )
+            } else {
+                val thumbShadowColor = Color.Black.copy(alpha = if (isDark) 0.25f else 0.12f)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .shadow(
+                            elevation = 2.dp,
+                            shape = CAPSULE_SHAPE,
+                            ambientColor = thumbShadowColor,
+                            spotColor = thumbShadowColor,
+                        )
+                        .background(Color.White, CAPSULE_SHAPE),
+                )
+            }
+        }
     }
 }
 

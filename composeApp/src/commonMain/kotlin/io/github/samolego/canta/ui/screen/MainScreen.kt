@@ -114,6 +114,7 @@ import io.github.samolego.canta.ui.menu.MoreOptionsMenu
 import io.github.samolego.canta.ui.navigation.Screen
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.MainDialog
 import io.github.samolego.canta.ui.viewmodel.MainViewModel
@@ -155,12 +156,13 @@ fun MainScreen(
     var pageScrollJob by remember { mutableStateOf<Job?>(null) }
 
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
     val pageBg = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val activeBackdrop = if (isExpressive) {
+    val activeBackdrop = if (isExpressive || isReducedBlur) {
         null
     } else {
         rememberLayerBackdrop {
@@ -168,7 +170,7 @@ fun MainScreen(
             drawContent()
         }
     }
-    val inspectorBackdrop = if (isExpressive) null else rememberLayerBackdrop()
+    val inspectorBackdrop = if (isExpressive || isReducedBlur) null else rememberLayerBackdrop()
     val combinedOverlayBackdrop = if (activeBackdrop != null && inspectorBackdrop != null) {
         rememberCombinedBackdrop(activeBackdrop, inspectorBackdrop)
     } else {

@@ -65,6 +65,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -142,6 +143,7 @@ fun CantaDialog(
 
     val backdrop = LocalLiquidBackdrop.current
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shape = RoundedCornerShape(if (isExpressive) 32.dp else 28.dp)
     val direction = if (backEdge == 0) 1f else -1f
@@ -193,7 +195,7 @@ fun CantaDialog(
         this.alpha = cardAlpha
     }
 
-    if (backdrop != null || isExpressive) {
+    if (backdrop != null || isExpressive || isReducedBlur) {
         val glassTint = if (isDark) {
             SaltGlassDefaults.DialogDarkTint
         } else {
@@ -286,7 +288,7 @@ fun CantaDialog(
                     val topBlurHeight = if (title != null) topContentPad + 14.dp else 44.dp
                     val bottomBlurHeight = if (buttons != null) bottomContentPad + 14.dp else 44.dp
 
-                    val scrollFadeModifier = if (!isExpressive) {
+                    val scrollFadeModifier = if (!isExpressive && !isReducedBlur) {
                         Modifier.progressiveScrollEdgeFade(
                             topEdgeAlpha = topEdgeAlpha,
                             bottomEdgeAlpha = bottomEdgeAlpha,
@@ -302,7 +304,7 @@ fun CantaDialog(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(if (canScroll) Modifier.layerBackdrop(innerDialogBackdrop) else Modifier),
+                                    .then(if (canScroll && !isReducedBlur) Modifier.layerBackdrop(innerDialogBackdrop) else Modifier),
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -399,9 +401,9 @@ fun CantaDialog(
                     )
                 }
             }
-            if (isExpressive) {
+            if (isExpressive || isReducedBlur) {
                 val m3eShadow = rememberUnclippedShadowElevation(
-                    targetElevation = 10.dp,
+                    targetElevation = if (isExpressive) 10.dp else 8.dp,
                     alpha = cardAlpha,
                 )
                 Surface(
@@ -413,9 +415,15 @@ fun CantaDialog(
                             onClick = {},
                         ),
                     shape = shape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = if (isExpressive) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else if (isDark) {
+                        Color(0xF0262628)
+                    } else {
+                        Color(0xF5FFFFFF)
+                    },
                     border = BorderStroke(
-                        0.5.dp,
+                        if (isExpressive) 0.5.dp else 0.75.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),
                     ),
                     shadowElevation = m3eShadow,

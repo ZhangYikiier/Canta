@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -99,6 +100,7 @@ import io.github.samolego.canta.generated.resources.more_options
 import io.github.samolego.canta.generated.resources.search
 import io.github.samolego.canta.generated.resources.search_apps
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -1222,9 +1224,12 @@ private fun TopBarDraggableActionsPill(
             }
         }
 
+        val dropletProgress = drag.pressProgress
+        val isDropletActive = backdrop != null && !LocalReducedBlur.current && dropletProgress > 0.005f
+
         // Layer 2: zhihu-plus-plus concentric 40dp inner capsule backdrop (4dp top/bottom step-in
         // with crisp Highlight.Default rim) for balanced 8dp crystal margins on all 4 sides.
-        if (backdrop != null) {
+        if (isDropletActive) {
             Row(
                 modifier = Modifier
                     .clearAndSetSemantics { }
@@ -1281,7 +1286,7 @@ private fun TopBarDraggableActionsPill(
         }
 
         // Layer 3: Unified zhihu-plus-plus liquid glass droplet lens.
-        if (backdrop != null) {
+        if (isDropletActive) {
             val combinedBackdrop = rememberCombinedBackdrop(backdrop, actionsBackdrop)
             val lensAlpha = (dropletProgress * surfaceAlpha).fastCoerceIn(0f, 1f)
             Box(
@@ -1344,6 +1349,24 @@ private fun TopBarDraggableActionsPill(
                             )
                         },
                     ),
+            )
+        } else if (activeMenuIndex != null) {
+            val restColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = pad)
+                    .width(slotWidth)
+                    .height(innerHeight)
+                    .graphicsLayer {
+                        translationX = if (isLtr) {
+                            drag.value * slotWidthPx
+                        } else {
+                            (count - 1 - drag.value) * slotWidthPx
+                        }
+                        alpha = clampedSurfaceAlpha
+                    }
+                    .clip(capsuleShape)
+                    .background(restColor),
             )
         }
     }

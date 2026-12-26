@@ -112,6 +112,7 @@ fun CantaApp(
 ) {
     val themeMode by deps.settings.themeModeFlow.collectAsStateWithLifecycle(initialValue = AppThemeMode.SYSTEM)
     val uiStyle by deps.settings.uiStyleFlow.collectAsStateWithLifecycle(initialValue = AppUiStyle.LIQUID_GLASS)
+    val isPowerSaveMode by deps.platform.isPowerSaveMode.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val darkTheme = when (themeMode) {
         AppThemeMode.SYSTEM -> systemDark
@@ -121,7 +122,7 @@ fun CantaApp(
     LaunchedEffect(darkTheme) {
         onDarkThemeChanged(darkTheme)
     }
-    CantaTheme(darkTheme = darkTheme, uiStyle = uiStyle) {
+    CantaTheme(darkTheme = darkTheme, uiStyle = uiStyle, reducedBlur = isPowerSaveMode) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = if (uiStyle == AppUiStyle.MATERIAL_EXPRESSIVE) {

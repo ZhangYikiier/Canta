@@ -131,6 +131,7 @@ import io.github.samolego.canta.ui.menu.GlassMenuActionRow
 import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
 import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.viewmodel.SettingsViewModel
 import org.jetbrains.compose.resources.stringResource
 
@@ -195,7 +196,7 @@ fun SettingsScreen(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val activeBackdrop = if (isExpressive) {
+    val activeBackdrop = if (isExpressive || LocalReducedBlur.current) {
         null
     } else {
         rememberLayerBackdrop {

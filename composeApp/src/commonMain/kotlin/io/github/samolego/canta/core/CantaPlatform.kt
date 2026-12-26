@@ -1,7 +1,11 @@
 package io.github.samolego.canta.core
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+
+private val DEFAULT_POWER_SAVE_MODE: StateFlow<Boolean> = MutableStateFlow(false)
 
 /**
  * Abstraction over small, UI-facing platform capabilities so the shared UI
@@ -25,6 +29,10 @@ interface CantaPlatform {
     /** Signals emitted when the host OS grants app-enumeration access and the list should reload. */
     val appListRefreshEvents: Flow<Unit>
         get() = emptyFlow()
+
+    /** True when the host OS is currently in Power Save / Battery Saver mode. */
+    val isPowerSaveMode: StateFlow<Boolean>
+        get() = DEFAULT_POWER_SAVE_MODE
 
     /** Device brand reported by the host OS (e.g. `OnePlus`, `Xiaomi`), or empty if unavailable. */
     val deviceBrand: String

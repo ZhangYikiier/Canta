@@ -90,6 +90,7 @@ import io.github.samolego.canta.ui.component.SegmentedPillSwitcher
 import io.github.samolego.canta.ui.component.horizontalSafeDrawingPadding
 import io.github.samolego.canta.ui.component.liquidGlassCardContainerColor
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -124,7 +125,7 @@ fun SponsorScreen(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val activeBackdrop = if (isExpressive) {
+    val activeBackdrop = if (isExpressive || LocalReducedBlur.current) {
         null
     } else {
         rememberLayerBackdrop {

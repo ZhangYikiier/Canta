@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.Surface
 import io.github.samolego.canta.data.AppUiStyle
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -260,6 +261,7 @@ fun AppInspectorPane(
     val packageNameCopiedText = stringResource(Res.string.package_name_copied)
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
     val shape = RoundedCornerShape(if (isExpressive) 28.dp else 24.dp)
     val glassTint = if (isDark) {
         SaltGlassDefaults.DialogDarkTint
@@ -312,7 +314,7 @@ fun AppInspectorPane(
                 animationSpec = tween(durationMillis = 180),
                 label = "inspectorBottomEdgeAlpha",
             )
-            val scrollFadeModifier = if (!isExpressive) {
+            val scrollFadeModifier = if (!isExpressive && !isReducedBlur) {
                 Modifier.progressiveScrollEdgeFade(
                     topEdgeAlpha = topEdgeAlpha,
                     bottomEdgeAlpha = bottomEdgeAlpha,
@@ -332,14 +334,14 @@ fun AppInspectorPane(
                 targetApp.isSuspended ||
                 targetApp.packageName == CANTA_PACKAGE_NAME
 
-            val inspectorActionBackdrop = if (isExpressive) null else if (canScroll) innerInspectorBackdrop else backdrop
+            val inspectorActionBackdrop = if (isExpressive || isReducedBlur) null else if (canScroll) innerInspectorBackdrop else backdrop
 
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.fillMaxSize().then(scrollFadeModifier)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScroll) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
+                            .then(if (canScroll && !isReducedBlur) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
                     ) {
                         Column(
                             modifier = Modifier
@@ -482,7 +484,7 @@ fun AppInspectorPane(
         }
     }
 
-    if (isExpressive) {
+    if (isExpressive || isReducedBlur) {
         val m3eShadow = rememberUnclippedShadowElevation(
             targetElevation = if (isDark) 2.dp else 3.dp,
             alpha = surfaceAlpha,
@@ -492,7 +494,13 @@ fun AppInspectorPane(
                 .then(if (layerTransform != null) Modifier.graphicsLayer(layerTransform) else Modifier)
                 .alpha(surfaceAlpha),
             shape = shape,
-            color = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest,
+            color = if (isExpressive) {
+                if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+            } else if (isDark) {
+                Color(0xF0262628)
+            } else {
+                Color(0xF5FFFFFF)
+            },
             border = BorderStroke(
                 0.75.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.30f),

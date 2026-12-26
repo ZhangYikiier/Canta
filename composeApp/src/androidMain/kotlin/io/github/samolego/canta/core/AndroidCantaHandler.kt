@@ -135,6 +135,13 @@ class AndroidCantaHandler(
         refreshSignals.tryEmit(Unit)
     }
 
+    /** Releases bound cross-process services when the app goes to background. */
+    fun onBackgroundTrim() {
+        handlerScope.launch {
+            DhizukuDevicePolicy.unbindIfBound()
+        }
+    }
+
     private fun isShizukuUsable(): Boolean = shizukuModeEnabled && ShizukuPermission.isCantaAuthorized()
 
     private fun isDhizukuUsable(): Boolean = dhizukuModeEnabled && DhizukuPermission.isAuthorized()

@@ -177,6 +177,7 @@ import io.github.samolego.canta.ui.menu.GlassSlidingMenuEntry
 import io.github.samolego.canta.ui.menu.LiquidGlassAnchoredMenu
 import io.github.samolego.canta.ui.theme.GreenOk
 import io.github.samolego.canta.ui.theme.LocalAppUiStyle
+import io.github.samolego.canta.ui.theme.LocalReducedBlur
 import io.github.samolego.canta.ui.theme.modeStyle
 import io.github.samolego.canta.ui.viewmodel.AppListViewModel
 import io.github.samolego.canta.ui.viewmodel.PresetsViewModel
@@ -234,7 +235,7 @@ fun PresetsScreen(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val activeBackdrop = if (isExpressive) {
+    val activeBackdrop = if (isExpressive || LocalReducedBlur.current) {
         null
     } else {
         rememberLayerBackdrop {
@@ -639,6 +640,7 @@ private fun ApplyPresetDiffDialog(
     val needsDhizuku = checkedDiffs.any { it.targetAction == PresetAppAction.HIDE } && !dhizukuAuthorized && !rootAuthorized
     val needsShizuku = checkedDiffs.any { it.targetAction == PresetAppAction.DISABLE } && !shizukuAuthorized && !rootAuthorized
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
     val edgeTint = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else if (isDark) {
@@ -659,7 +661,7 @@ private fun ApplyPresetDiffDialog(
     val canScrollDiff by remember(diffListState) {
         derivedStateOf { diffListState.canScrollBackward || diffListState.canScrollForward }
     }
-    val diffButtonBackdrop = if (isExpressive) null else if (canScrollDiff) activeDiffBackdrop else LocalLiquidBackdrop.current
+    val diffButtonBackdrop = if (isExpressive || isReducedBlur) null else if (canScrollDiff) activeDiffBackdrop else LocalLiquidBackdrop.current
     val diffTopEdgeAlpha by animateFloatAsState(
         targetValue = if (showDiffTopBlur) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
@@ -711,7 +713,7 @@ private fun ApplyPresetDiffDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScrollDiff) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
+                            .then(if (canScrollDiff && !isReducedBlur) Modifier.layerBackdrop(activeDiffBackdrop) else Modifier),
                     ) {
                         LazyVerticalGrid(
                             state = diffListState,
@@ -1039,6 +1041,7 @@ private fun PresetOverviewDialog(
     }
 
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
+    val isReducedBlur = LocalReducedBlur.current
     val edgeTint = if (isExpressive) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else if (isDark) {
@@ -1059,7 +1062,7 @@ private fun PresetOverviewDialog(
     val showOverviewTopBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollBackward } }
     val showOverviewBottomBlur by remember(overviewListState) { derivedStateOf { overviewListState.canScrollForward } }
     val canScrollOverview = showOverviewTopBlur || showOverviewBottomBlur
-    val overviewOverlayBackdrop = if (isExpressive) null else if (canScrollOverview) activeOverviewBackdrop else LocalLiquidBackdrop.current
+    val overviewOverlayBackdrop = if (isExpressive || isReducedBlur) null else if (canScrollOverview) activeOverviewBackdrop else LocalLiquidBackdrop.current
     val overviewTopEdgeAlpha by animateFloatAsState(
         targetValue = if (filteredPackages.isNotEmpty() && showOverviewTopBlur) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
@@ -1114,7 +1117,7 @@ private fun PresetOverviewDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScrollOverview) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
+                            .then(if (canScrollOverview && !isReducedBlur) Modifier.layerBackdrop(activeOverviewBackdrop) else Modifier),
                     ) {
                         if (filteredPackages.isEmpty()) {
                         Box(
