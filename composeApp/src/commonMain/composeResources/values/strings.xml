@@ -269,6 +269,7 @@
     <string name="enable_dhizuku_mode_in_app">在应用内开启 Dhizuku 模式</string>
     <string name="open_settings">前往设置</string>
     <string name="root_section_title">Root 模式（已 Root 设备）</string>
+    <string name="shizuku_section_title">Shizuku 模式（ADB/Shell 权限）</string>
     <string name="root_requirement_description">若设备已获取 Root 权限，可直接启用 Root 模式执行全部卸载、隐藏、停用与暂停操作。</string>
     <string name="grant_root_permission_to_canta">授权并启用 Root 模式</string>
     <string name="action_need_dhizuku_or_root">需先授权 Dhizuku 或 Root</string>

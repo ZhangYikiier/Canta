@@ -51,9 +51,9 @@ import io.github.samolego.canta.generated.resources.root_permission_denied
 import io.github.samolego.canta.generated.resources.root_permission_granted
 import io.github.samolego.canta.generated.resources.root_requirement_description
 import io.github.samolego.canta.generated.resources.root_section_title
-import io.github.samolego.canta.generated.resources.shizuku_mode_title
 import io.github.samolego.canta.generated.resources.shizuku_required
 import io.github.samolego.canta.generated.resources.shizuku_requirement_description
+import io.github.samolego.canta.generated.resources.shizuku_section_title
 import io.github.samolego.canta.generated.resources.start_dhizuku_service
 import io.github.samolego.canta.generated.resources.start_shizuku_service
 import io.github.samolego.canta.generated.resources.take_action
@@ -174,19 +174,19 @@ internal fun ShizukuRequirementDialogContent(
                 )
             }
         }
+        Text(
+            text = stringResource(Res.string.shizuku_requirement_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 14.dp)
+        )
         val shizukuColumn: @Composable () -> Unit = {
             Column {
                 Text(
-                    text = stringResource(Res.string.shizuku_mode_title),
+                    text = stringResource(Res.string.shizuku_section_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
-                Text(
-                    text = stringResource(Res.string.shizuku_requirement_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(bottom = 10.dp)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     usbRequirementRow()
