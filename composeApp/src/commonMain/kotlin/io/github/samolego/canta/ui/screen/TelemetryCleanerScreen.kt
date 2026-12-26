@@ -3,14 +3,11 @@ package io.github.samolego.canta.ui.screen
 import io.github.samolego.canta.ui.icon.CantaIcons
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -62,11 +59,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -1164,19 +1163,27 @@ private fun TelemetryLandscapeRefreshButton(
     backdrop: Backdrop?,
     onClick: () -> Unit,
 ) {
-    val spinAngle = if (isRefreshing) {
-        val infiniteTransition = rememberInfiniteTransition(label = "telemetryRefreshSpin")
-        infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "telemetryRefreshAngle",
-        ).value
-    } else {
-        0f
+    val rotation = remember { Animatable(0f) }
+    var spinTrigger by remember { mutableIntStateOf(0) }
+    val currentRefreshing by rememberUpdatedState(isRefreshing)
+    LaunchedEffect(spinTrigger) {
+        if (spinTrigger == 0) return@LaunchedEffect
+        val start = rotation.value
+        rotation.animateTo(
+            targetValue = start + 360f,
+            animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        )
+        while (currentRefreshing) {
+            rotation.animateTo(
+                targetValue = rotation.value + 360f,
+                animationSpec = tween(durationMillis = 680, easing = LinearEasing),
+            )
+        }
+        rotation.snapTo(rotation.value % 360f)
+    }
+    val handleClick: () -> Unit = {
+        spinTrigger++
+        onClick()
     }
     val contentDesc = stringResource(Res.string.telemetry_rescan)
     if (isExpressive) {
@@ -1214,7 +1221,7 @@ private fun TelemetryLandscapeRefreshButton(
                         interactionSource = interactionSource,
                         indication = null,
                         role = Role.Button,
-                        onClick = onClick,
+                        onClick = handleClick,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1224,7 +1231,7 @@ private fun TelemetryLandscapeRefreshButton(
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier
                         .size(22.dp)
-                        .graphicsLayer { rotationZ = spinAngle },
+                        .graphicsLayer { rotationZ = rotation.value },
                 )
             }
         }
@@ -1236,8 +1243,8 @@ private fun TelemetryLandscapeRefreshButton(
             size = 48.dp,
             iconSize = 22.dp,
             maxDragOffset = 10.dp,
-            iconRotation = spinAngle,
-            onClick = onClick,
+            iconRotation = rotation.value,
+            onClick = handleClick,
         )
     }
 }
