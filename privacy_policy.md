@@ -16,7 +16,7 @@ CantaNeo 仅在核心功能需要时使用以下权限与能力：
   - `android.permission.QUERY_ALL_PACKAGES`：用于在本地列出已安装、已受控、已卸载的应用及厂商遥测组件。
   - `com.android.permission.GET_INSTALLED_APPS`：在部分国产 ROM 上作为运行时「读取已安装应用列表」权限使用，授权后仅用于在设备本地刷新应用清单。
 - **网络访问权限（`android.permission.INTERNET` / `ACCESS_NETWORK_STATE`）**：仅用于在开启「自动更新软件标记列表」时从 GitHub 获取公开的 UAD 应用说明与风险徽章数据；您可在「设置 (Settings)」中随时关闭。
-- **保存图片到相册（仅用户主动触发）**：仅在您在「赞助」页面长按二维码选择保存时，将内置二维码图片写入设备本地相册（`Pictures/CantaNeo`），不读取您相册中的其他文件。
+- **保存图片到相册（仅用户主动触发）**：仅在您在「支持赞助」页面长按二维码选择保存时，将内置二维码图片写入设备本地相册（`Pictures/CantaNeo`），不读取您相册中的其他文件。
 
 上述权限仅用于实现应用核心功能，绝不用于任何数据收集或追踪。
 

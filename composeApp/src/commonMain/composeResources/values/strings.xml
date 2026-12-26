@@ -99,7 +99,7 @@
     <string name="close">关闭</string>
     <string name="canta_description">CantaNeo 是一个开源的 Android 应用管理工具，支持 Root、Shizuku 与 Dhizuku 三通道卸载、隐藏、停用或暂停系统和用户应用程序。通过 CantaNeo，您无需电脑辅助即可随心精简设备。\n\n特别感谢 %1$s 及原版 Canta 项目。\n没有他们的协助，CantaNeo 将无法做到如今的程度。</string>
     <string name="search_apps">搜索应用</string>
-    <string name="auto_update_bloat_list">自动更新应用的标注列表</string>
+    <string name="auto_update_bloat_list">自动更新标注列表</string>
     <string name="auto_update_bloat_list_description">自动获取新版本的应用标注列表，这保证最新的特殊标志和应用程序描述。</string>
     <string name="settings">设置</string>
     <string name="disclaimer">免责声明</string>
@@ -210,7 +210,7 @@
     <string name="auth_required">需要身份认证</string>
     <string name="auth_required_description">本次操作需要更高的权限。</string>
     <string name="require_auth_setting_desc">卸载或重新安装应用时需要身份认证。</string>
-    <string name="require_auth_setting">需要身份认证</string>
+    <string name="require_auth_setting">身份认证</string>
     <string name="device_user">设备用户</string>
     <string name="device_user_description">选择 CantaNeo 管理的设备用户或工作资料</string>
     <string name="select_device">选择设备</string>
@@ -228,7 +228,7 @@
     <string name="device_no_longer_available">所选设备已不可用，请重新选择。</string>
     <string name="device_busy">设备正被其他程序或浏览器标签页占用。请关闭相关程序后重新插拔设备并再次选择。</string>
     <string name="device_busy_linux">设备正忙：电脑上的其他程序已占用该设备。在 Linux 上常见于 ModemManager、adb 服务或 MTP 监控进程。请停止这些进程（例如 sudo systemctl stop ModemManager），重新插拔手机后重试。</string>
-    <string name="dhizuku_boost_section_title">Dhizuku（Device Owner 权限加强）</string>
+    <string name="dhizuku_boost_section_title">Dhizuku 模式（Device Owner 权限加强）</string>
     <string name="dhizuku_requirement_description">也可授权 Dhizuku 独立运行，或在 Shizuku 卸载受限时自动兜底加强，以卸载更多系统应用。</string>
     <string name="install_dhizuku">安装 Dhizuku 应用</string>
     <string name="start_dhizuku_service">激活 Dhizuku 服务（Device Owner）</string>
@@ -250,7 +250,7 @@
     <string name="ui_style_title">界面风格</string>
     <string name="ui_style_liquid_glass">Liquid Glass</string>
     <string name="ui_style_material_expressive">Material 3 Expressive</string>
-    <string name="predictive_back_title">预测性返回动画</string>
+    <string name="predictive_back_title">预测性返回</string>
     <string name="predictive_back_description">滑动返回时实时预览页面、菜单与弹窗的缩放退场动效，关闭后改为传统返回</string>
     <string name="root_mode_title">Root 模式</string>
     <string name="root_status_active">已激活 — 优先使用 Root (su) 权限执行卸载、隐藏、停用与暂停</string>
@@ -294,13 +294,13 @@
     <string name="about_disclaimer_footer">继续使用本应用即表示您已完整阅读并充分理解上述全部风险与免责条款，同意自行承担由此产生的一切后果。</string>
     <string name="about_open_source">开源声明</string>
     <string name="about_open_source_desc">查看项目许可证与第三方开源组件</string>
-    <string name="about_sponsor">赞助</string>
+    <string name="about_sponsor">支持赞助</string>
     <string name="about_sponsor_desc">CantaNeo永久免费，欢迎扫码支持</string>
     <string name="open_source_title">开源声明</string>
     <string name="open_source_project_license_title">CantaNeo 开源许可</string>
     <string name="open_source_project_license_body">CantaNeo 基于 GNU Lesser General Public License v3.0 (LGPL-3.0) 协议开源，欢迎查阅源码、反馈问题或提交贡献。</string>
     <string name="open_source_third_party_section">第三方开源项目与致谢</string>
-    <string name="sponsor_title">赞助</string>
+    <string name="sponsor_title">支持赞助</string>
     <string name="sponsor_headline">CantaNeo永久免费</string>
     <string name="sponsor_subtitle">如果该软件帮到了你，可以扫码支持该项目</string>
     <string name="sponsor_wechat">微信</string>
