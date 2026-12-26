@@ -234,7 +234,7 @@ fun CantaDialog(
             val cardInner: @Composable (Modifier) -> Unit = { innerModifier ->
                 val innerHPadding = if (isLandscape && contentPadding >= 20.dp) 20.dp else contentPadding
                 val innerVPadding = if (isLandscape && contentPadding >= 20.dp) 18.dp else contentPadding
-                if (scrollable && progressiveEdgeBlur) {
+                if (scrollable && progressiveEdgeBlur && !isReducedBlur) {
                     val density = LocalDensity.current
                     var titleHeightPx by remember { mutableIntStateOf(0) }
                     var buttonsHeightPx by remember { mutableIntStateOf(0) }

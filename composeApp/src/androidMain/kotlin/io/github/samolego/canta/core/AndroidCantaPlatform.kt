@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.MediaStore
+import android.provider.Settings
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -58,7 +59,7 @@ class AndroidCantaPlatform(
     private val powerManager: PowerManager? =
         context.getSystemService(Context.POWER_SERVICE) as? PowerManager
 
-    private val _isPowerSaveMode = MutableStateFlow(powerManager?.isPowerSaveMode == true)
+    private val _isPowerSaveMode = MutableStateFlow(readPowerSaveMode())
     override val isPowerSaveMode: StateFlow<Boolean> = _isPowerSaveMode.asStateFlow()
 
     private val powerSaveReceiver = object : BroadcastReceiver() {
@@ -80,9 +81,17 @@ class AndroidCantaPlatform(
         }
     }
 
+    private fun readPowerSaveMode(): Boolean {
+        val pmSave = powerManager?.isPowerSaveMode == true
+        val globalSave = runCatching {
+            Settings.Global.getInt(context.contentResolver, "low_power", 0) == 1
+        }.getOrDefault(false)
+        return pmSave || globalSave
+    }
+
     /** Re-reads the system Battery Saver flag to keep UI rendering in sync on focus regain. */
     fun refreshPowerSaveMode() {
-        _isPowerSaveMode.value = powerManager?.isPowerSaveMode == true
+        _isPowerSaveMode.value = readPowerSaveMode()
     }
 
     override val deviceBrand: String = Build.BRAND.orEmpty()

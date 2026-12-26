@@ -277,7 +277,9 @@ fun AppInspectorPane(
         Color(0xFFFFFFFF)
     }
     // Single hoisted backdrop reused across app switches so AnimatedContent never holds two offscreen layers.
-    val innerInspectorBackdrop = if (isExpressive) {
+    val innerInspectorBackdrop = if (isReducedBlur) {
+        null
+    } else if (isExpressive) {
         rememberLayerBackdrop {
             drawRect(edgeTint)
             drawContent()
@@ -341,7 +343,7 @@ fun AppInspectorPane(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (canScroll && !isReducedBlur) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
+                            .then(if (canScroll && innerInspectorBackdrop != null) Modifier.layerBackdrop(innerInspectorBackdrop) else Modifier),
                     ) {
                         Column(
                             modifier = Modifier
@@ -449,35 +451,48 @@ fun AppInspectorPane(
                         .padding(top = 10.dp, end = 10.dp),
                 )
 
-                Row(
+                Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier),
                 ) {
-                    LiquidDialogButton(
-                        text = stringResource(if (isSelected) Res.string.inspector_selected else Res.string.inspector_select),
-                        icon = if (isSelected) CantaIcons.Check else CantaIcons.CheckBoxOutlineBlank,
-                        tone = if (isSelected) LiquidButtonTone.Primary else LiquidButtonTone.Neutral,
-                        enabled = selectionEnabled,
-                        height = 40.dp,
-                        horizontalPadding = 12.dp,
-                        backdrop = inspectorActionBackdrop,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onToggleSelect(!isSelected) },
-                    )
-                    if (!targetApp.isUninstalled) {
+                    if (isReducedBlur) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.30f else 0.42f),
+                            modifier = Modifier.align(Alignment.TopCenter),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         LiquidDialogButton(
-                            text = stringResource(Res.string.app_settings),
-                            icon = CantaIcons.Settings,
-                            tone = LiquidButtonTone.Neutral,
+                            text = stringResource(if (isSelected) Res.string.inspector_selected else Res.string.inspector_select),
+                            icon = if (isSelected) CantaIcons.Check else CantaIcons.CheckBoxOutlineBlank,
+                            tone = if (isSelected) LiquidButtonTone.Primary else LiquidButtonTone.Neutral,
+                            enabled = selectionEnabled,
                             height = 40.dp,
                             horizontalPadding = 12.dp,
                             backdrop = inspectorActionBackdrop,
                             modifier = Modifier.weight(1f),
-                            onClick = { scope.launch { handler.openAppDetails(targetApp.packageName) } },
+                            onClick = { onToggleSelect(!isSelected) },
                         )
+                        if (!targetApp.isUninstalled) {
+                            LiquidDialogButton(
+                                text = stringResource(Res.string.app_settings),
+                                icon = CantaIcons.Settings,
+                                tone = LiquidButtonTone.Neutral,
+                                height = 40.dp,
+                                horizontalPadding = 12.dp,
+                                backdrop = inspectorActionBackdrop,
+                                modifier = Modifier.weight(1f),
+                                onClick = { scope.launch { handler.openAppDetails(targetApp.packageName) } },
+                            )
+                        }
                     }
                 }
             }

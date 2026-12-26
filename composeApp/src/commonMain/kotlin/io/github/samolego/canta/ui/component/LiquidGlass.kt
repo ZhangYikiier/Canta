@@ -435,7 +435,7 @@ fun LiquidBottomNavBar(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (backdrop != null) {
+                    if (backdrop != null && !LocalReducedBlur.current) {
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
                             shape = { capsuleShape },
@@ -838,7 +838,7 @@ fun LiquidVerticalNavRail(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (backdrop != null) {
+                    if (backdrop != null && !LocalReducedBlur.current) {
                         Modifier.drawBackdrop(
                             backdrop = backdrop,
                             shape = { capsuleShape },
@@ -1394,15 +1394,16 @@ fun LiquidDialogButton(
         translationX = dragX
         translationY = dragY
     }
-    val childAlphaModifier = if (backdrop == null) Modifier.alpha(effectiveAlpha) else Modifier
+    val useGlass = backdrop != null && !LocalReducedBlur.current
+    val childAlphaModifier = if (!useGlass) Modifier.alpha(effectiveAlpha) else Modifier
 
     Row(
         modifier = modifier
             .then(if (enabled) interactiveHighlight.gestureModifier else Modifier)
-            .then(if (backdrop == null) Modifier.graphicsLayer(buttonTransform) else Modifier)
+            .then(if (!useGlass) Modifier.graphicsLayer(buttonTransform) else Modifier)
             .height(height)
             .then(
-                if (backdrop != null) {
+                if (useGlass) {
                     Modifier.liquidGlassSurface(
                         backdrop = backdrop,
                         shape = pillShape,
@@ -1424,7 +1425,7 @@ fun LiquidDialogButton(
                 }
             )
             .clip(pillShape)
-            .then(if (backdrop != null) interactiveHighlight.modifier else Modifier)
+            .then(if (useGlass) interactiveHighlight.modifier else Modifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -1592,13 +1593,15 @@ fun LiquidGlassFab(
         scaleY = pressScale + 0.03f * p + 0.020f * normY - 0.006f * normX
     }
 
+    val useGlass = backdrop != null && !LocalReducedBlur.current
+
     Box(
         modifier = modifier
             .then(interactiveHighlight.gestureModifier)
-            .then(if (backdrop == null) Modifier.graphicsLayer(fabTransform) else Modifier)
+            .then(if (!useGlass) Modifier.graphicsLayer(fabTransform) else Modifier)
             .size(size)
             .then(
-                if (backdrop != null) {
+                if (useGlass) {
                     Modifier.liquidGlassSurface(
                         backdrop = backdrop,
                         shape = shape,
@@ -1637,7 +1640,7 @@ fun LiquidGlassFab(
             tint = contentColor,
             modifier = Modifier
                 .size(iconSize)
-                .then(if (backdrop == null) Modifier.alpha(clampedAlpha) else Modifier)
+                .then(if (!useGlass) Modifier.alpha(clampedAlpha) else Modifier)
                 .graphicsLayer { rotationZ = iconRotation },
         )
     }
@@ -1658,6 +1661,7 @@ fun ProgressiveEdgeBlur(
     modifier: Modifier = Modifier,
     visible: Boolean = true,
 ) {
+    if (LocalReducedBlur.current) return
     val isExpressive = LocalAppUiStyle.current == AppUiStyle.MATERIAL_EXPRESSIVE
     val blurAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -1666,7 +1670,7 @@ fun ProgressiveEdgeBlur(
     )
     if (blurAlpha <= 0.005f) return
 
-    if (backdrop == null || LocalReducedBlur.current) {
+    if (backdrop == null) {
         val scrimBrush = remember(isTop, tintColor) {
             if (isTop) {
                 Brush.verticalGradient(
@@ -1922,7 +1926,7 @@ fun LiquidPullToRefreshIndicator(
             }
             .size(46.dp)
             .then(
-                if (backdrop != null) {
+                if (backdrop != null && !LocalReducedBlur.current) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
                         shape = { CAPSULE_SHAPE },

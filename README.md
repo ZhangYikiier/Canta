@@ -93,7 +93,7 @@
 - **图标与内存**：可见项按需懒加载 + `128px` 分辨率封顶 + 100 张 LRU 缓存，后台内存紧张时自动释放图标、缺失探测集与标注缓存；风险徽章加载完成后自动裁剪未命中本机的 UAD 全量条目；应用列表与风险徽章合并单次快照写入，降低重组与 GC 压力。
 - **扫描与存储**：Root / Shizuku 扫描合并为单次 `dumpsys package p` 流式读取；UAD 标注列表改用精简 DTO 单趟反序列化并自动剔除空条目（跳过完整 JSON DOM 树以压低解析期堆峰值），缓存启用透明 GZIP 压缩（兼容旧明文）与原子写入降级兜底。
 - **网络栈与瘦身**：Android / Desktop 改用标准库 `HttpURLConnection`（支持 gzip 与超时）；移除重型 `materialIconsExtended` 替换为 56 个内联官方矢量图标；仅保留单一权威简体中文资源文件 `values/strings.xml` 并清理冗余未引用词条；`localeFilters` 仅保留 `zh-rCN` 并启用 `abiFilters`，启动图标转为无损 WebP，排除冗余元数据与 `kotlin_builtins`，并在 Release 包裁剪第三方 `Log.v/d` 调用。
-- **渲染与保活**：基于 `drawWithCache` 缓存渐近模糊边缘淡出画刷（零每帧分配）；短预设弹窗、大横屏短详情栏与短对话框按需跳过离屏 `layerBackdrop` 录制；液态玻璃开关轨道、顶栏三图标胶囊与底部/侧边导航栏玻璃球在静止态跳过离屏层录制与冗余折射；应用退到后台自动解绑 Dhizuku 跨进程 `UserService`；系统开启省电模式（Battery Saver）时自动降级关闭全部实时模糊与折射着色器；静止态列表卡片跳过多余缩放图层变换；遥测清理页仅针对清单 19 个包建立状态映射并实现 `O(1)` 查找；`HorizontalPager` 离屏预加载页数降至 `1`，冷启动已授权时短路跳过读取应用列表权限探测 IPC 与偏好读取，窗口焦点权限探测增加 `1.5s` 节流；核心 ViewModel 提升至进程级 `ViewModelStore`，配合 `singleTop`（规范覆写 `onNewIntent`）、`alwaysRetainTaskState` 与关键 UI 输入/搜索/详情包名状态保存（`rememberSaveable`），避免热重启或极端杀进程重建后丢失进度。
+- **渲染与保活**：基于 `drawWithCache` 缓存渐近模糊边缘淡出画刷（零每帧分配）；短预设弹窗、大横屏短详情栏与短对话框按需跳过离屏 `layerBackdrop` 录制；液态玻璃开关轨道、顶栏三图标胶囊与底部/侧边导航栏玻璃球在静止态跳过离屏层录制与冗余折射；应用退到后台自动解绑 Dhizuku 跨进程 `UserService`；系统开启省电模式（Battery Saver）时自动降级关闭全部实时模糊、渐近模糊、边缘淡出离屏合成与折射着色器；静止态列表卡片跳过多余缩放图层变换；遥测清理页仅针对清单 19 个包建立状态映射并实现 `O(1)` 查找；`HorizontalPager` 离屏预加载页数降至 `1`，冷启动已授权时短路跳过读取应用列表权限探测 IPC 与偏好读取，窗口焦点权限探测增加 `1.5s` 节流；核心 ViewModel 提升至进程级 `ViewModelStore`，配合 `singleTop`（规范覆写 `onNewIntent`）、`alwaysRetainTaskState` 与关键 UI 输入/搜索/详情包名状态保存（`rememberSaveable`），避免热重启或极端杀进程重建后丢失进度。
 
 ## 使用指南
 

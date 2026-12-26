@@ -698,7 +698,7 @@ private fun ApplyPresetDiffDialog(
                         .fillMaxWidth()
                         .height(dialogBodyHeight)
                         .then(
-                            if (!isExpressive) {
+                            if (!isExpressive && !isReducedBlur) {
                                 Modifier.progressiveScrollEdgeFade(
                                     topEdgeAlpha = diffTopEdgeAlpha,
                                     bottomEdgeAlpha = diffBottomEdgeAlpha,
@@ -865,6 +865,7 @@ private fun ApplyPresetDiffDialog(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -906,6 +907,7 @@ private fun ApplyPresetDiffDialog(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 LiquidActionPill(
@@ -1102,7 +1104,7 @@ private fun PresetOverviewDialog(
                         .fillMaxWidth()
                         .height(dialogBodyHeight)
                         .then(
-                            if (!isExpressive) {
+                            if (!isExpressive && !isReducedBlur) {
                                 Modifier.progressiveScrollEdgeFade(
                                     topEdgeAlpha = overviewTopEdgeAlpha,
                                     bottomEdgeAlpha = overviewBottomEdgeAlpha,
@@ -1292,6 +1294,7 @@ private fun PresetOverviewDialog(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
                     .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
             ) {
                 val headerSbp = searchBackProgress.value
@@ -1499,6 +1502,7 @@ private fun PresetOverviewDialog(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .then(if (isReducedBlur) Modifier.background(edgeTint) else Modifier)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 if (deleteProgress > 0.005f) {
